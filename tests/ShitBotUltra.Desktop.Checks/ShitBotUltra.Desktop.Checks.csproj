@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RestoreSources>$(UserProfile)\.nuget\packages</RestoreSources>
+    <RestoreSources Condition="'$(OfflineNuGetOnly)' == 'true'">$(UserProfile)\.nuget\packages</RestoreSources>
   </PropertyGroup>
 
   <ItemGroup>

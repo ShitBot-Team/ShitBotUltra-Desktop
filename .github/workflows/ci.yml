@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks-and-core-host:
+    name: Desktop Checks & Core Host
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Desktop
+        uses: actions/checkout@v4
+        with:
+          path: ShitBotUltra-Desktop
+
+      - name: Checkout Core
+        uses: actions/checkout@v4
+        with:
+          repository: ShitBot-Team/ShitBotUltra
+          path: ShitBotUltra
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ShitBotUltra-Desktop/tools/core-host/go.mod
+
+      - name: Run Desktop offline checks
+        shell: pwsh
+        run: |
+          dotnet restore ShitBotUltra-Desktop/tests/ShitBotUltra.Desktop.Checks/ShitBotUltra.Desktop.Checks.csproj
+          dotnet run --no-restore --project ShitBotUltra-Desktop/tests/ShitBotUltra.Desktop.Checks/ShitBotUltra.Desktop.Checks.csproj
+
+      - name: Test tools/core-host
+        shell: pwsh
+        run: |
+          $workDir = Join-Path ([IO.Path]::GetTempPath()) ('sbu-host-work-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $workDir -Force | Out-Null
+          $workFile = Join-Path $workDir 'go.work'
+          $corePath = (Resolve-Path '.\ShitBotUltra').Path
+          $hostPath = (Resolve-Path '.\ShitBotUltra-Desktop\tools\core-host').Path
+          try {
+            $env:GOWORK = 'off'
+            Push-Location $workDir
+            try {
+              go work init $hostPath $corePath
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            } finally { Pop-Location }
+            $env:GOWORK = $workFile
+            go work edit -replace ("github.com/ShitBot-Team/ShitBotUltra@v0.0.0=$corePath") $workFile
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Push-Location $hostPath
+            try {
+              go test -count=1 .
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            } finally { Pop-Location }
+          } finally {
+            Remove-Item Env:GOWORK -ErrorAction SilentlyContinue
+            Remove-Item -Recurse -Force $workDir -ErrorAction SilentlyContinue
+          }
+
+  desktop-build:
+    name: Build Desktop (${{ matrix.arch }} / ${{ matrix.dist }})
+    needs: checks-and-core-host
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            dist: Compact
+          - arch: x64
+            dist: Standalone
+          - arch: arm64
+            dist: Compact
+    steps:
+      - name: Checkout Desktop
+        uses: actions/checkout@v4
+        with:
+          path: ShitBotUltra-Desktop
+
+      - name: Checkout Core
+        uses: actions/checkout@v4
+        with:
+          repository: ShitBot-Team/ShitBotUltra
+          path: ShitBotUltra
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ShitBotUltra-Desktop/tools/core-host/go.mod
+
+      - name: Build and package Debug bundle
+        shell: pwsh
+        run: |
+          $core = (Resolve-Path '.\ShitBotUltra').Path
+          $out = (Resolve-Path '.\ShitBotUltra-Desktop').Path + '\artifacts\ci'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          & '.\ShitBotUltra-Desktop\scripts\pack-windows.ps1' `
+            -Architecture ${{ matrix.arch }} `
+            -Configuration Debug `
+            -Distribution ${{ matrix.dist }} `
+            -CoreSource $core `
+            -OutputDirectory $out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-ci-${{ matrix.arch }}-${{ matrix.dist }}
+          path: |
+            ShitBotUltra-Desktop/artifacts/ci/*.zip
+            ShitBotUltra-Desktop/artifacts/ci/*.sha256
+          retention-days: 7
+          if-no-files-found: error
