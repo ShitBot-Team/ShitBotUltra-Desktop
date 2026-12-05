@@ -3,7 +3,7 @@
     xmlns:models="using:shitbotteam.ultra.desktop.ViewModels" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">
     <ScrollViewer><StackPanel Style="{StaticResource UltraPage}">
         <TextBlock Text="{x:Bind I18n.Text('Whitelist import'), Mode=OneWay}" Style="{StaticResource UltraPageTitle}" />
-        <TextBlock Text="{x:Bind I18n.Text('Upload consistent ShitBot schema 7 SQLite copies. Select one to eight sources and preview conflicts before committing.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+        <TextBlock Text="{x:Bind I18n.Text('Upload consistent ShitBot schema 7 or EasyBot SQLite copies. Select one to eight sources and preview conflicts before committing.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
         <TextBlock Text="{x:Bind I18n.Text(ViewModel.StatusMessage), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
         <Border Style="{StaticResource UltraCard}"><StackPanel Spacing="12">
             <TextBlock Text="{x:Bind I18n.Text('Source copies and target networks'), Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" />
@@ -13,8 +13,8 @@
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,8"><CheckBox Content="{x:Bind IncludeLabel, Mode=OneWay}" IsChecked="{x:Bind Selected, Mode=TwoWay}" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="{x:Bind Description}" TextWrapping="Wrap" VerticalAlignment="Center" /><ComboBox Grid.Column="2" Header="{x:Bind TargetNetworkLabel, Mode=OneWay}" ItemsSource="{x:Bind NetworkOptions}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{x:Bind NetworkId, Mode=TwoWay}" MinWidth="180" /></Grid>
             </DataTemplate></ListView.ItemTemplate></ListView>
             <StackPanel Spacing="8">
-                <CheckBox Content="{x:Bind I18n.Text('Also migrate player stats (shitbot_player_stats)'), Mode=OneWay}" IsChecked="{x:Bind ViewModel.IncludeStats, Mode=TwoWay}" />
-                <CheckBox Content="{x:Bind I18n.Text('Also migrate inventory snapshots (shitbot_inventory_snapshots)'), Mode=OneWay}" IsChecked="{x:Bind ViewModel.IncludeInventories, Mode=TwoWay}" />
+                <CheckBox Content="{x:Bind I18n.Text('Also migrate player stats (if supported by source)'), Mode=OneWay}" IsChecked="{x:Bind ViewModel.IncludeStats, Mode=TwoWay}" />
+                <CheckBox Content="{x:Bind I18n.Text('Also migrate inventory snapshots (if supported by source)'), Mode=OneWay}" IsChecked="{x:Bind ViewModel.IncludeInventories, Mode=TwoWay}" />
                 <TextBox Header="{x:Bind I18n.Text('Target server ID for inventory snapshots (optional)'), Mode=OneWay}" Text="{x:Bind ViewModel.TargetServerId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="survival" Visibility="{x:Bind ViewModel.ShowTargetServerVisibility, Mode=OneWay}" MaxWidth="360" HorizontalAlignment="Left" />
             </StackPanel>
             <Button Content="{x:Bind I18n.Text('Generate preview'), Mode=OneWay}" Click="OnPreview" Style="{StaticResource UltraPrimaryButton}" />

@@ -24,6 +24,7 @@
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Updates.cs" Link="Sources\Services\Localization\LocalizationCatalog.Updates.cs" />
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\DisplayFormatters.cs" Link="Sources\Services\DisplayFormatters.cs" />
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Models\CoreContracts.cs" Link="Sources\Models\CoreContracts.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Models\BrowserContracts.cs" Link="Sources\Models\BrowserContracts.cs" />
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Models\ConfigurationEditors.cs" Link="Sources\Models\ConfigurationEditors.cs" />
   </ItemGroup>
 </Project>

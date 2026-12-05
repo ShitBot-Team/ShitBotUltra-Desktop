@@ -22,6 +22,7 @@ public sealed record TemplateVersionOption(string Revision, string Label);
 public partial class TemplatesViewModel : ObservableObject
 {
     private readonly CoreApiClient _api;
+    private readonly IUiDispatcher? _dispatcher;
     private long _session = -1;
     private string _revision = "";
     private string _savedFile = "";
@@ -119,13 +120,16 @@ public partial class TemplatesViewModel : ObservableObject
         DisplayFormatters.NormalizeLineEndings(Css),
         Locale
     });
-    public TemplatesViewModel(CoreApiClient api)
+    public TemplatesViewModel(CoreApiClient api, CoreEventStreamService? eventStream = null, IUiDispatcher? dispatcher = null)
     {
         _api = api;
+        _dispatcher = dispatcher;
+        if (eventStream is not null) eventStream.EventReceived += OnCoreEventReceived;
         LocalizationService.Current.LanguageChanged += () =>
         {
             OnPropertyChanged(nameof(TemplateHeading));
             UpdateOverview();
+            OnBrowserLanguageChanged();
         };
     }
 
@@ -143,6 +147,7 @@ public partial class TemplatesViewModel : ObservableObject
     private Task RefreshAsync() => RunAsync(async () =>
     {
         await RefreshListAsync(_api.ConnectionVersion);
+        _ = RefreshBrowserStateAsync();
         StatusMessage = "Template list refreshed.";
     });
 

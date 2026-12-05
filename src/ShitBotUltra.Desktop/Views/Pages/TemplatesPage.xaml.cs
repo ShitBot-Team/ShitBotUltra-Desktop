@@ -93,4 +93,14 @@ public sealed partial class TemplatesPage : Page, IDraftPage
         try { await ManagementPageFiles.SaveImageAsync(_previewBytes); }
         catch (Exception ex) { ViewModel.StatusMessage = ex.Message; }
     }
+    private async void OnRefreshBrowser(object sender, RoutedEventArgs e) => await ViewModel.RefreshBrowserStateAsync();
+    private async void OnLoadBrowserVersions(object sender, RoutedEventArgs e) => await ViewModel.LoadBrowserVersionsAsync();
+    private async void OnDownloadBrowser(object sender, RoutedEventArgs e) => await ViewModel.DownloadBrowserAsync();
+    private async void OnCancelBrowserDownload(object sender, RoutedEventArgs e) => await ViewModel.CancelBrowserDownloadAsync();
+    private async void OnProbeApplyBrowser(object sender, RoutedEventArgs e) => await ViewModel.ProbeAndApplyBrowserAsync();
+    private async void OnUninstallBrowser(object sender, RoutedEventArgs e)
+    {
+        if (await Confirm("Uninstall managed ChromeHeadlessShell?", "Core will remove the managed ChromeHeadlessShell directory and clear its configured browser path.", "Uninstall"))
+            await ViewModel.UninstallBrowserAsync();
+    }
 }

@@ -200,6 +200,7 @@ internal static class DisplayFormatters
         "connections" => LocalizationService.Current.Text("Connections snapshot"),
         "template.imported" => LocalizationService.Current.Text("Template imported"),
         "template.published" => LocalizationService.Current.Text("Template published"),
+        "browser.download.changed" => LocalizationService.Current.Text("Headless browser task updated"),
         "import.completed" => LocalizationService.Current.Text("Whitelist import committed"),
         "import.restored" => LocalizationService.Current.Text("Whitelist import restored"),
         "reset" => LocalizationService.Current.Text("Event stream resynchronized"),
@@ -242,6 +243,15 @@ internal static class DisplayFormatters
                     return enabled
                         ? (zh ? "本次会话的 WebUI 已启用" : "WebUI enabled for this session")
                         : (zh ? "本次会话的 WebUI 已停用" : "WebUI disabled for this session");
+                case "browser.download.changed":
+                    if (root.TryGetProperty("task", out var taskObj) && taskObj.ValueKind == JsonValueKind.Object)
+                    {
+                        var phase = ReadJsonString(taskObj, "phase");
+                        var msg = ReadJsonString(taskObj, "message");
+                        if (!string.IsNullOrWhiteSpace(msg)) return msg;
+                        if (!string.IsNullOrWhiteSpace(phase)) return phase;
+                    }
+                    return zh ? "ChromeHeadlessShell 状态更新" : "ChromeHeadlessShell task updated";
                 case "core.started":
                     var version = ReadJsonString(root, "version");
                     return string.IsNullOrEmpty(version) ? "" : (zh ? $"版本：{FormatVersion(version)}" : $"Version: {FormatVersion(version)}");

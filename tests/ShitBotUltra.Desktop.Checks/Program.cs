@@ -74,6 +74,21 @@ static void CheckContractsAndFormatters()
     """;
     var status = JsonSerializer.Deserialize<CoreStatus>(statusJson);
     Assert(status is not null && status.DefaultAdminToken && status.PublicListener, "Expected CoreStatus boolean flags parsed");
+
+    var browserJson = """
+    {
+      "platform": "win64",
+      "supported": true,
+      "runtime_enabled": true,
+      "runtime_browser_path": "C:\\\\browsers\\\\chrome-headless-shell.exe",
+      "runtime_browser_version": "HeadlessChrome/134.0.0.0",
+      "managed": { "installed": true, "version": "134.0.0.0", "platform": "win64", "size": 1024 },
+      "task": { "phase": "installed", "progress": 100 }
+    }
+    """;
+    var browserState = JsonSerializer.Deserialize<BrowserState>(browserJson);
+    Assert(browserState is not null && browserState.RuntimeEnabled && browserState.Managed.Installed, "Expected BrowserState deserialized");
+    Assert(DisplayFormatters.EventTitle("browser.download.changed") == "无头浏览器任务状态更新", "Expected browser event title localization");
     Console.WriteLine("[PASS] CheckContractsAndFormatters");
 }
 

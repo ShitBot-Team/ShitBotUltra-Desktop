@@ -64,4 +64,14 @@ http:
 	if err := runServe([]string{"--webui", "--no-webui"}); err == nil {
 		t.Fatal("expected conflicting --webui and --no-webui flags to fail")
 	}
+	if err := runServe([]string{"--debug", "--webui", "--no-webui"}); err == nil {
+		t.Fatal("expected --debug flag to parse cleanly alongside conflicting WebUI flags")
+	}
+	out.Reset()
+	if err := run([]string{"--help"}, strings.NewReader(""), &out); err != nil {
+		t.Fatalf("--help failed: %v", err)
+	}
+	if !strings.Contains(out.String(), "--debug") {
+		t.Fatalf("expected --debug flag in help output, got %q", out.String())
+	}
 }
