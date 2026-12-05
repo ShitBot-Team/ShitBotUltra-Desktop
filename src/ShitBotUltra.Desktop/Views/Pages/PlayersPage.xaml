@@ -1,0 +1,32 @@
+<Page x:Class="shitbotteam.ultra.desktop.Views.Pages.PlayersPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:shitbotteam.ultra.desktop.Models" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">
+    <ScrollViewer><StackPanel Style="{StaticResource UltraPage}">
+        <TextBlock Text="{x:Bind I18n.Text('Players and inventory'), Mode=OneWay}" Style="{StaticResource UltraPageTitle}" />
+        <TextBlock Text="{x:Bind I18n.Text(ViewModel.StatusMessage), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+        <Border Style="{StaticResource UltraCard}"><StackPanel Spacing="14">
+            <TextBlock Text="{x:Bind I18n.Text('Player records'), Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" />
+            <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
+                <ComboBox Header="{x:Bind I18n.Text('Game network'), Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Networks}" DisplayMemberPath="Label" SelectedItem="{x:Bind ViewModel.SelectedNetwork, Mode=TwoWay}" SelectionChanged="OnNetworkChanged" HorizontalAlignment="Stretch" />
+                <TextBox Grid.Column="1" Header="{x:Bind I18n.Text('Filter current page'), Mode=OneWay}" Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <CheckBox Grid.Column="2" Content="{x:Bind I18n.Text('Online only'), Mode=OneWay}" IsChecked="{x:Bind ViewModel.OnlineOnly, Mode=TwoWay}" Click="OnOnlineChanged" VerticalAlignment="Bottom" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Refresh'), Mode=OneWay}" Click="OnRefresh" /><Button Content="{x:Bind I18n.Text('Export current page'), Mode=OneWay}" Click="OnExport" /></StackPanel>
+            <ListView ItemsSource="{x:Bind ViewModel.Players}" SelectedItem="{x:Bind ViewModel.SelectedPlayer, Mode=TwoWay}" MaxHeight="400">
+                <ListView.ItemTemplate><DataTemplate x:DataType="models:PlayerListRow"><Grid ColumnDefinitions="2*,*,*,2*" ColumnSpacing="14" Padding="0,8">
+                    <StackPanel><TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" /><TextBlock Text="{x:Bind Uuid}" Style="{StaticResource UltraMutedText}" /></StackPanel>
+                    <TextBlock Grid.Column="1" Text="{x:Bind State}" /><TextBlock Grid.Column="2" Text="{x:Bind Played}" />
+                    <StackPanel Grid.Column="3"><TextBlock Text="{x:Bind NodeId}" /><TextBlock Text="{x:Bind LastSeen}" Style="{StaticResource UltraMutedText}" /></StackPanel>
+                </Grid></DataTemplate></ListView.ItemTemplate>
+            </ListView>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Previous'), Mode=OneWay}" Click="OnPrevious" /><TextBlock Text="{x:Bind ViewModel.PageText, Mode=OneWay}" VerticalAlignment="Center" /><Button Content="{x:Bind I18n.Text('Next'), Mode=OneWay}" Click="OnNext" /></StackPanel>
+        </StackPanel></Border>
+        <Border Style="{StaticResource UltraCard}"><StackPanel Spacing="14">
+            <TextBlock Text="{x:Bind I18n.Text('Saved inventory snapshot'), Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" />
+            <TextBlock Text="{x:Bind I18n.Text('Select a player above or enter the exact name. Reading a saved snapshot does not collect a live inventory.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12"><TextBox Header="{x:Bind I18n.Text('Player name'), Mode=OneWay}" Text="{x:Bind ViewModel.InventoryName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" /><ComboBox Grid.Column="1" Header="{x:Bind I18n.Text('Server'), Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Servers}" SelectedItem="{x:Bind ViewModel.InventoryServer, Mode=TwoWay}" HorizontalAlignment="Stretch" /></Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Read snapshot'), Mode=OneWay}" Style="{StaticResource UltraPrimaryButton}" Click="OnInventory" /><Button Content="{x:Bind I18n.Text('Export snapshot'), Mode=OneWay}" Click="OnExportInventory" /></StackPanel>
+            <TextBox Text="{x:Bind ViewModel.Inventory, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" MaxHeight="340" />
+        </StackPanel></Border>
+    </StackPanel></ScrollViewer>
+</Page>

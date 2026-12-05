@@ -10,7 +10,7 @@ public sealed partial class EventsPage : Page
 
     public EventsPage(EventsViewModel viewModel)
     {
-        InitializeComponent();
         ViewModel = viewModel;
+        InitializeComponent();
     }
 }

@@ -8,6 +8,107 @@
             <ResourceDictionary.MergedDictionaries>
                 <controls:XamlControlsResources />
             </ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="UltraBackgroundBrush" Color="#F5F6FA" />
+                    <SolidColorBrush x:Key="UltraSurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#F0F2F8" />
+                    <SolidColorBrush x:Key="UltraBorderBrush" Color="#E5E8F0" />
+                    <SolidColorBrush x:Key="UltraMutedBrush" Color="#657085" />
+                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#595ED5" />
+                    <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#EEEEFC" />
+                    <SolidColorBrush x:Key="UltraSuccessBrush" Color="#177A59" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="UltraBackgroundBrush" Color="#12151E" />
+                    <SolidColorBrush x:Key="UltraSurfaceBrush" Color="#1C2130" />
+                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#252B3C" />
+                    <SolidColorBrush x:Key="UltraBorderBrush" Color="#30384C" />
+                    <SolidColorBrush x:Key="UltraMutedBrush" Color="#A7B2C8" />
+                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#B1B3FF" />
+                    <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#1D2048" />
+                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#2C2E4C" />
+                    <SolidColorBrush x:Key="UltraSuccessBrush" Color="#79D8AF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="UltraBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="UltraSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="UltraBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="UltraMutedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="UltraAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="UltraAccentInkBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="UltraSuccessBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <Style TargetType="Page">
+                <Setter Property="Background" Value="{ThemeResource UltraBackgroundBrush}" />
+            </Style>
+            <Style x:Key="UltraPage" TargetType="StackPanel">
+                <Setter Property="Margin" Value="28" />
+                <Setter Property="Spacing" Value="20" />
+                <Setter Property="MaxWidth" Value="1440" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+            <Style x:Key="UltraCard" TargetType="Border">
+                <Setter Property="Padding" Value="24" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Background" Value="{ThemeResource UltraSurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource UltraBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <Style x:Key="UltraPageTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="28" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="UltraSectionTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="18" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="UltraCardTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="UltraMutedText" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource UltraMutedBrush}" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="LineHeight" Value="20" />
+            </Style>
+            <Style x:Key="UltraEyebrow" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="10" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="CharacterSpacing" Value="140" />
+                <Setter Property="Foreground" Value="{ThemeResource UltraMutedBrush}" />
+            </Style>
+            <Style x:Key="UltraPrimaryButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="Padding" Value="16,9" />
+                <Setter Property="MinHeight" Value="36" />
+                <Setter Property="CornerRadius" Value="7" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="UltraDangerButton" TargetType="Button">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+                <Setter Property="Padding" Value="14,9" />
+                <Setter Property="CornerRadius" Value="7" />
+            </Style>
+            <Style x:Key="UltraSecondaryButton" TargetType="Button">
+                <Setter Property="Padding" Value="14,9" />
+                <Setter Property="MinHeight" Value="36" />
+                <Setter Property="CornerRadius" Value="7" />
+            </Style>
+            <Style x:Key="UltraNavigationButton" TargetType="Button">
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="Padding" Value="14" />
+                <Setter Property="CornerRadius" Value="9" />
+                <Setter Property="Background" Value="{ThemeResource UltraRaisedBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

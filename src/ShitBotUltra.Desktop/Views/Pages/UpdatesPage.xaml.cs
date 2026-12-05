@@ -4,8 +4,9 @@ using shitbotteam.ultra.desktop.ViewModels;
 
 namespace shitbotteam.ultra.desktop.Views.Pages;
 
-public sealed partial class UpdatesPage : Page
+public sealed partial class UpdatesPage : Page, IDraftPage
 {
+    public bool HasUnsavedChanges => ViewModel.IsBusy;
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
     public UpdatesViewModel ViewModel { get; }
     public UpdatesPage(UpdatesViewModel viewModel) { InitializeComponent(); ViewModel = viewModel; }

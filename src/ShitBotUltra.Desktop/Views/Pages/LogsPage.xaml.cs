@@ -10,7 +10,7 @@ public sealed partial class LogsPage : Page
 
     public LogsPage(LogsViewModel viewModel)
     {
-        InitializeComponent();
         ViewModel = viewModel;
+        InitializeComponent();
     }
 }

@@ -5,11 +5,12 @@ using shitbotteam.ultra.desktop.ViewModels;
 
 namespace shitbotteam.ultra.desktop.Views.Pages;
 
-public sealed partial class PluginsPage : Page
+public sealed partial class PluginsPage : Page, IDraftPage
 {
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
     public PluginsViewModel ViewModel { get; }
-    public PluginsPage(PluginsViewModel viewModel) { InitializeComponent(); ViewModel = viewModel; }
+    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsBusy;
+    public PluginsPage(PluginsViewModel viewModel) { ViewModel = viewModel; InitializeComponent(); Loaded += (_, _) => { if (!ViewModel.IsDirty) ViewModel.RefreshCommand.Execute(null); }; }
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (((ListView)sender).SelectedItem is PluginRow row) ViewModel.SelectedId = row.Id;

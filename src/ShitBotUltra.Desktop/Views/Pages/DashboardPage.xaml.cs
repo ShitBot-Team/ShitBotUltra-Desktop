@@ -8,11 +8,18 @@ public sealed partial class DashboardPage : Page
 {
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
     public MainViewModel ViewModel { get; }
+    public event Action<string>? NavigationRequested;
+    public bool HasText(string? value) => !string.IsNullOrWhiteSpace(value);
+
+    private void OnNavigateClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string id }) NavigationRequested?.Invoke(id);
+    }
 
     public DashboardPage(MainViewModel viewModel)
     {
-        InitializeComponent();
         ViewModel = viewModel;
+        InitializeComponent();
     }
 
     private async void OnWebUiToggled(object sender, RoutedEventArgs e)

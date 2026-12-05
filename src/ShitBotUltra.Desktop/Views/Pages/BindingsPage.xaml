@@ -1,0 +1,28 @@
+<Page x:Class="shitbotteam.ultra.desktop.Views.Pages.BindingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:shitbotteam.ultra.desktop.Models" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">
+    <ScrollViewer><StackPanel Style="{StaticResource UltraPage}">
+        <TextBlock Text="{x:Bind I18n.Text('Bindings and whitelist'), Mode=OneWay}" Style="{StaticResource UltraPageTitle}" />
+        <TextBlock Text="{x:Bind I18n.Text(ViewModel.StatusMessage), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+        <Border Style="{StaticResource UltraCard}"><StackPanel Spacing="14">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12"><ComboBox Header="{x:Bind I18n.Text('Game network'), Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Networks}" DisplayMemberPath="Label" SelectedItem="{x:Bind ViewModel.SelectedNetwork, Mode=TwoWay}" SelectionChanged="OnNetworkChanged" HorizontalAlignment="Stretch" /><TextBox Grid.Column="1" Header="{x:Bind I18n.Text('Filter current page'), Mode=OneWay}" Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" /></Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Refresh'), Mode=OneWay}" Click="OnRefresh" /><Button Content="{x:Bind I18n.Text('Revoke selected record'), Mode=OneWay}" Click="OnRemove" Style="{StaticResource UltraDangerButton}" /><Button Content="{x:Bind I18n.Text('Export current page'), Mode=OneWay}" Click="OnExport" /></StackPanel>
+            <ListView ItemsSource="{x:Bind ViewModel.Bindings}" SelectedItem="{x:Bind ViewModel.SelectedBinding, Mode=TwoWay}" MaxHeight="380"><ListView.ItemTemplate><DataTemplate x:DataType="models:BindingListRow"><Grid ColumnDefinitions="*,2*,*" ColumnSpacing="12" Padding="0,8"><StackPanel><TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" /><TextBlock Text="{x:Bind Uuid}" Style="{StaticResource UltraMutedText}" /></StackPanel><TextBlock Grid.Column="1" Text="{x:Bind Owner}" TextWrapping="Wrap" /><TextBlock Grid.Column="2" Text="{x:Bind CreatedAt}" Style="{StaticResource UltraMutedText}" /></Grid></DataTemplate></ListView.ItemTemplate></ListView>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Previous'), Mode=OneWay}" Click="OnPrevious" /><TextBlock Text="{x:Bind ViewModel.PageText, Mode=OneWay}" VerticalAlignment="Center" /><Button Content="{x:Bind I18n.Text('Next'), Mode=OneWay}" Click="OnNext" /></StackPanel>
+        </StackPanel></Border>
+        <Border Style="{StaticResource UltraCard}"><StackPanel Spacing="14">
+            <TextBlock Text="{x:Bind I18n.Text('Add a binding or whitelist record'), Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" />
+            <TextBlock Text="{x:Bind I18n.Text('The selected network is the target. Official QQ identities use the application AppID as scope and author.id as the account ID; they are separate from numeric QQ accounts.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12"><TextBox Header="{x:Bind I18n.Text('Player name'), Mode=OneWay}" Text="{x:Bind ViewModel.PlayerName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" /><TextBox Grid.Column="1" Header="{x:Bind I18n.Text('Player UUID'), Mode=OneWay}" Text="{x:Bind ViewModel.PlayerUuid, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" /></Grid>
+            <ComboBox Header="{x:Bind I18n.Text('Access method'), Mode=OneWay}" ItemsSource="{x:Bind ViewModel.IdentityKinds}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{x:Bind ViewModel.OwnerKind, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+            <ComboBox x:Name="OfficialApplication" x:Load="{x:Bind ViewModel.UsesOfficialIdentity, Mode=OneWay}" Header="{x:Bind I18n.Text('Official application / AppID'), Mode=OneWay}" ItemsSource="{x:Bind ViewModel.OfficialApplications}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{x:Bind ViewModel.SelectedAppId, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+            <TextBlock Text="{x:Bind I18n.Text('Application choices come from the saved configuration. Verify the AppID matches the running adapter.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+            <Grid x:Name="OwnerForm" x:Load="{x:Bind ViewModel.HasOwner, Mode=OneWay}" ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <TextBox Header="{x:Bind I18n.Text('Identity platform'), Mode=OneWay}" Text="{x:Bind ViewModel.OwnerPlatform, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{x:Bind ViewModel.CanEditPlatform, Mode=OneWay}" />
+                <TextBox Grid.Column="1" Header="{x:Bind I18n.Text('Identity scope / AppID'), Mode=OneWay}" Text="{x:Bind ViewModel.OwnerScope, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{x:Bind ViewModel.CanEditScope, Mode=OneWay}" />
+                <TextBox Grid.Column="2" Header="{x:Bind I18n.Text('Account ID'), Mode=OneWay}" Text="{x:Bind ViewModel.OwnerId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Add to selected network'), Mode=OneWay}" Click="OnAdd" Style="{StaticResource UltraPrimaryButton}" /><Button Content="{x:Bind I18n.Text('Clear draft'), Mode=OneWay}" Click="OnClear" /></StackPanel>
+        </StackPanel></Border>
+    </StackPanel></ScrollViewer>
+</Page>

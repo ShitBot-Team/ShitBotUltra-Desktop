@@ -22,7 +22,12 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
         if (string.IsNullOrEmpty(english)) return string.Empty;
         if (!_chinese) return english;
         if (Chinese.TryGetValue(english, out var translated) || PagesChinese.TryGetValue(english, out translated)
-            || MessagesChinese.TryGetValue(english, out translated)) return translated;
+            || MessagesChinese.TryGetValue(english, out translated)
+            || DesignChinese.TryGetValue(english, out translated)
+            || LifecycleChinese.TryGetValue(english, out translated)
+            || SectionsChinese.TryGetValue(english, out translated)
+            || WorkflowsChinese.TryGetValue(english, out translated)
+            || UpdatesChinese.TryGetValue(english, out translated)) return translated;
         return TranslateDynamic(english);
     }
     private string TranslateDynamic(string english)

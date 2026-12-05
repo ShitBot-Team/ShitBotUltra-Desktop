@@ -6,7 +6,11 @@ using shitbotteam.ultra.desktop.Services;
 
 namespace shitbotteam.ultra.desktop.ViewModels;
 
-public sealed record TemplateRow(string Id, string Published);
+public sealed record TemplateRow(string Id, string Published)
+{
+    public string PublishedLabel => Published.Length == 0 ? LocalizationService.Current.Text("Not published")
+        : LocalizationService.Current.Text("Published") + " · " + Published[..Math.Min(12, Published.Length)];
+}
 
 public partial class TemplatesViewModel : ObservableObject
 {
@@ -37,6 +41,17 @@ public partial class TemplatesViewModel : ObservableObject
     public ObservableCollection<string> Versions { get; } = [];
     public ObservableCollection<string> Files { get; } = [];
     public bool CanEdit => !IsBusy;
+    [ObservableProperty] private bool hasPreview;
+    public event Action? PreviewInvalidated;
+    public void InvalidatePreview() { HasPreview = false; PreviewInvalidated?.Invoke(); }
+    partial void OnCurrentIdChanged(string value) => InvalidatePreview();
+    partial void OnVersionRevisionChanged(string value) => InvalidatePreview();
+    partial void OnFilePathChanged(string value) => InvalidatePreview();
+    partial void OnFileTextChanged(string value) => InvalidatePreview();
+    partial void OnThemeChanged(string value) => InvalidatePreview();
+    partial void OnCssChanged(string value) => InvalidatePreview();
+    partial void OnLocaleChanged(string value) => InvalidatePreview();
+    partial void OnRenderDataChanged(string value) => InvalidatePreview();
     public bool FileDirty => !string.IsNullOrEmpty(CurrentId) && FileDraft() != _savedFile;
     public bool IsDirty => FileDirty || (!string.IsNullOrEmpty(CurrentId) && StyleDraft() != _savedStyle);
     private string FileDraft() => JsonSerializer.Serialize(new[] { FilePath, FileText });
@@ -160,6 +175,7 @@ public partial class TemplatesViewModel : ObservableObject
     public Task PublishAsync(bool restore) => RunAsync(async () =>
     {
         RequireCurrent();
+        if (!restore && FileDirty) throw new InvalidOperationException("Save the file draft before publishing a content version.");
         object? body = restore ? null : new { version_revision = VersionRevision };
         var result = await _api.ManagementRequestAsync(HttpMethod.Post,
             Path(CurrentId) + (restore ? "/restore" : "/publish"), _session, body, _revision)
@@ -184,12 +200,18 @@ public partial class TemplatesViewModel : ObservableObject
         await RunAsync(async () =>
         {
             RequireCurrent();
+            if (FileDirty) throw new InvalidOperationException("Save the file draft before rendering a preview.");
+            InvalidatePreview();
             using var input = JsonDocument.Parse(RenderData);
+            using var themeDocument = JsonDocument.Parse(Theme);
+            if (themeDocument.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Theme must be a JSON object.");
             var result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/renders", _session,
-                new { template_id = CurrentId, revision = VersionRevision, data = input.RootElement.Clone() })
+                new { template_id = CurrentId, revision = VersionRevision, data = input.RootElement.Clone(),
+                    ignore_defaults = true, theme = themeDocument.RootElement.Clone(), css = Css, locale = Locale })
                 ?? throw new InvalidDataException("Core returned no render resource.");
             image = await _api.ReadRenderImageAsync(result.GetProperty("resource_id").GetString() ?? "", _session);
-            StatusMessage = "Preview rendered by Core.";
+            HasPreview = true;
+            StatusMessage = "Preview rendered by Core using the current style draft. Default styles have not been saved automatically.";
         });
         return image;
     }

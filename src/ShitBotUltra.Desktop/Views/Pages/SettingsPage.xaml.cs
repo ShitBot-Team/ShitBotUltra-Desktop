@@ -4,16 +4,18 @@ using shitbotteam.ultra.desktop.ViewModels;
 
 namespace shitbotteam.ultra.desktop.Views.Pages;
 
-public sealed partial class SettingsPage : Page
+public sealed partial class SettingsPage : Page, IDraftPage
 {
     public SettingsViewModel ViewModel { get; }
+    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsBusy || !string.IsNullOrEmpty(ViewModel.TokenInput);
+    public bool IsAvailable(bool busy) => !busy;
 
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
 
     public SettingsPage(SettingsViewModel viewModel)
     {
-        InitializeComponent();
         ViewModel = viewModel;
+        InitializeComponent();
         Loaded += OnLoaded;
     }
 

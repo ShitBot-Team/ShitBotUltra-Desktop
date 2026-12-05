@@ -10,7 +10,7 @@ public sealed partial class ConnectionsPage : Page
 
     public ConnectionsPage(MainViewModel viewModel)
     {
-        InitializeComponent();
         ViewModel = viewModel;
+        InitializeComponent();
     }
 }

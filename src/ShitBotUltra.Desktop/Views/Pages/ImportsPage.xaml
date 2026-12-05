@@ -1,29 +1,30 @@
-<Page
-    x:Class="shitbotteam.ultra.desktop.Views.Pages.ImportsPage"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:models="using:shitbotteam.ultra.desktop.ViewModels"
-    IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">
-    <Grid Margin="28" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,*,Auto" RowSpacing="8">
-        <TextBlock Text="{x:Bind I18n.Text('Whitelist import'), Mode=OneWay}" FontSize="30" FontWeight="SemiBold" />
-        <TextBlock Grid.Row="1" Text="{x:Bind I18n.Text('Upload consistent ShitBot schema 7 SQLite copies. Select one to eight sources and preview conflicts before committing.'), Mode=OneWay}" TextWrapping="Wrap" />
-        <StackPanel Grid.Row="2" Spacing="4">
-            <TextBlock Text="{x:Bind I18n.Text(ViewModel.StatusMessage), Mode=OneWay}" TextWrapping="Wrap" />
-            <TextBlock Text="{x:Bind I18n.Text(ViewModel.NetworksText), Mode=OneWay}" TextWrapping="Wrap" />
-            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Load sources'), Mode=OneWay}" Click="OnRefresh" /><Button Content="{x:Bind I18n.Text('Upload SQLite'), Mode=OneWay}" Click="OnUpload" /><Button Content="{x:Bind I18n.Text('Delete selected copy'), Mode=OneWay}" Click="OnDelete" /><Button Content="{x:Bind I18n.Text('Generate preview'), Mode=OneWay}" Click="OnPreview" /><Button Content="{x:Bind I18n.Text('Clear exclusions'), Mode=OneWay}" Click="OnClearExclusions" /></StackPanel>
-        </StackPanel>
-        <ListView Grid.Row="3" ItemsSource="{x:Bind ViewModel.Sources, Mode=OneWay}" SelectionChanged="OnSourceSelected">
-            <ListView.ItemTemplate><DataTemplate x:DataType="models:ImportSourceRow">
-                <StackPanel Orientation="Horizontal" Spacing="12"><CheckBox Content="{x:Bind IncludeLabel, Mode=OneWay}" IsChecked="{x:Bind Selected, Mode=TwoWay}" /><TextBlock Text="{x:Bind Description}" VerticalAlignment="Center" /><TextBox Header="{x:Bind TargetNetworkLabel, Mode=OneWay}" Text="{x:Bind NetworkId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" /></StackPanel>
-            </DataTemplate></ListView.ItemTemplate>
-        </ListView>
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8"><TextBox Header="{x:Bind I18n.Text('Report ID'), Mode=OneWay}" Text="{x:Bind ViewModel.ReportIdInput, Mode=TwoWay}" Width="300" /><Button Content="{x:Bind I18n.Text('Read report'), Mode=OneWay}" Click="OnRead" VerticalAlignment="Bottom" /><Button Content="{x:Bind I18n.Text('Commit preview'), Mode=OneWay}" Click="OnCommit" VerticalAlignment="Bottom" /><Button Content="{x:Bind I18n.Text('Restore import'), Mode=OneWay}" Click="OnRestore" VerticalAlignment="Bottom" /></StackPanel>
-        <TextBlock Grid.Row="5" Text="{x:Bind I18n.Text(ViewModel.ReportSummary), Mode=OneWay}" TextWrapping="Wrap" MaxHeight="100" />
-        <ListView Grid.Row="6" ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}">
-            <ListView.ItemTemplate><DataTemplate x:DataType="models:ImportReportRow">
-                <StackPanel Orientation="Horizontal" Spacing="12"><CheckBox Content="{x:Bind ExcludeLabel, Mode=OneWay}" IsChecked="{x:Bind Excluded, Mode=TwoWay}" /><TextBlock Text="{x:Bind Player}" /><TextBlock Text="{x:Bind State}" /><TextBlock Text="{x:Bind Reason}" TextWrapping="Wrap" /><TextBlock Text="{x:Bind Details}" TextWrapping="Wrap" /></StackPanel>
-            </DataTemplate></ListView.ItemTemplate>
-        </ListView>
-        <StackPanel Grid.Row="7" Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Previous'), Mode=OneWay}" Click="OnPrevious" /><Button Content="{x:Bind I18n.Text('Next'), Mode=OneWay}" Click="OnNext" /><TextBlock Text="{x:Bind I18n.Text(ViewModel.PageText), Mode=OneWay}" VerticalAlignment="Center" /></StackPanel>
-    </Grid>
+<Page x:Class="shitbotteam.ultra.desktop.Views.Pages.ImportsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:shitbotteam.ultra.desktop.ViewModels" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">
+    <ScrollViewer><StackPanel Style="{StaticResource UltraPage}">
+        <TextBlock Text="{x:Bind I18n.Text('Whitelist import'), Mode=OneWay}" Style="{StaticResource UltraPageTitle}" />
+        <TextBlock Text="{x:Bind I18n.Text('Upload consistent ShitBot schema 7 SQLite copies. Select one to eight sources and preview conflicts before committing.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+        <TextBlock Text="{x:Bind I18n.Text(ViewModel.StatusMessage), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+        <Border Style="{StaticResource UltraCard}"><StackPanel Spacing="12">
+            <TextBlock Text="{x:Bind I18n.Text('Source copies and target networks'), Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" />
+            <TextBlock Text="{x:Bind I18n.Text(ViewModel.NetworksText), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Load sources'), Mode=OneWay}" Click="OnRefresh" /><Button Content="{x:Bind I18n.Text('Upload SQLite'), Mode=OneWay}" Click="OnUpload" /><Button Content="{x:Bind I18n.Text('Delete selected copy'), Mode=OneWay}" Click="OnDelete" Style="{StaticResource UltraDangerButton}" /></StackPanel>
+            <ListView ItemsSource="{x:Bind ViewModel.Sources}" SelectionChanged="OnSourceSelected" MaxHeight="300"><ListView.ItemTemplate><DataTemplate x:DataType="models:ImportSourceRow">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,8"><CheckBox Content="{x:Bind IncludeLabel, Mode=OneWay}" IsChecked="{x:Bind Selected, Mode=TwoWay}" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="{x:Bind Description}" TextWrapping="Wrap" VerticalAlignment="Center" /><ComboBox Grid.Column="2" Header="{x:Bind TargetNetworkLabel, Mode=OneWay}" ItemsSource="{x:Bind NetworkOptions}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{x:Bind NetworkId, Mode=TwoWay}" MinWidth="180" /></Grid>
+            </DataTemplate></ListView.ItemTemplate></ListView>
+            <Button Content="{x:Bind I18n.Text('Generate preview'), Mode=OneWay}" Click="OnPreview" Style="{StaticResource UltraPrimaryButton}" />
+        </StackPanel></Border>
+        <Border Style="{StaticResource UltraCard}"><StackPanel Spacing="12">
+            <TextBlock Text="{x:Bind I18n.Text('Import report'), Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"><TextBox Header="{x:Bind I18n.Text('Report ID'), Mode=OneWay}" Text="{x:Bind ViewModel.ReportIdInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" /><Button Grid.Column="1" Content="{x:Bind I18n.Text('Read report'), Mode=OneWay}" Click="OnRead" VerticalAlignment="Bottom" /></Grid>
+            <TextBlock Text="{x:Bind I18n.Text(ViewModel.ReportSummary), Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+            <StackPanel Orientation="Horizontal" Spacing="8"><ComboBox Header="{x:Bind I18n.Text('Record state'), Mode=OneWay}" ItemsSource="{x:Bind ViewModel.ReportFilters}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{x:Bind ViewModel.ReportFilter, Mode=TwoWay}" /><Button Content="{x:Bind I18n.Text('Exclude all conflicts'), Mode=OneWay}" Click="OnExcludeConflicts" VerticalAlignment="Bottom" /><Button Content="{x:Bind I18n.Text('Clear exclusions'), Mode=OneWay}" Click="OnClearExclusions" VerticalAlignment="Bottom" /></StackPanel>
+            <ListView ItemsSource="{x:Bind ViewModel.Rows}" MaxHeight="460"><ListView.ItemTemplate><DataTemplate x:DataType="models:ImportReportRow">
+                <Grid ColumnDefinitions="Auto,*,2*" ColumnSpacing="12" Padding="0,8"><CheckBox Content="{x:Bind ExcludeLabel, Mode=OneWay}" IsChecked="{x:Bind Excluded, Mode=TwoWay}" IsEnabled="{x:Bind CanExclude}" /><StackPanel Grid.Column="1"><TextBlock Text="{x:Bind Player}" FontWeight="SemiBold" /><TextBlock Text="{x:Bind StateLabel, Mode=OneWay}" Style="{StaticResource UltraMutedText}" /></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="{x:Bind Reason}" TextWrapping="Wrap" /><TextBlock Text="{x:Bind Details}" TextWrapping="Wrap" Style="{StaticResource UltraMutedText}" /></StackPanel></Grid>
+            </DataTemplate></ListView.ItemTemplate></ListView>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Previous'), Mode=OneWay}" Click="OnPrevious" /><TextBlock Text="{x:Bind I18n.Text(ViewModel.PageText), Mode=OneWay}" VerticalAlignment="Center" /><Button Content="{x:Bind I18n.Text('Next'), Mode=OneWay}" Click="OnNext" /></StackPanel>
+            <TextBlock Text="{x:Bind I18n.Text('Changing sources, targets or exclusions requires a new preview. Expired previews cannot be committed.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Commit preview'), Mode=OneWay}" Click="OnCommit" Style="{StaticResource UltraPrimaryButton}" /><Button Content="{x:Bind I18n.Text('Restore import'), Mode=OneWay}" Click="OnRestore" Style="{StaticResource UltraDangerButton}" /></StackPanel>
+        </StackPanel></Border>
+    </StackPanel></ScrollViewer>
 </Page>

@@ -7,12 +7,25 @@ using shitbotteam.ultra.desktop.ViewModels;
 
 namespace shitbotteam.ultra.desktop.Views.Pages;
 
-public sealed partial class TemplatesPage : Page
+public sealed partial class TemplatesPage : Page, IDraftPage
 {
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
     public TemplatesViewModel ViewModel { get; }
     private string _selectedFile = "";
-    public TemplatesPage(TemplatesViewModel viewModel) { InitializeComponent(); ViewModel = viewModel; }
+    private byte[]? _previewBytes;
+    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsBusy;
+    public TemplatesPage(TemplatesViewModel viewModel)
+    {
+        ViewModel = viewModel; InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += (_, _) => { ViewModel.PreviewInvalidated -= ClearPreview; ClearPreview(); };
+    }
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        ViewModel.PreviewInvalidated += ClearPreview;
+        if (!ViewModel.IsDirty) ViewModel.RefreshCommand.Execute(null);
+    }
+    private void ClearPreview() { _previewBytes = null; PreviewImage.Source = null; ViewModel.HasPreview = false; }
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     { if (((ListView)sender).SelectedItem is TemplateRow row) ViewModel.SelectedId = row.Id; }
     private void OnFileSelected(object sender, SelectionChangedEventArgs e)
@@ -30,7 +43,11 @@ public sealed partial class TemplatesPage : Page
     }
     private async void OnImport(object sender, RoutedEventArgs e)
     {
-        try { var path = await DesktopFilePicker.PickAsync(".zip"); if (path is not null) await ViewModel.ImportAsync(path); }
+        try
+        {
+            if (ViewModel.IsDirty && !await Confirm("Discard template draft?", "Loading another template replaces the current unsaved file and style edits.", "Discard and load")) return;
+            var path = await DesktopFilePicker.PickAsync(".zip"); if (path is not null) await ViewModel.ImportAsync(path);
+        }
         catch (Exception ex) { ViewModel.StatusMessage = ex.Message; }
     }
     private async void OnLoadFiles(object sender, RoutedEventArgs e)
@@ -66,7 +83,14 @@ public sealed partial class TemplatesPage : Page
             var bitmap = new BitmapImage();
             await bitmap.SetSourceAsync(stream);
             PreviewImage.Source = bitmap;
+            _previewBytes = bytes;
         }
-        catch (Exception ex) { ViewModel.StatusMessage = $"Could not display the preview: {ex.Message}"; }
+        catch (Exception ex) { ClearPreview(); ViewModel.StatusMessage = $"Could not display the preview: {ex.Message}"; }
+    }
+    private async void OnSavePreview(object sender, RoutedEventArgs e)
+    {
+        if (_previewBytes is null) return;
+        try { await ManagementPageFiles.SaveImageAsync(_previewBytes); }
+        catch (Exception ex) { ViewModel.StatusMessage = ex.Message; }
     }
 }

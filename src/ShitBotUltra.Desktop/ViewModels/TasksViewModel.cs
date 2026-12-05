@@ -25,7 +25,9 @@ public partial class TasksViewModel : ObservableObject
     [ObservableProperty] private string statusMessage = "Task configuration can be edited in Configuration sections.";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
     public bool CanEdit => !IsBusy;
-    public bool HasUncertainResult => !string.IsNullOrEmpty(PendingId) || !string.IsNullOrEmpty(_unknownRun);
+    public bool HasSnapshot => _session == _api.ConnectionVersion && !string.IsNullOrWhiteSpace(_revision) && _api.IsAuthenticated;
+    public bool HasUncertainResult => !string.IsNullOrEmpty(PendingId)
+        || !string.IsNullOrEmpty(_unknownRun) && _unknownRun != _acknowledgedUnknown;
     public ObservableCollection<ScheduledTaskRow> Tasks { get; } = [];
     public ObservableCollection<TaskRunRow> Runs { get; } = [];
     public TasksViewModel(CoreApiClient api) => _api = api;

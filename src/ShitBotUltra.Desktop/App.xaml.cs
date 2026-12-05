@@ -46,6 +46,7 @@ public partial class App : Application
         services.AddSingleton<DesktopSettingsStore>();
         services.AddSingleton<CoreProcessManager>();
         services.AddSingleton<CoreEventStreamService>();
+        services.AddSingleton<DesktopUpdateService>();
         services.AddSingleton<IUiDispatcher>(_ =>
         {
             var dispatcher = DispatcherQueue.GetForCurrentThread()
@@ -65,6 +66,9 @@ public partial class App : Application
         services.AddSingleton<UpdatesViewModel>();
         services.AddSingleton<SectionsViewModel>();
         services.AddSingleton<TasksViewModel>();
+        services.AddSingleton<PlayersViewModel>();
+        services.AddSingleton<BindingsViewModel>();
+        services.AddSingleton<ActionsViewModel>();
 
         services.AddTransient<DashboardPage>();
         services.AddTransient<ConnectionsPage>();
@@ -78,6 +82,9 @@ public partial class App : Application
         services.AddTransient<UpdatesPage>();
         services.AddTransient<SectionsPage>();
         services.AddTransient<TasksPage>();
+        services.AddTransient<PlayersPage>();
+        services.AddTransient<BindingsPage>();
+        services.AddTransient<ActionsPage>();
 
         return services.BuildServiceProvider();
     }

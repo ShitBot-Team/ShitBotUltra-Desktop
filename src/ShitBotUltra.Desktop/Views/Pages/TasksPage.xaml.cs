@@ -4,11 +4,26 @@ using shitbotteam.ultra.desktop.ViewModels;
 
 namespace shitbotteam.ultra.desktop.Views.Pages;
 
-public sealed partial class TasksPage : Page
+public sealed partial class TasksPage : Page, IDraftPage
 {
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
     public TasksViewModel ViewModel { get; }
-    public TasksPage(TasksViewModel viewModel) { InitializeComponent(); ViewModel = viewModel; }
+    private readonly SectionsViewModel _sections;
+    public event Action<string>? NavigationRequested;
+    public bool HasUnsavedChanges => ViewModel.IsBusy || ViewModel.HasUncertainResult;
+    public Visibility BusyVisibility(bool busy) => busy ? Visibility.Visible : Visibility.Collapsed;
+    public TasksPage(TasksViewModel viewModel, SectionsViewModel sections)
+    {
+        ViewModel = viewModel;
+        _sections = sections;
+        InitializeComponent();
+        Loaded += async (_, _) => { if (!ViewModel.HasSnapshot) await ViewModel.RefreshAsync(); };
+    }
+    private void OnConfigure(object sender, RoutedEventArgs e)
+    {
+        _sections.SelectedSection = "tasks";
+        NavigationRequested?.Invoke("sections");
+    }
     private void OnSelected(object sender, SelectionChangedEventArgs e)
     { if (((ListView)sender).SelectedItem is ScheduledTaskRow item) ViewModel.SelectedId = item.Id; }
     private async void OnRefresh(object sender, RoutedEventArgs e) => await ViewModel.RefreshAsync();

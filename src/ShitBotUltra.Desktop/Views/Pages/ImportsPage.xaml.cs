@@ -5,11 +5,13 @@ using shitbotteam.ultra.desktop.ViewModels;
 
 namespace shitbotteam.ultra.desktop.Views.Pages;
 
-public sealed partial class ImportsPage : Page
+public sealed partial class ImportsPage : Page, IDraftPage
 {
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
     public ImportsViewModel ViewModel { get; }
-    public ImportsPage(ImportsViewModel viewModel) { InitializeComponent(); ViewModel = viewModel; }
+    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsBusy;
+    public ImportsPage(ImportsViewModel viewModel) { ViewModel = viewModel; InitializeComponent(); Loaded += OnLoaded; }
+    private async void OnLoaded(object sender, RoutedEventArgs e) { if (!ViewModel.HasSelectedSources) await ViewModel.RefreshAsync(); }
     private void OnSourceSelected(object sender, SelectionChangedEventArgs e)
     { if (((ListView)sender).SelectedItem is ImportSourceRow source) ViewModel.SelectedSourceId = source.Id; }
     private async Task<bool> Confirm(string title, string content, string action)
@@ -37,6 +39,7 @@ public sealed partial class ImportsPage : Page
     { if (await Confirm("Commit this preview?", "Core will check the preview and create a backup before importing the ready rows.", "Commit")) await ViewModel.CommitAsync(); }
     private async void OnRestore(object sender, RoutedEventArgs e)
     { if (await Confirm("Restore this import?", "Core restores eligible rows as one transaction and rejects conflicting changes.", "Restore")) await ViewModel.RestoreAsync(); }
+    private void OnExcludeConflicts(object sender, RoutedEventArgs e) => ViewModel.ExcludeConflicts();
     private void OnClearExclusions(object sender, RoutedEventArgs e) => ViewModel.ClearExclusions();
     private void OnPrevious(object sender, RoutedEventArgs e) => ViewModel.PreviousPage();
     private void OnNext(object sender, RoutedEventArgs e) => ViewModel.NextPage();
