@@ -80,16 +80,19 @@ public sealed class CoreEventStreamService : IAsyncDisposable
     {
         string? lastEventId = null;
         var retryDelay = TimeSpan.FromSeconds(1);
+        var session = _apiClient.ConnectionVersion;
+        var authenticationExpired = false;
 
-        while (!cancellationToken.IsCancellationRequested)
+        while (!cancellationToken.IsCancellationRequested && session == _apiClient.ConnectionVersion)
         {
             try
             {
                 await foreach (var value in _apiClient.ReadEventsAsync(
                     lastEventId,
-                    () => StateChanged?.Invoke("Connected"),
+                    () => { if (session == _apiClient.ConnectionVersion) StateChanged?.Invoke("Connected"); },
                     cancellationToken))
                 {
+                    if (session != _apiClient.ConnectionVersion) break;
                     if (!string.IsNullOrWhiteSpace(value.Id))
                     {
                         lastEventId = value.Id;
@@ -108,13 +111,20 @@ public sealed class CoreEventStreamService : IAsyncDisposable
                         }
                     }
 
-                    EventReceived?.Invoke(displayValue);
+                    // History is display-bounded; state consumers still need the
+                    // original bounded event (for example a large connection list).
+                    EventReceived?.Invoke(value);
                     retryDelay = TimeSpan.FromSeconds(1);
                 }
 
+                if (session != _apiClient.ConnectionVersion) break;
                 throw new IOException("The Core event stream closed unexpectedly.");
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (OperationCanceledException) when (session != _apiClient.ConnectionVersion)
             {
                 break;
             }
@@ -122,17 +132,20 @@ public sealed class CoreEventStreamService : IAsyncDisposable
                 exception.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
             {
                 StateChanged?.Invoke("Authentication expired");
+                authenticationExpired = true;
                 break;
             }
             catch (Exception)
             {
+                if (session != _apiClient.ConnectionVersion) break;
                 StateChanged?.Invoke("Reconnecting");
                 await Task.Delay(retryDelay, cancellationToken);
                 retryDelay = TimeSpan.FromSeconds(Math.Min(retryDelay.TotalSeconds * 2, 30));
             }
         }
 
-        StateChanged?.Invoke("Disconnected");
+        if (!authenticationExpired && session == _apiClient.ConnectionVersion)
+            StateChanged?.Invoke("Disconnected");
     }
 
     public async ValueTask DisposeAsync()

@@ -21,6 +21,7 @@ public sealed partial class CoreApiClient
     private Uri? _endpoint;
     private string? _adminToken;
     private long _connectionVersion;
+    private CancellationTokenSource _sessionCancellation = new();
 
     public CoreApiClient(HttpClient httpClient)
     {
@@ -70,21 +71,31 @@ public sealed partial class CoreApiClient
             throw new ArgumentException("The admin token must contain 32-4096 UTF-8 bytes and no control separators.", nameof(adminToken));
         }
 
+        CancellationTokenSource previous;
         lock (_connectionLock)
         {
+            previous = _sessionCancellation;
+            _sessionCancellation = new CancellationTokenSource();
             _endpoint = normalizedEndpoint;
             _adminToken = normalizedToken;
             _connectionVersion++;
         }
+        previous.Cancel();
+        previous.Dispose();
     }
 
     public void ClearCredentials()
     {
+        CancellationTokenSource previous;
         lock (_connectionLock)
         {
+            previous = _sessionCancellation;
+            _sessionCancellation = new CancellationTokenSource();
             _adminToken = null;
             _connectionVersion++;
         }
+        previous.Cancel();
+        previous.Dispose();
     }
 
     public async Task<bool> ProbeAsync(Uri endpoint, CancellationToken cancellationToken = default)
@@ -173,17 +184,18 @@ public sealed partial class CoreApiClient
         return new ConfigurationSnapshot(document, etag);
     }
 
-    public async Task ValidateConfigurationAsync(string text, CancellationToken cancellationToken = default)
+    public async Task ValidateConfigurationAsync(string text, CancellationToken cancellationToken = default, long? expectedSession = null)
     {
         var result = await SendJsonAsync<ConfigurationValidationResult>(
-            HttpMethod.Post, "api/v1/config/validate", new ConfigurationTextRequest(text), null, cancellationToken);
+            HttpMethod.Post, "api/v1/config/validate", new ConfigurationTextRequest(text), null, cancellationToken, expectedSession);
         if (!result.Valid) throw new InvalidDataException("Core did not confirm that the configuration is valid.");
     }
 
     public Task<CoreConfigurationSaveResult> SaveConfigurationAsync(
         string text,
         string etag,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        long? expectedSession = null)
     {
         if (string.IsNullOrWhiteSpace(etag))
         {
@@ -195,7 +207,8 @@ public sealed partial class CoreApiClient
             "api/v1/config",
             new ConfigurationTextRequest(text),
             etag,
-            cancellationToken);
+            cancellationToken,
+            expectedSession);
     }
 
     public async IAsyncEnumerable<CoreEvent> ReadEventsAsync(
@@ -203,17 +216,29 @@ public sealed partial class CoreApiClient
         Action? onConnected = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        using var request = CreateRequest(HttpMethod.Get, "api/v1/events", null, null);
+        HttpRequestMessage request;
+        CancellationTokenSource session;
+        lock (_connectionLock)
+        {
+            request = CreateRequest(HttpMethod.Get, "api/v1/events", null, null);
+            session = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
+        }
+        using var ownedRequest = request;
+        using var ownedSession = session;
+        cancellationToken = session.Token;
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         if (!string.IsNullOrWhiteSpace(lastEventId))
         {
             request.Headers.TryAddWithoutValidation("Last-Event-ID", lastEventId);
         }
 
+        using var headers = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        headers.CancelAfter(TimeSpan.FromSeconds(20));
         using var response = await _httpClient.SendAsync(
             request,
             HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken);
+            headers.Token);
+        headers.CancelAfter(Timeout.InfiniteTimeSpan);
         await EnsureSuccessAsync(response, cancellationToken);
         onConnected?.Invoke();
 
@@ -302,8 +327,12 @@ public sealed partial class CoreApiClient
         var line = new StringBuilder();
         var skipLineFeed = false;
         int count;
-        while ((count = await reader.ReadAsync(buffer.AsMemory(), cancellationToken)) != 0)
+        while (true)
         {
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            idle.CancelAfter(TimeSpan.FromSeconds(45));
+            count = await reader.ReadAsync(buffer.AsMemory(), idle.Token);
+            if (count == 0) break;
             for (var index = 0; index < count; index++)
             {
                 var character = buffer[index];
@@ -331,12 +360,17 @@ public sealed partial class CoreApiClient
         string path,
         object? body,
         string? ifMatch,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long? expectedSession = null)
     {
-        using var response = await SendAsync(method, path, body, ifMatch, cancellationToken);
+        var version = expectedSession ?? ConnectionVersion;
+        using var response = await SendAsync(method, path, body, ifMatch, cancellationToken, version);
         await EnsureSuccessAsync(response, cancellationToken);
-        return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken)
+        var result = await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken)
             ?? throw new InvalidDataException($"Core returned an empty response for {path}.");
+        if (version != ConnectionVersion)
+            throw new OperationCanceledException("The Core connection changed while reading the response.");
+        return result;
     }
 
     private async Task<HttpResponseMessage> SendAsync(
@@ -344,15 +378,33 @@ public sealed partial class CoreApiClient
         string path,
         object? body,
         string? ifMatch,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long? expectedSession = null)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        HttpRequestMessage request;
+        CancellationTokenSource timeout;
+        long version;
+        lock (_connectionLock)
+        {
+            version = _connectionVersion;
+            if (expectedSession is not null && expectedSession != version)
+                throw new InvalidOperationException("The Core connection changed. Reload before continuing.");
+            request = CreateRequest(method, path, body, ifMatch);
+            timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
+        }
+        using var ownedRequest = request;
+        using var ownedTimeout = timeout;
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
-        using var request = CreateRequest(method, path, body, ifMatch);
-        return await _httpClient.SendAsync(
+        var response = await _httpClient.SendAsync(
             request,
             HttpCompletionOption.ResponseContentRead,
             timeout.Token);
+        if (version != ConnectionVersion)
+        {
+            response.Dispose();
+            throw new OperationCanceledException("The Core connection changed while the request was in progress.");
+        }
+        return response;
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path, object? body, string? ifMatch)
@@ -388,21 +440,25 @@ public sealed partial class CoreApiClient
             return;
         }
 
+        await response.Content.LoadIntoBufferAsync(64 * 1024, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         var code = "HTTP_ERROR";
-        var message = string.IsNullOrWhiteSpace(body) ? response.ReasonPhrase ?? "Core request failed." : body;
+        var message = response.ReasonPhrase ?? "Core request failed.";
         try
         {
             var envelope = JsonSerializer.Deserialize<CoreErrorEnvelope>(body, JsonOptions);
             if (envelope?.Error is not null)
             {
-                code = envelope.Error.Code;
-                message = envelope.Error.Message;
+                if (!string.IsNullOrWhiteSpace(envelope.Error.Code)) code = envelope.Error.Code;
+                var diagnostic = envelope.Error.Message;
+                if (!string.IsNullOrWhiteSpace(diagnostic))
+                    message = diagnostic.Length <= 2048 ? diagnostic : diagnostic[..2048];
             }
         }
         catch (JsonException)
         {
-            // Preserve the original response body for diagnostics when it is not a Core error envelope.
+            // A proxy response is not a Core diagnostic and can contain private
+            // request details. Keep its status without exposing the raw body.
         }
 
         throw new CoreApiException(response.StatusCode, code, message);

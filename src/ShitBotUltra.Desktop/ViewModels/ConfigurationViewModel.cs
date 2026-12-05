@@ -121,7 +121,7 @@ public partial class ConfigurationViewModel : ObservableObject
         var requestVersion = _loadedConnectionVersion;
         try
         {
-            await _apiClient.ValidateConfigurationAsync(submittedText);
+            await _apiClient.ValidateConfigurationAsync(submittedText, expectedSession: requestVersion);
             StatusMessage = requestVersion != _apiClient.ConnectionVersion
                 ? "The Core connection changed; validate the draft again after reloading."
                 : !string.Equals(submittedText, Text, StringComparison.Ordinal)
@@ -160,7 +160,7 @@ public partial class ConfigurationViewModel : ObservableObject
         var requestVersion = _loadedConnectionVersion;
         try
         {
-            var result = await _apiClient.SaveConfigurationAsync(submittedText, Revision);
+            var result = await _apiClient.SaveConfigurationAsync(submittedText, Revision, expectedSession: requestVersion);
             if (requestVersion != _apiClient.ConnectionVersion)
             {
                 StatusMessage = "The save completed on the previous Core connection. Your current draft was kept; reload before saving again.";

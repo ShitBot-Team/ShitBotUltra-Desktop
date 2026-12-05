@@ -20,15 +20,17 @@ public sealed partial class CoreApiClient
             !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_' && c != '.')))
             throw new ArgumentException("Invalid Core revision.", nameof(revision));
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(150));
         HttpRequestMessage request;
+        CancellationTokenSource timeout;
         lock (_connectionLock)
         {
             if (_connectionVersion != expectedSession)
                 throw new InvalidOperationException("The Core connection changed. Reload before continuing.");
             request = CreateRequest(method, path, body, revision is null ? null : $"\"{revision}\"");
+            timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
         }
+        using var ownedTimeout = timeout;
+        timeout.CancelAfter(TimeSpan.FromSeconds(150));
 
         using (request)
         {
@@ -43,7 +45,8 @@ public sealed partial class CoreApiClient
                     throw new InvalidDataException("The selected file exceeds Core's 64 MiB upload limit.");
                 }
                 request.Content = new StreamContent(stream);
-                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue(
+                    path is "api/v1/plugins" or "api/v1/templates" ? "application/zip" : "application/octet-stream");
             }
 
             using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -52,7 +55,10 @@ public sealed partial class CoreApiClient
             if (ConnectionVersion != expectedSession)
                 throw new InvalidOperationException("The connection changed while the request was in progress. Refresh the previous Core to confirm its state.");
             if (response.StatusCode == HttpStatusCode.NoContent) return null;
-            return await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions, timeout.Token);
+            var result = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions, timeout.Token);
+            if (ConnectionVersion != expectedSession)
+                throw new OperationCanceledException("The Core connection changed while reading the response.");
+            return result;
         }
     }
 

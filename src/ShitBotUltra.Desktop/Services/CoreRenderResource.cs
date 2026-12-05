@@ -6,9 +6,8 @@ public sealed partial class CoreApiClient
 {
     public async Task<byte[]> ReadRenderImageAsync(string id, long expectedSession, CancellationToken cancellationToken = default)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
         HttpRequestMessage request;
+        CancellationTokenSource timeout;
         lock (_connectionLock)
         {
             if (_connectionVersion != expectedSession)
@@ -17,7 +16,10 @@ public sealed partial class CoreApiClient
             request.Headers.Accept.Clear();
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("image/png"));
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("image/jpeg"));
+            timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
         }
+        using var ownedTimeout = timeout;
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
         using (request)
         using (var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token))
         {
