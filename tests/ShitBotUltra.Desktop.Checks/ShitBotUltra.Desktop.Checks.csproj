@@ -12,16 +12,16 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\CoreCredentialReader.cs" Link="Sources\Services\CoreCredentialReader.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\WindowsConsoleControl.cs" Link="Sources\Services\WindowsConsoleControl.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationService.cs" Link="Sources\Services\LocalizationService.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationCatalog.Pages.cs" Link="Sources\Services\LocalizationCatalog.Pages.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationCatalog.Messages.cs" Link="Sources\Services\LocalizationCatalog.Messages.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationCatalog.Design.cs" Link="Sources\Services\LocalizationCatalog.Design.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationCatalog.Lifecycle.cs" Link="Sources\Services\LocalizationCatalog.Lifecycle.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationCatalog.Sections.cs" Link="Sources\Services\LocalizationCatalog.Sections.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationCatalog.Workflows.cs" Link="Sources\Services\LocalizationCatalog.Workflows.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationCatalog.Updates.cs" Link="Sources\Services\LocalizationCatalog.Updates.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Core\CoreCredentialReader.cs" Link="Sources\Services\Core\CoreCredentialReader.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Platform\WindowsConsoleControl.cs" Link="Sources\Services\Platform\WindowsConsoleControl.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationService.cs" Link="Sources\Services\Localization\LocalizationService.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Pages.cs" Link="Sources\Services\Localization\LocalizationCatalog.Pages.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Messages.cs" Link="Sources\Services\Localization\LocalizationCatalog.Messages.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Design.cs" Link="Sources\Services\Localization\LocalizationCatalog.Design.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Lifecycle.cs" Link="Sources\Services\Localization\LocalizationCatalog.Lifecycle.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Sections.cs" Link="Sources\Services\Localization\LocalizationCatalog.Sections.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Workflows.cs" Link="Sources\Services\Localization\LocalizationCatalog.Workflows.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Updates.cs" Link="Sources\Services\Localization\LocalizationCatalog.Updates.cs" />
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\DisplayFormatters.cs" Link="Sources\Services\DisplayFormatters.cs" />
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Models\CoreContracts.cs" Link="Sources\Models\CoreContracts.cs" />
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Models\ConfigurationEditors.cs" Link="Sources\Models\ConfigurationEditors.cs" />

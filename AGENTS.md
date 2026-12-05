@@ -1,25 +1,67 @@
-# Desktop 代理工作规范
+# AGENTS.md
 
-本文件是本仓库直接执行入口。公共详细规则以 [Core AGENTS.md](https://github.com/ShitBot-Team/ShitBotUltra/blob/main/AGENTS.md) 为准；本地 agent.md 只做导航。用户当前明确要求优先。
+- **Repository**: `ShitBot-Team/ShitBotUltra-Desktop`
+- **Component**: `shitbotteam.ultra.desktop`
+- **Stack**: C# (.NET 10, WinUI 3, XAML, CommunityToolkit.Mvvm) + Go `core-host` (`sbu.exe`)
+- **Status**: Implemented (Windows x64 / arm64 Compact & Standalone packages).
+- **License**: `AGPL-3.0-only` (`ShitBot-Team and contributors`)
+- **Org Rules**: Read `../ShitBotUltra/AGENTS.md` (or upstream `ShitBot-Team/ShitBotUltra/blob/main/AGENTS.md`). `AGENTS.md` is the only agent file; do not recreate `agent.md`.
 
-## 当前范围
+## 1. Repository Map
 
-- 已进入源码实现阶段；按维护者当前指令处理 Desktop 代码，计划中的未完成发行环节不自动视为已完成。README 后续再写。
-- 不运行测试、构建、应用或手动触发 CI，测试由维护者自行完成；可以检查文档差异、Git 状态和提交签名结果。
-- 先确认当前仓库、分支和未提交修改，再从 [plan.md](plan.md) 按任务阅读；保留用户改动，不自行扩展工作范围。
+- `src/ShitBotUltra.Desktop/` — WinUI 3 application (`ShitBotUltra.Desktop.csproj`, `App.xaml/.cs`, `MainWindow.xaml/.cs`)
+  - `Assets/` — Multi-size `AppIcon.ico` and `Logo.png`
+  - `Models/` — Admin API contracts, settings, configuration & management row models
+  - `Services/Core/` — HTTP/SSE Admin client, process launcher/owner, instance discovery, credential reader
+  - `Services/Localization/` — `LocalizationService` + modular `LocalizationCatalog.*.cs` (`zh-CN` / `en-US`)
+  - `Services/Platform/` — Win32 tray icon, hidden console + Job Object control, UI dispatchers, file picker
+  - `Services/Updates/` — Self-update client (`GitHubReleaseClient`) & installer staging (`DesktopUpdateService`)
+  - `Services/` — Shared helpers (`DesktopSettingsStore.cs`, `DisplayFormatters.cs`)
+  - `ViewModels/`, `Views/{Dialogs,Pages}/` — MVVM pages and modal editors
+- `tools/core-host/` — Thin Go host (`sbu.exe`) wrapping Core `runtime` (`serve`, `--webui`/`--no-webui`, `config validate`)
+- `tests/ShitBotUltra.Desktop.Checks/` — Headless `net10.0` verification suite (no WinUI GUI runtime required)
+- `scripts/{pack-windows.ps1,core-release.ps1}` — Windows `Compact` / `Standalone` build & Core release fetcher
+- `docs/` — Architecture, packaging contract (`windows-package.md`), localization, review notes
+- `.github/workflows/{ci.yml,publish-release.yml}` — Windows CI & 4-target Release builder
 
-## 本仓库边界
+## 2. Build, Test & Packaging Commands
 
-本仓库负责 C# + WinUI 3 + XAML 原生 Windows 界面，根命名空间为 shitbotteam.ultra.desktop。经管理 API 使用 Core，区分自己启动与附加的进程，不直写业务数据库，不复制机器人或业务逻辑。Avalonia 仅为既定条件下的备选。
+All Windows builds and tests run via PowerShell:
 
-宿主、配置与界面见公共计划 01 / 02 / 03；插件、图片模板及批量白名单导入通过 Core 接口展示。新版本提供提示、检查更新和升级按钮，安装资产按 SHA-256 校验，不设计发行包 sig。
+```powershell
+# Headless checks (add -p:OfflineNuGetOnly=true --source "$env:USERPROFILE\.nuget\packages" --ignore-failed-sources if offline)
+dotnet restore tests\ShitBotUltra.Desktop.Checks\ShitBotUltra.Desktop.Checks.csproj
+dotnet run --no-restore --project tests\ShitBotUltra.Desktop.Checks\ShitBotUltra.Desktop.Checks.csproj
 
-## 公共规范与交付
+# Debug packaging with local Core source checkout (CRITICAL: omitting -CoreSource clones remote GitHub HEAD)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\pack-windows.ps1 `
+  -Architecture x64 -Configuration Debug -Distribution Compact -CoreSource ..\ShitBotUltra
 
-新增功能或 Bug 修复的 PR，先在对应组件仓库提交 Issue，让作者了解并沟通后再提交，并在 PR 正文关联该 Issue。人工与代理辅助贡献都适用；详细流程见 Core 贡献指南。
+# Standalone single-file Debug package
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\pack-windows.ps1 `
+  -Architecture x64 -Configuration Debug -Distribution Standalone -CoreSource ..\ShitBotUltra
 
-同级克隆时读取 ../ShitBotUltra/AGENTS.md；没有 Core 克隆时读取上面的 GitHub 链接，按任务进入公共计划，不假设跨仓库规则自动加载。公共架构不在本仓库复制维护。
+# Release packaging (downloads verified Core asset from ShitBotUltra GitHub Releases)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\pack-windows.ps1 `
+  -Architecture x64 -Configuration Release -Distribution Compact -Version 1.0.0
+```
 
-提交和推送须以当前会话授权为准；维护者要求 patch 时提供可顺序应用的补丁与建议提交信息。不加助手署名或 AI Co-authored-by，不关闭提交签名，不重写历史；推送后确认 GitHub Verified，不能只报本地验签。
+Testing `tools/core-host` requires a temporary `go.work` with `-replace github.com/ShitBot-Team/ShitBotUltra@v0.0.0=<abs-core-path>` (never commit `go.work` or local path `replace` in `go.mod`).
 
-提交格式见 [贡献指南](https://github.com/ShitBot-Team/ShitBotUltra/blob/main/CONTRIBUTING.md)，许可边界见 [许可说明](https://github.com/ShitBot-Team/ShitBotUltra/blob/main/docs/licensing.md)。本仓库提供完整 [AGPL-3.0-only LICENSE](LICENSE)。最终如实说明源码交付范围、已知未完成事项、提交与推送状态及未运行测试 / 构建。
+## 3. Architecture & Hard Invariants
+
+1. **API-only Core interaction**: Desktop manages Core strictly over authenticated HTTP/SSE Admin API and local instance discovery (`run/instance.json` + `secrets/admin.token` verification + matching `InstanceId`). Never read/write SQLite or duplicate Core bot/binding/routing logic in C#.
+2. **Managed vs. attached Core lifecycle**:
+   - Auto-started `sbu.exe` runs hidden (`WindowsConsoleControl.StartHiddenConsoleProcess`) and is bound to a Win32 Kill-On-Close Job Object (`TryCreateKillOnCloseJob`).
+   - Minimizing to tray hides the window and keeps Core running; exiting the window (when not minimizing to tray) or clicking tray **Exit** gracefully stops (`Ctrl+C`, force-kill fallback) only the Desktop-managed Core process. Never stop externally attached Core instances.
+3. **WinUI & single-file rules**:
+   - Namespace stays `shitbotteam.ultra.desktop` (`Services` classes keep `shitbotteam.ultra.desktop.Services` regardless of subfolder).
+   - Keep `PublishTrimmed=false`, `PublishAot=false`, `PublishReadyToRun=false` so WinUI XAML reflection works; keep fixed entrypoint name `ShitBotUltra.Desktop.exe`.
+   - Use `DesktopPaths.ExecutableDirectory` (based on `Environment.ProcessPath`) for portable user data and `AppContext.BaseDirectory` for bundled assets (`sbu.exe`, `Assets/`).
+4. **Localization & checks**: Every user-visible string in XAML/ViewModels/Dialogs must have matching `en-US` -> `zh-CN` entries in `Services/Localization/LocalizationCatalog.*.cs`; update `tests/ShitBotUltra.Desktop.Checks` when adding files or localization contracts.
+5. **Release & update contract**: Assets must match `ShitBotUltra.Desktop-win-{x64|arm64}-{compact|standalone}.zip` with `bundle-manifest.json` and SHA-256 checksums (`GitHubReleaseClient.cs`). Release mode in `pack-windows.ps1` must never silently fall back to compiling Core from source.
+
+## 4. Git & CI
+
+- Follow `../ShitBotUltra/AGENTS.md` (Conventional Commits, signed commits, no AI `Co-authored-by`, link PRs to issues).
+- Never claim interactive WinUI GUI/DPI/tray rendering or external bot/game testing unless directly observed in a live Windows desktop session.
