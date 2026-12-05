@@ -26,17 +26,19 @@ public partial class BindingsViewModel : ManagementViewModel
     public ObservableCollection<ManagementNetwork> Networks { get; } = [];
     public ObservableCollection<BindingListRow> Bindings { get; } = [];
     public ObservableCollection<IdentityOption> OfficialApplications { get; } = [];
+    public ObservableCollection<IdentityOption> ScopedApplications { get; } = [];
     [ObservableProperty] private string selectedAppId = "";
-    public bool UsesOfficialIdentity => OwnerKind is "official" or "channel";
-    public Visibility OfficialHintVisibility => UsesOfficialIdentity ? Visibility.Visible : Visibility.Collapsed;
+    public bool UsesScopedIdentity => OwnerKind is "official" or "channel" or "discord";
+    public Visibility OfficialHintVisibility => UsesScopedIdentity ? Visibility.Visible : Visibility.Collapsed;
     public string PlayerUuidHeader => SelectedNetwork?.IdentityMode == "offline"
         ? LocalizationService.Current.Text("Player UUID (optional)")
         : LocalizationService.Current.Text("Player UUID");
-    partial void OnSelectedAppIdChanged(string value) { if (UsesOfficialIdentity && value.Length != 0) OwnerScope = value; }
+    partial void OnSelectedAppIdChanged(string value) { if (UsesScopedIdentity && value.Length != 0) OwnerScope = value; }
     public IdentityOption[] IdentityKinds { get; } =
     [
         new("whitelist", "Whitelist without an account"), new("numeric", "OneBot QQ account"),
-        new("official", "QQ official group / C2C account"), new("channel", "QQ official channel account"), new("custom", "Custom platform identity")
+        new("official", "QQ official group / C2C account"), new("channel", "QQ official channel account"),
+        new("discord", "Discord account"), new("custom", "Custom platform identity")
     ];
     public IdentityOption[] RecordFilters { get; } =
     [
@@ -50,9 +52,13 @@ public partial class BindingsViewModel : ManagementViewModel
     partial void OnOwnerKindChanged(string value)
     {
         OwnerId = "";
-        OwnerPlatform = value switch { "official" => "qq.official", "channel" => "qq.channel", "numeric" => "qq.numeric", _ => "" };
-        OwnerScope = value == "numeric" ? "global" : value is "official" or "channel" ? SelectedAppId : "";
-        OnPropertyChanged(nameof(UsesOfficialIdentity));
+        OwnerPlatform = value switch { "official" => "qq.official", "channel" => "qq.channel", "discord" => "discord", "numeric" => "qq.numeric", _ => "" };
+        var matchingApp = ScopedApplications.FirstOrDefault(item =>
+            (value == "discord" && item.Id.StartsWith("discord:", StringComparison.Ordinal))
+            || (value is "official" or "channel" && item.Id.StartsWith("qq:", StringComparison.Ordinal)));
+        SelectedAppId = matchingApp is null ? "" : matchingApp.Id[(matchingApp.Id.IndexOf(':') + 1)..];
+        OwnerScope = value == "numeric" ? "global" : value is "official" or "channel" or "discord" ? SelectedAppId : "";
+        OnPropertyChanged(nameof(UsesScopedIdentity));
         OnPropertyChanged(nameof(OfficialHintVisibility));
         OnPropertyChanged(nameof(HasOwner)); OnPropertyChanged(nameof(CanEditPlatform)); OnPropertyChanged(nameof(CanEditScope));
     }
@@ -68,17 +74,27 @@ public partial class BindingsViewModel : ManagementViewModel
         var session = Api.ConnectionVersion;
         var networks = await ReadNetworksAsync(session);
         OfficialApplications.Clear();
+        ScopedApplications.Clear();
         try
         {
             var settings = await Api.ManagementRequestAsync(HttpMethod.Get, "api/v1/config/sections", session);
             if (settings is not null)
                 foreach (var connection in settings.Value.GetProperty("config").GetProperty("connections").EnumerateArray())
-                    if (StringValue(connection, "type") == "qq.official")
+                {
+                    var type = StringValue(connection, "type");
+                    var app = StringValue(connection, "account_id");
+                    var id = StringValue(connection, "id");
+                    if (type == "qq.official" && app.Length != 0)
                     {
-                        var app = StringValue(connection, "account_id");
-                        if (app.Length != 0 && !OfficialApplications.Any(item => item.Id == app))
-                            OfficialApplications.Add(new IdentityOption(app, StringValue(connection, "id") + " · AppID " + app));
+                        if (!OfficialApplications.Any(item => item.Id == app))
+                            OfficialApplications.Add(new IdentityOption(app, id + " · AppID " + app));
+                        ScopedApplications.Add(new IdentityOption("qq:" + app, id + " · AppID " + app));
                     }
+                    else if (type == "discord" && app.Length != 0)
+                    {
+                        ScopedApplications.Add(new IdentityOption("discord:" + app, id + " · Discord ID " + app));
+                    }
+                }
         }
         catch (CoreApiException ex) when (ex.StatusCode is not (System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden))
         {
@@ -86,9 +102,9 @@ public partial class BindingsViewModel : ManagementViewModel
             // was edited into invalid YAML while the Core snapshot still runs.
         }
         if (!OfficialApplications.Any(item => item.Id == SelectedAppId)) SelectedAppId = OfficialApplications.FirstOrDefault()?.Id ?? "";
-        var id = Session == session ? SelectedNetwork?.Id : null;
+        var networkId = Session == session ? SelectedNetwork?.Id : null;
         Networks.Clear(); foreach (var item in networks) Networks.Add(item);
-        SelectedNetwork = Networks.FirstOrDefault(item => item.Id == id) ?? Networks.FirstOrDefault();
+        SelectedNetwork = Networks.FirstOrDefault(item => item.Id == networkId) ?? Networks.FirstOrDefault();
         Session = session; await LoadCoreAsync();
     });
     public Task LoadAsync() => RunAsync(async () => { RequireCurrent(); await LoadCoreAsync(); });

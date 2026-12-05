@@ -95,6 +95,7 @@ internal static class DisplayFormatters
     {
         "onebot.v11" => "OneBot v11",
         "qq.official" => LocalizationService.Current.Text("QQ Official Bot"),
+        "discord" => LocalizationService.Current.Text("Discord Bot"),
         _ => string.IsNullOrWhiteSpace(type) ? "—" : type
     };
 
@@ -166,6 +167,7 @@ internal static class DisplayFormatters
             "qq.numeric" => $"QQ · {id}",
             "qq.official" => LocalizationService.Current.IsChinese ? $"QQ 官方 · {id}" : $"QQ Official · {id}",
             "qq.channel" => LocalizationService.Current.IsChinese ? $"QQ 频道 · {id}" : $"QQ Channel · {id}",
+            "discord" => $"Discord · {id}",
             _ => string.IsNullOrWhiteSpace(platform) ? id : $"{platform} · {id}"
         };
     }

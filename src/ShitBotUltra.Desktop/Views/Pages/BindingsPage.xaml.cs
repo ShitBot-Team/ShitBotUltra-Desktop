@@ -91,9 +91,16 @@ public sealed partial class BindingsPage : Page, IDraftPage
 
         void SyncForm()
         {
-            var officialVis = ViewModel.UsesOfficialIdentity ? Visibility.Visible : Visibility.Collapsed;
-            appBox.Visibility = officialVis;
-            officialHint.Visibility = officialVis;
+            var scopedApps = ViewModel.ScopedApplications
+                .Where(item => (ViewModel.OwnerKind == "discord" && item.Id.StartsWith("discord:", StringComparison.Ordinal))
+                    || (ViewModel.OwnerKind is "official" or "channel" && item.Id.StartsWith("qq:", StringComparison.Ordinal)))
+                .Select(item => new shitbotteam.ultra.desktop.Models.IdentityOption(item.Id[(item.Id.IndexOf(':') + 1)..], item.Text))
+                .ToArray();
+            var scopedVis = ViewModel.UsesScopedIdentity ? Visibility.Visible : Visibility.Collapsed;
+            appBox.ItemsSource = scopedApps;
+            appBox.SelectedValue = ViewModel.SelectedAppId;
+            appBox.Visibility = scopedApps.Length > 0 ? scopedVis : Visibility.Collapsed;
+            officialHint.Visibility = scopedVis;
             ownerRow.Visibility = ViewModel.HasOwner ? Visibility.Visible : Visibility.Collapsed;
             platformBox.Text = ViewModel.OwnerPlatform;
             platformBox.IsEnabled = ViewModel.CanEditPlatform;

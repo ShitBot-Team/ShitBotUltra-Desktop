@@ -79,6 +79,7 @@ public sealed partial class LocalizationService
         ["OneBot QQ account"] = "OneBot QQ 账号",
         ["QQ official group / C2C account"] = "QQ 官方群 / 私聊账号",
         ["QQ official channel account"] = "QQ 官方频道账号",
+        ["Discord account"] = "Discord 账号",
         ["Custom platform identity"] = "自定义平台身份",
         ["All records"] = "全部记录",
         ["Conflicts"] = "冲突记录",

@@ -267,11 +267,11 @@ public partial class SectionsViewModel : ObservableObject
     {
         var connection = Items("connections").FirstOrDefault(item => item["id"]?.ToString() == choice.ConnectionId)
             ?? throw new InvalidOperationException("The discovered connection is not present in this configuration draft.");
-        if (connection["type"]?.ToString() == "qq.official" && choice.Conversation["scope"]?.ToString() != connection["account_id"]?.ToString())
+        if ((connection["type"]?.ToString() is "qq.official" or "discord") && choice.Conversation["scope"]?.ToString() != connection["account_id"]?.ToString())
             throw new InvalidOperationException("The discovered conversation belongs to a different application scope.");
         record["connection_id"] = choice.ConnectionId;
         record["conversation"] = choice.Conversation.DeepClone();
-        if (connection["type"]?.ToString() == "qq.official") record["unbind_on_leave"] = false;
+        if (connection["type"]?.ToString() is "qq.official" or "discord") record["unbind_on_leave"] = false;
     }
 
     public static string ReadFieldValue(JsonObject? record, ConfigurationField field) => ReadPath(record, field.Path)?.ToString() ?? field.DefaultValue;
@@ -309,8 +309,13 @@ public partial class SectionsViewModel : ObservableObject
         WritePath(record, field.Path, node);
         if (section == "connections" && field.Path == "type")
         {
-            record["endpoint"] = value as string == "qq.official" ? "" : "ws://127.0.0.1:3001";
-            record["options"] = value as string == "qq.official" ? new JsonObject { ["sandbox"] = false, ["intents"] = 33554432, ["shard"] = new JsonArray(0, 1) } : new JsonObject();
+            var connType = value as string;
+            record["endpoint"] = connType is "qq.official" or "discord" ? "" : "ws://127.0.0.1:3001";
+            record["options"] = connType == "qq.official"
+                ? new JsonObject { ["sandbox"] = false, ["intents"] = 33554432, ["shard"] = new JsonArray(0, 1) }
+                : connType == "discord"
+                    ? new JsonObject { ["intents"] = 37377, ["shard"] = new JsonArray(0, 1) }
+                    : new JsonObject();
             record["account_id"] = "";
         }
         if (section == "routes" && field.Path == "connection_id")
@@ -319,6 +324,8 @@ public partial class SectionsViewModel : ObservableObject
             record["conversation"] = NewConversation(connection);
             if (connection?["type"]?.ToString() == "qq.official")
             { record["unbind_on_leave"] = false; record["to_bot"] = false; record["notifications"] = false; }
+            else if (connection?["type"]?.ToString() == "discord")
+            { record["unbind_on_leave"] = false; }
         }
         if (section == "routes" && field.Path == "conversation.platform")
         {
@@ -597,12 +604,16 @@ public partial class SectionsViewModel : ObservableObject
             _ => throw new InvalidOperationException("This section does not contain a record collection.")
         };
     }
-    private static JsonObject NewConversation(JsonObject? connection) => new()
+    private static JsonObject NewConversation(JsonObject? connection)
     {
-        ["platform"] = connection?["type"]?.ToString() == "qq.official" ? "qq.official" : "qq.numeric",
-        ["scope"] = connection?["type"]?.ToString() == "qq.official" ? connection["account_id"]?.ToString() ?? "" : "global",
-        ["kind"] = "group", ["id"] = ""
-    };
+        var type = connection?["type"]?.ToString();
+        return type switch
+        {
+            "qq.official" => new JsonObject { ["platform"] = "qq.official", ["scope"] = connection?["account_id"]?.ToString() ?? "", ["kind"] = "group", ["id"] = "" },
+            "discord" => new JsonObject { ["platform"] = "discord", ["scope"] = connection?["account_id"]?.ToString() ?? "", ["kind"] = "channel", ["id"] = "" },
+            _ => new JsonObject { ["platform"] = "qq.numeric", ["scope"] = "global", ["kind"] = "group", ["id"] = "" }
+        };
+    }
     private JsonObject NewRoute(JsonObject? connection, JsonObject? node)
     {
         var official = connection?["type"]?.ToString() == "qq.official";
@@ -634,17 +645,24 @@ public partial class SectionsViewModel : ObservableObject
                     B("login_gate", "Check bindings at login"),
                     new("actions", "Allowed game actions", ConfigurationFieldKind.Choices, Choices: GameActions.Select(a => new ConfigurationChoice(a, DisplayFormatters.ActionLabel(a))).ToArray())];
             case "connections":
-                var official = record["type"]?.ToString() == "qq.official";
+                var connType = record["type"]?.ToString() ?? "onebot.v11";
+                var official = connType == "qq.official";
+                var discord = connType == "discord";
+                var remoteAPI = official || discord;
                 var fields = new List<ConfigurationField>
                 {
                     id, new("type", "Adapter protocol", ConfigurationFieldKind.Choice, ReadOnly: persisted, Choices: [
-                        new("onebot.v11", "OneBot v11"), new("qq.official", "QQ Official Bot")]),
+                        new("onebot.v11", "OneBot v11"), new("qq.official", "QQ Official Bot"), new("discord", "Discord Bot")]),
                     B("enabled", "Enable this connection"),
-                    new("account_id", official ? "Official application AppID" : "Bot account ID", ReadOnly: persisted && official, Placeholder: official ? "AppID" : "123456789"),
-                    T("token", official ? "AppSecret credential reference" : "Access Token credential reference", "Use file:NAME or env:NAME; never put a secret into options.", "file:bot.token"),
-                    T("endpoint", official ? "API origin (optional)" : "Forward WebSocket URL", official
-                        ? "Leave empty to select the official production or sandbox API." : "Use ws for loopback or wss for remote connections.",
-                        official ? "https://api.bot.qq.com" : "ws://127.0.0.1:3001")
+                    new("account_id", official ? "Official application AppID" : discord ? "Discord application / bot ID" : "Bot account ID",
+                        ReadOnly: persisted && remoteAPI, Placeholder: official ? "AppID" : discord ? "Application ID" : "123456789"),
+                    T("token", official ? "AppSecret credential reference" : discord ? "Bot Token credential reference" : "Access Token credential reference",
+                        "Use file:NAME or env:NAME; never put a secret into options.", discord ? "file:discord.token" : "file:bot.token"),
+                    T("endpoint", remoteAPI ? "API origin (optional)" : "Forward WebSocket URL",
+                        official ? "Leave empty to select the official production or sandbox API."
+                            : discord ? "Leave empty to use https://discord.com."
+                            : "Use ws for loopback or wss for remote connections.",
+                        official ? "https://api.bot.qq.com" : discord ? "https://discord.com" : "ws://127.0.0.1:3001")
                 };
                 if (official)
                     fields.AddRange([
@@ -654,11 +672,19 @@ public partial class SectionsViewModel : ObservableObject
                             Choices: [new("33554432", "QQ groups and C2C messages"), new("1073741824", "Channel mentions"), new("4096", "Channel private messages")]),
                         I("options.shard.0", "Shard index", "0"), I("options.shard.1", "Shard count", "1")
                     ]);
+                else if (discord)
+                    fields.AddRange([
+                        new("options.intents", "Gateway intents", ConfigurationFieldKind.Flags,
+                            "Select the required Discord Gateway intents. Ensure Message Content Intent is enabled in the Discord Developer Portal.", "37377",
+                            Choices: [new("1", "Guilds"), new("512", "Guild messages"), new("4096", "Direct messages"), new("32768", "Message content")]),
+                        I("options.shard.0", "Shard index", "0"), I("options.shard.1", "Shard count", "1")
+                    ]);
                 else fields.Add(B("allow_insecure_remote", "Allow a remote unencrypted connection"));
                 return fields;
             case "routes":
                 var connection = Items("connections").FirstOrDefault(item => item["id"]?.ToString() == record["connection_id"]?.ToString());
                 var officialRoute = connection?["type"]?.ToString() == "qq.official";
+                var discordRoute = connection?["type"]?.ToString() == "discord";
                 var onebotRoute = connection?["type"]?.ToString() == "onebot.v11";
                 var platform = record["conversation"]?["platform"]?.ToString() ?? "";
                 var selectedNodes = record["node_ids"] is JsonArray selected ? selected.Select(item => item?.ToString()).ToArray() : [];
@@ -670,19 +696,21 @@ public partial class SectionsViewModel : ObservableObject
                     $"{item["id"]} · {DisplayFormatters.ProtocolLabel(item["type"]?.ToString())}")).ToArray();
                 var kindKeys = platform == "qq.channel" ? new[] { "channel", "private" }
                     : officialRoute || onebotRoute ? new[] { "group", "private" }
+                    : discordRoute ? new[] { "channel", "thread", "private" }
                     : new[] { "group", "private", "channel", "thread" };
                 return [id, new("connection_id", "Bot connection", ConfigurationFieldKind.Choice, Choices: connectionChoices),
                     officialRoute ? C("conversation.platform", "Identity platform", ["qq.official", "qq.channel"])
-                        : new("conversation.platform", "Identity platform", ReadOnly: onebotRoute),
-                    new("conversation.scope", "Application / identity scope", ReadOnly: officialRoute || onebotRoute,
-                        Hint: "Official scope is AppID. OneBot uses global. These identities are not interchangeable."),
+                        : new("conversation.platform", "Identity platform", ReadOnly: onebotRoute || discordRoute),
+                    new("conversation.scope", "Application / identity scope", ReadOnly: officialRoute || onebotRoute || discordRoute,
+                        Hint: "Official scope is AppID. Discord uses Bot/App ID. OneBot uses global. These identities are not interchangeable."),
                     new("conversation.kind", "Conversation type", ConfigurationFieldKind.Choice, Choices: kindKeys.Select(k => new ConfigurationChoice(k, DisplayFormatters.ConversationKindLabel(k))).ToArray()),
                     T("conversation.id", "Conversation ID", "Use the complete discovered address. An official group OpenID is not a numeric QQ group number."),
                     new("node_ids", "Target nodes", ConfigurationFieldKind.Choices, "Choose nodes in one identity network. Clear the selection to switch networks.", Choices: routeNodes),
                     B("to_game", "Forward bot messages to game"), B("to_bot", "Forward game messages to bot"),
                     B("commands", "Allow conversation commands"), B("notifications", "Send game notifications"),
                     new("unbind_on_leave", "Unbind on member departure", ConfigurationFieldKind.Boolean,
-                        "Official QQ has no supported per-conversation member departure signal.", ReadOnly: officialRoute && record["unbind_on_leave"]?.ToString() != "true"),
+                        discordRoute ? "Discord routes do not support channel-scoped member departure signals." : "Official QQ has no supported per-conversation member departure signal.",
+                        ReadOnly: (officialRoute || discordRoute) && record["unbind_on_leave"]?.ToString() != "true"),
                     T("bot_prefix", "Bot to game prefix", placeholder: "[QQ] "), T("game_prefix", "Game to bot prefix", placeholder: "[MC] ")];
             case "commands":
                 return [id, new("node_id", "Target node", ConfigurationFieldKind.Choice, Choices: Items("nodes")

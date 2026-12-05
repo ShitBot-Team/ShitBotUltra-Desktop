@@ -383,18 +383,20 @@ internal static class RecordEditorDialog
             FontWeight = FontWeights.SemiBold
         });
 
-        var cards = new Grid { ColumnSpacing = 12 };
+        var cards = new Grid { ColumnSpacing = 12, RowSpacing = 10 };
         cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var protocols = new (string Id, string Title, string Subtitle)[]
         {
             ("onebot.v11", "OneBot v11", "Forward WebSocket client (NapCat / Lagrange / go-cqhttp)"),
-            ("qq.official", "QQ Official Bot", "Tencent Official Bot API (Group / C2C / Channel)")
+            ("qq.official", "QQ Official Bot", "Tencent Official Bot API (Group / C2C / Channel)"),
+            ("discord", "Discord Bot", "Discord Bot API (Channels / Threads / DMs)")
         };
 
         for (var i = 0; i < protocols.Length; i++)
         {
+            if (i % 2 == 0) cards.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var proto = protocols[i];
             var active = string.Equals(currentType, proto.Id, StringComparison.Ordinal);
 
@@ -467,7 +469,8 @@ internal static class RecordEditorDialog
                 onSelected();
             };
 
-            Grid.SetColumn(button, i);
+            Grid.SetRow(button, i / 2);
+            Grid.SetColumn(button, i % 2);
             cards.Children.Add(button);
         }
 
@@ -587,13 +590,18 @@ internal static class RecordEditorDialog
         Func<string> getGeneratedSecret,
         Action<string> setGeneratedSecret)
     {
-        var isOfficial = section == "connections" && string.Equals(draft["type"]?.ToString(), "qq.official", StringComparison.Ordinal);
+        var connType = section == "connections" ? draft["type"]?.ToString() : "";
+        var isOfficial = string.Equals(connType, "qq.official", StringComparison.Ordinal);
+        var isDiscord = string.Equals(connType, "discord", StringComparison.Ordinal);
+        var hideGen = isOfficial || isDiscord;
 
         var passwordBox = new PasswordBox
         {
             PlaceholderText = i18n.Text(isOfficial
                 ? "Paste official AppSecret (32+ chars, optional)"
-                : "Paste custom secret (32+ chars, optional)"),
+                : isDiscord
+                    ? "Paste Discord Bot Token (32+ chars, optional)"
+                    : "Paste custom secret (32+ chars, optional)"),
             Password = getRawSecret()
         };
 
@@ -661,12 +669,12 @@ internal static class RecordEditorDialog
 
         var inputRow = new Grid { ColumnSpacing = 8 };
         inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        if (!isOfficial)
+        if (!hideGen)
             inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(passwordBox, 0);
         inputRow.Children.Add(passwordBox);
 
-        if (!isOfficial)
+        if (!hideGen)
         {
             var genBtn = new Button { Content = i18n.Text("Generate random token") };
             genBtn.Click += (_, _) =>
@@ -693,7 +701,9 @@ internal static class RecordEditorDialog
         {
             Text = i18n.Text(isOfficial
                 ? "Enter the AppSecret here to write it automatically to Core secrets/ on save, or leave blank to use an existing reference above."
-                : "Enter a secret or click Generate to write it automatically to Core secrets/ on save, or leave blank to keep the reference above."),
+                : isDiscord
+                    ? "Enter the Discord Bot Token here to write it automatically to Core secrets/ on save, or leave blank to keep the reference above."
+                    : "Enter a secret or click Generate to write it automatically to Core secrets/ on save, or leave blank to keep the reference above."),
             Style = (Style)Application.Current.Resources["UltraMutedText"],
             TextWrapping = TextWrapping.Wrap
         });
