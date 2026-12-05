@@ -272,6 +272,164 @@ public partial class SectionsViewModel : ObservableObject
         if (connection["type"]?.ToString() is "qq.official" or "discord") record["unbind_on_leave"] = false;
     }
 
+    [GeneratedRegex("[^A-Za-z0-9_.-]", RegexOptions.CultureInvariant)]
+    private static partial Regex UnsafeSecretCharRegex();
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", RegexOptions.CultureInvariant)]
+    private static partial Regex ValidSecretNameRegex();
+    [GeneratedRegex("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ReservedWindowsNameRegex();
+
+    public void SetField(ConfigurationField field, object value)
+    {
+        try
+        {
+            RequireForm();
+            var record = CurrentRecord ?? throw new InvalidOperationException("Select a record first.");
+            var rebuild = WriteFieldValue(SelectedSection, record, field, value);
+            SelectedRecord?.RefreshLabel();
+            SynchronizeSource();
+            if (rebuild) EditorChanged?.Invoke();
+        }
+        catch (Exception ex) { StatusMessage = ex.Message; }
+    }
+
+    public JsonObject CreateModalDraft(string section)
+    {
+        RequireForm();
+        return CreateRecord(section);
+    }
+
+    public async Task<string?> ResolveInlineSecretAsync(string section, JsonObject record, string rawSecret, bool generateRandom)
+    {
+        if (section is not ("nodes" or "connections")) return null;
+        var secret = generateRandom ? "" : rawSecret.Trim();
+        if (!generateRandom && secret.Length == 0) return null;
+        if (!generateRandom && (Encoding.UTF8.GetByteCount(secret) is < 32 or > 4096 || secret.IndexOfAny(['\r', '\n', '\0']) >= 0))
+            throw new InvalidDataException("Credential content must contain 32-4096 UTF-8 bytes and no line breaks.");
+
+        var rawId = (record["id"]?.ToString() ?? section).Trim();
+        var baseName = UnsafeSecretCharRegex().Replace(rawId, "-").Trim('.');
+        if (string.IsNullOrEmpty(baseName) || ReservedWindowsNameRegex().IsMatch(baseName.Split('.')[0]))
+            baseName = section + "-secret";
+        var candidate = baseName[..Math.Min(56, baseName.Length)] + ".token";
+
+        JsonElement? result;
+        try
+        {
+            result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _session, new { name = candidate, value = secret });
+        }
+        catch (CoreApiException ex) when (ex.Code == "REVISION_CONFLICT" || ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            var alt = $"{baseName[..Math.Min(40, baseName.Length)]}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}.token";
+            result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _session, new { name = alt, value = secret });
+        }
+
+        if (result is null) throw new InvalidDataException("Core returned no credential.");
+        var reference = result.Value.GetProperty("reference").GetString() ?? "";
+        var value = result.Value.GetProperty("value").GetString() ?? "";
+        record["token"] = reference;
+        CreatedSecret = reference;
+        CreatedSecretValue = value;
+        return value;
+    }
+
+    public ConfigurationRecordRow? FindRecordRow(string section, string keyValue)
+    {
+        if (_draft?[section] is not JsonArray array) return null;
+        var key = section == "commands" ? "name" : "id";
+        var data = array.OfType<JsonObject>()
+            .FirstOrDefault(item => string.Equals(item[key]?.ToString(), keyValue, StringComparison.Ordinal));
+        if (data is null) return null;
+        var persisted = _persisted.GetValueOrDefault(section)?.Contains(keyValue) == true;
+        return new ConfigurationRecordRow(data, persisted, key, section);
+    }
+
+    public async Task CommitRecordModalAsync(string section, JsonObject modalRecord, ConfigurationRecordRow? existingRow, string rawSecret, bool generateRandom, bool saveNow)
+    {
+        RequireForm();
+        if (section is "binding" or "rendering") throw new InvalidOperationException("This section does not contain a record collection.");
+        var key = section == "commands" ? "name" : "id";
+        var recordId = modalRecord[key]?.ToString()?.Trim() ?? "";
+        if (recordId.Length == 0) throw new InvalidDataException("Record ID cannot be empty.");
+        modalRecord[key] = recordId;
+
+        var candidate = (JsonObject)modalRecord.DeepClone();
+        await ResolveInlineSecretAsync(section, candidate, rawSecret, generateRandom);
+
+        var prevDraft = (JsonObject)_draft!.DeepClone();
+        try
+        {
+            var array = _draft![section]!.AsArray();
+            if (existingRow is null)
+            {
+                array.Add(candidate);
+            }
+            else
+            {
+                var idx = -1;
+                for (var i = 0; i < array.Count; i++)
+                {
+                    if (ReferenceEquals(array[i], existingRow.Data)) { idx = i; break; }
+                }
+                if (idx >= 0) array[idx] = candidate;
+                else array.Add(candidate);
+            }
+            SynchronizeSource();
+            var preferredKey = section == SelectedSection ? recordId : null;
+            if (saveNow)
+            {
+                await SaveCoreAsync(preferredKey);
+            }
+            else
+            {
+                if (section == SelectedSection) RefreshRecords(preferredKey);
+                EditorChanged?.Invoke();
+                StatusMessage = "Changes staged in draft. Save changed sections to persist.";
+            }
+        }
+        catch
+        {
+            _draft = prevDraft;
+            SynchronizeSource();
+            RefreshRecords();
+            EditorChanged?.Invoke();
+            throw;
+        }
+    }
+
+    public Task CreateSecretAsync(string value) => RunAsync(async () =>
+    {
+        var name = SecretName;
+        if (!ValidSecretNameRegex().IsMatch(name) || name.EndsWith('.')
+            || ReservedWindowsNameRegex().IsMatch(name.Split('.')[0]))
+            throw new InvalidDataException("Choose a portable credential name without a reserved device name or trailing dot.");
+        var secret = value.Trim();
+        if (secret.Length > 0 && (Encoding.UTF8.GetByteCount(secret) is < 32 or > 4096 || secret.IndexOfAny(['\r', '\n', '\0']) >= 0))
+            throw new InvalidDataException("Credential content must contain 32-4096 UTF-8 bytes and no line breaks.");
+        var result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _api.ConnectionVersion,
+            new { name, value = secret }) ?? throw new InvalidDataException("Core returned no credential.");
+        CreatedSecret = result.GetProperty("reference").GetString() ?? "";
+        CreatedSecretValue = result.GetProperty("value").GetString() ?? "";
+        StatusMessage = "Credential created. Copy its reference to the connection form; the value is hidden by default.";
+    });
+
+    public void ClearSecret() { CreatedSecret = ""; CreatedSecretValue = ""; }
+
+    public void FillCreatedSecret()
+    {
+        try
+        {
+            RequireForm();
+            if (!SupportsSecrets || CurrentRecord is null || string.IsNullOrEmpty(CreatedSecret)) return;
+            WritePath(CurrentRecord, "token", JsonValue.Create(CreatedSecret));
+            SelectedRecord?.RefreshLabel();
+            SynchronizeSource();
+            EditorChanged?.Invoke();
+            StatusMessage = "Credential reference filled into the current record. Save configuration to persist.";
+        }
+        catch (Exception ex) { StatusMessage = ex.Message; }
+    }
+
     private IEnumerable<JsonObject> Items(string name) => _draft?[name] is JsonArray array ? array.OfType<JsonObject>() : [];
     private void RequireCurrent()
     {
