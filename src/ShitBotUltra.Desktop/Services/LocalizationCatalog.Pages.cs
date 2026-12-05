@@ -227,5 +227,8 @@ public sealed partial class LocalizationService
         ["The new admin token cannot be the default admin123."] = "新的管理员口令不能为默认的 admin123。",
         ["Select a task first."] = "请先选择一个任务。",
         ["The selected task is not present in the current configuration draft."] = "当前配置草稿中找不到所选任务。",
+        ["Also migrate player stats (shitbot_player_stats)"] = "同时迁移玩家累计在线时长 (shitbot_player_stats)",
+        ["Also migrate inventory snapshots (shitbot_inventory_snapshots)"] = "同时迁移历史背包快照 (shitbot_inventory_snapshots)",
+        ["Target server ID for inventory snapshots (optional)"] = "历史背包目标服务器 ID（可选，若旧库未记录则必填）",
     };
 }

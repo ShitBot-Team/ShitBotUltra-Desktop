@@ -45,7 +45,7 @@ public partial class ImportReportRow : ObservableObject
 internal sealed record ImportRowData(string Id, string Player, string State, string Reason, string Details);
 internal sealed record ImportNetwork(string Id, string IdentityMode);
 internal sealed record ImportSourceRequest(string id, string network_id, string identity_mode);
-internal sealed record ImportPreviewRequest(ImportSourceRequest[] sources, string[] exclude);
+internal sealed record ImportPreviewRequest(ImportSourceRequest[] sources, string[] exclude, bool include_stats, bool include_inventories, string? target_server_id);
 
 public partial class ImportsViewModel : ObservableObject
 {
@@ -80,12 +80,16 @@ public partial class ImportsViewModel : ObservableObject
 
     [ObservableProperty] private string selectedSourceId = "";
     [ObservableProperty] private string reportIdInput = "";
+    [ObservableProperty] private bool includeStats;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowTargetServerVisibility))] private bool includeInventories;
+    [ObservableProperty] private string targetServerId = "";
     [ObservableProperty] private string networksText = "";
     [ObservableProperty] private string reportSummary = "No report loaded.";
     [ObservableProperty] private string pageText = "";
     [ObservableProperty] private string statusMessage = "Connect to Core and load its staged sources and networks.";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
     [ObservableProperty] private bool isSaving;
+    public Visibility ShowTargetServerVisibility => IncludeInventories ? Visibility.Visible : Visibility.Collapsed;
     public bool CanEdit => !IsBusy;
     public ObservableCollection<ImportSourceRow> Sources { get; } = [];
     public ObservableCollection<ImportReportRow> Rows { get; } = [];
@@ -277,7 +281,8 @@ public partial class ImportsViewModel : ObservableObject
             var separator = id.IndexOf(':');
             return separator > 0 && sourceIds.Contains(id[..separator]);
         }).OrderBy(id => id, StringComparer.Ordinal).ToArray();
-        return new ImportPreviewRequest(sources, exclusions);
+        var serverId = IncludeInventories && !string.IsNullOrWhiteSpace(TargetServerId) ? TargetServerId.Trim() : null;
+        return new ImportPreviewRequest(sources, exclusions, IncludeStats, IncludeInventories, serverId);
     }
     private void ApplyReport(JsonElement value)
     {
@@ -317,9 +322,15 @@ public partial class ImportsViewModel : ObservableObject
         var duplicates = value.TryGetProperty("duplicates", out var d) ? d.GetInt32() : 0;
         var conflicts = value.TryGetProperty("conflicts", out var c) ? c.GetInt32() : 0;
         var excluded = value.TryGetProperty("excluded", out var ex) ? ex.GetInt32() : 0;
+        var statsCount = value.TryGetProperty("stats_count", out var st) ? st.GetInt32() : 0;
+        var invCount = value.TryGetProperty("inventories_count", out var inv) ? inv.GetInt32() : 0;
         var countsLine = zh
             ? $"可导入 {added} 条 · 重复 {duplicates} 条 · 冲突 {conflicts} 条 · 已排除 {excluded} 条"
             : $"Ready to add: {added} · Duplicates: {duplicates} · Conflicts: {conflicts} · Excluded: {excluded}";
+        if (statsCount > 0)
+            countsLine += zh ? $" · 玩家时长 {statsCount} 条" : $" · Player stats: {statsCount}";
+        if (invCount > 0)
+            countsLine += zh ? $" · 背包快照 {invCount} 条" : $" · Inventories: {invCount}";
 
         var stateText = _restored
             ? (zh ? "已回滚恢复" : "Restored")
@@ -341,6 +352,11 @@ public partial class ImportsViewModel : ObservableObject
         }
 
         var lines = new List<string> { countsLine, string.Join(" · ", metaParts) };
+        if (value.TryGetProperty("warnings", out var warnings) && warnings.ValueKind == JsonValueKind.Array && warnings.GetArrayLength() > 0)
+        {
+            var warnTexts = warnings.EnumerateArray().Select(w => w.ValueKind == JsonValueKind.String ? w.GetString() : w.GetRawText()).Where(s => !string.IsNullOrWhiteSpace(s));
+            lines.Add((zh ? "提示: " : "Warnings: ") + string.Join("; ", warnTexts));
+        }
         if (value.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array && errors.GetArrayLength() > 0)
         {
             var errTexts = errors.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.String ? e.GetString() : e.GetRawText()).Where(s => !string.IsNullOrWhiteSpace(s));
