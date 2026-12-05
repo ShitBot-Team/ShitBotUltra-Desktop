@@ -6,8 +6,8 @@
     <Grid x:Name="ShellRoot" Background="{ThemeResource UltraBackgroundBrush}" RequestedTheme="Light" RowDefinitions="40,*">
         <Border Background="{ThemeResource UltraSurfaceBrush}" BorderBrush="{ThemeResource UltraBorderBrush}" BorderThickness="0,0,0,1">
             <Grid x:Name="TitleBarDragArea" Margin="20,0,160,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                <Border Width="24" Height="24" CornerRadius="7" Background="{ThemeResource UltraAccentBrush}" VerticalAlignment="Center">
-                    <TextBlock Text="S" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource UltraAccentInkBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Border Width="26" Height="26" CornerRadius="7" Background="{ThemeResource UltraRaisedBrush}" BorderBrush="{ThemeResource UltraBorderBrush}" BorderThickness="1" VerticalAlignment="Center" Padding="2">
+                    <Image Source="ms-appx:///Assets/Logo.png" Stretch="Uniform" />
                 </Border>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                     <TextBlock Text="ShitBotUltra" FontSize="12" FontWeight="SemiBold" />

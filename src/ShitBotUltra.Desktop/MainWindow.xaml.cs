@@ -38,6 +38,8 @@ public sealed partial class MainWindow : Window
         _desktopUpdates = services.GetRequiredService<DesktopUpdateService>();
         InitializeComponent();
         Title = "ShitBotUltra Desktop";
+        var windowIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        if (File.Exists(windowIconPath)) AppWindow.SetIcon(windowIconPath);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBarDragArea);
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));

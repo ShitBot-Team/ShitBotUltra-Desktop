@@ -22,6 +22,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RootNamespace>shitbotteam.ultra.desktop</RootNamespace>
     <AssemblyName>ShitBotUltra.Desktop</AssemblyName>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <ApplicationTitle>ShitBotUltra Desktop</ApplicationTitle>
     <ApplicationDescription>Native Windows host and management console for ShitBotUltra Core.</ApplicationDescription>
     <DefaultLanguage>en-US</DefaultLanguage>
@@ -43,6 +44,13 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
   </ItemGroup>
 
   <!-- The explicit packaging entry point supplies already-prepared assets. -->

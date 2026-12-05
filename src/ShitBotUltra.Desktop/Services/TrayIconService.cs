@@ -34,11 +34,17 @@ public sealed class TrayIconService : IDisposable
     private const uint IdExit = 1002;
     private static readonly UIntPtr SubclassId = new(0x53425531);
     private static readonly IntPtr ApplicationIconId = new(32512);
+    private const uint ImageIcon = 1;
+    private const uint LrLoadFromFile = 0x0010;
+    private const uint LrDefaultSize = 0x0040;
+    private const int SmCxSmIcon = 49;
+    private const int SmCySmIcon = 50;
 
     private readonly IntPtr _windowHandle;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly SubclassProcedure _subclassProcedure;
     private readonly uint _taskbarCreatedMessage;
+    private readonly IntPtr _customIconHandle;
     private bool _iconAdded;
     private bool _allowClose;
     private bool _disposed;
@@ -78,6 +84,7 @@ public sealed class TrayIconService : IDisposable
             ?? throw new InvalidOperationException("The WinUI dispatcher is unavailable.");
         _subclassProcedure = WindowSubclassProcedure;
         _taskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
+        _customIconHandle = LoadCustomTrayIcon();
 
         if (_windowHandle == IntPtr.Zero
             || !SetWindowSubclass(_windowHandle, _subclassProcedure, SubclassId, IntPtr.Zero))
@@ -131,7 +138,7 @@ public sealed class TrayIconService : IDisposable
         Id = 1,
         Flags = NifMessage | NifIcon | NifTip,
         CallbackMessage = TrayCallbackMessage,
-        IconHandle = LoadIcon(IntPtr.Zero, ApplicationIconId),
+        IconHandle = _customIconHandle != IntPtr.Zero ? _customIconHandle : LoadIcon(IntPtr.Zero, ApplicationIconId),
         Tip = "ShitBotUltra Desktop",
         Info = string.Empty,
         InfoTitle = string.Empty
@@ -233,8 +240,27 @@ public sealed class TrayIconService : IDisposable
 
         _disposed = true;
         RemoveIcon();
+        if (_customIconHandle != IntPtr.Zero)
+        {
+            DestroyIcon(_customIconHandle);
+        }
         RemoveWindowSubclass(_windowHandle, _subclassProcedure, SubclassId);
         ExitRequested = null;
+    }
+
+    private static IntPtr LoadCustomTrayIcon()
+    {
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        if (!File.Exists(iconPath))
+        {
+            return IntPtr.Zero;
+        }
+
+        var width = GetSystemMetrics(SmCxSmIcon);
+        var height = GetSystemMetrics(SmCySmIcon);
+        return width > 0 && height > 0
+            ? LoadImageW(IntPtr.Zero, iconPath, ImageIcon, width, height, LrLoadFromFile)
+            : LoadImageW(IntPtr.Zero, iconPath, ImageIcon, 0, 0, LrLoadFromFile | LrDefaultSize);
     }
 
     private delegate IntPtr SubclassProcedure(
@@ -299,6 +325,16 @@ public sealed class TrayIconService : IDisposable
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadIcon(IntPtr instance, IntPtr iconName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr LoadImageW(IntPtr instance, string name, uint type, int width, int height, uint flags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(IntPtr iconHandle);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
