@@ -246,34 +246,48 @@ public sealed partial class MainWindow : Window
 
     private async void OnTrayExitRequested()
     {
-        if (_closePromptOpen || _navigating) return;
-        _closePromptOpen = true;
-        try
-        {
-            if (HasAnyDraft() && !await ConfirmDiscardAsync("Exit Desktop?", "Unsaved changes will be lost when Desktop exits.")) return;
-            _allowClose = true;
-            _trayIcon?.AllowClose();
-            Close();
-        }
-        finally { _closePromptOpen = false; }
+        await CompleteUserExitAsync(HasAnyDraft(), restoreIfHidden: true);
     }
 
     private async void OnWindowClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
     {
-        if (_allowClose || !HasAnyDraft()) return;
+        if (_allowClose) return;
+        if (_closePromptOpen)
+        {
+            args.Cancel = true;
+            return;
+        }
+
+        var hasDraft = HasAnyDraft();
+        if (!hasDraft && !_viewModel.NeedsCoreShutdownOnExit) return;
+
         args.Cancel = true;
-        if (_closePromptOpen) return;
+        await CompleteUserExitAsync(hasDraft, restoreIfHidden: false);
+    }
+
+    private async Task CompleteUserExitAsync(bool hasDraft, bool restoreIfHidden)
+    {
+        if (_allowClose || _closePromptOpen || (_navigating && hasDraft)) return;
         _closePromptOpen = true;
         try
         {
-            if (await ConfirmDiscardAsync("Exit Desktop?", "Unsaved changes will be lost when Desktop exits."))
+            if (hasDraft)
             {
-                _allowClose = true;
-                _trayIcon?.AllowClose();
-                Close();
+                if (restoreIfHidden) _trayIcon?.Restore();
+                if (!await ConfirmDiscardAsync("Exit Desktop?", "Unsaved changes will be lost when Desktop exits.")) return;
             }
+
+            RootNavigation.IsEnabled = false;
+            await _viewModel.PrepareForExitAsync();
+            _allowClose = true;
+            _trayIcon?.AllowClose();
+            Close();
         }
-        finally { _closePromptOpen = false; }
+        finally
+        {
+            if (!_allowClose) RootNavigation.IsEnabled = true;
+            _closePromptOpen = false;
+        }
     }
 
     private async Task<bool> OnConfirmUpdateExitAsync()

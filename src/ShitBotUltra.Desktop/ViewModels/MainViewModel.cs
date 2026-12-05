@@ -20,6 +20,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     private Task? _eventRefresh;
     private bool _refreshRequested;
     private bool _initialized;
+    private bool _exiting;
     private bool _disposed;
 
     [ObservableProperty]
@@ -82,6 +83,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     public Microsoft.UI.Xaml.Visibility ConnectedVisibility => IsConnected ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
     public Microsoft.UI.Xaml.Visibility DisconnectedVisibility => IsConnected ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
     public bool IsNotBusy => !IsBusy;
+    public bool NeedsCoreShutdownOnExit => !_disposed && (_processManager.IsManagedProcessRunning || _activeOperation is { IsCompleted: false });
     public bool CanToggleWebUi => IsConnected && !IsWebUiBusy;
     public bool CanOpenWebUi => IsConnected && !IsWebUiBusy;
     public bool NeedsPublicTokenChange => IsConnected && Status?.DefaultAdminToken == true && Status?.PublicListener == true;
@@ -324,10 +326,17 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         ConnectionState = $"Connected to Core {DisplayFormatters.FormatVersion(coreStatus.Version)}";
     }
 
-    private async Task RunOperationAsync(Func<CancellationToken, Task> action, bool propagate = false,
+    private Task RunOperationAsync(Func<CancellationToken, Task> action, bool propagate = false,
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_exiting) return Task.CompletedTask;
+        return RunOperationCoreAsync(action, propagate, cancellationToken);
+    }
+
+    private async Task RunOperationCoreAsync(Func<CancellationToken, Task> action, bool propagate,
+        CancellationToken cancellationToken)
+    {
         if (IsBusy)
         {
             if (propagate) throw new InvalidOperationException("A Core operation is already in progress.");
@@ -483,7 +492,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         var session = _apiClient.ConnectionVersion;
         _dispatcher.Enqueue(() =>
         {
-            if (_disposed || session != _apiClient.ConnectionVersion) return;
+            if (_disposed || _exiting || session != _apiClient.ConnectionVersion) return;
             if (value.Type is "reset" or "webui.changed" or "connections" or "node.connected" or "node.disconnected" or "adapter.error" or "players.changed" or "bindings.changed")
                 ScheduleRefresh();
         });
@@ -491,7 +500,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void ScheduleRefresh()
     {
-        if (_disposed || !_apiClient.IsAuthenticated) return;
+        if (_disposed || _exiting || !_apiClient.IsAuthenticated) return;
         _refreshRequested = true;
         if (_eventRefresh is null || _eventRefresh.IsCompleted) _eventRefresh = RefreshFromEventsAsync();
     }
@@ -517,7 +526,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         var session = _apiClient.ConnectionVersion;
         _dispatcher.Enqueue(() =>
         {
-            if (_disposed || session != _apiClient.ConnectionVersion) return;
+            if (_disposed || _exiting || session != _apiClient.ConnectionVersion) return;
             EventStreamState = value;
             if (value == "Connected") ScheduleRefresh();
             if (value == "Authentication expired")
@@ -533,7 +542,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         _dispatcher.Enqueue(() =>
         {
-            if (_disposed || _processManager.IsManagedProcessRunning) return;
+            if (_disposed || _exiting || _processManager.IsManagedProcessRunning) return;
             var wasCurrent = IsManagedProcess;
             IsManagedProcess = false;
             _logService.Warning("Process", $"Managed Core process exited with code {exitCode}.");
@@ -603,21 +612,50 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         return updated;
     }
 
-    public async ValueTask DisposeAsync()
+    public async Task PrepareForExitAsync()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (_disposed || _exiting) return;
+        _exiting = true;
+        await StopSessionAndOwnedCoreAsync();
+    }
+
+    private async Task StopSessionAndOwnedCoreAsync()
+    {
         _lifetime.Cancel();
-        LocalizationService.Current.LanguageChanged -= OnLanguageChanged;
-        _eventStream.EventReceived -= OnEventReceived;
-        _eventStream.StateChanged -= OnEventStreamServiceStateChanged;
-        _processManager.ManagedProcessExited -= OnManagedProcessExited;
         if (_activeOperation is { } operation)
         {
             try { await operation; }
             catch (Exception) { /* Startup cleanup already retained or terminated its owned process. */ }
         }
-        if (_eventRefresh is { } refresh) await refresh;
+        if (_eventRefresh is { } refresh)
+        {
+            try { await refresh; }
+            catch (OperationCanceledException) { }
+        }
+        await _eventStream.StopAsync();
+        if (_processManager.IsManagedProcessRunning)
+        {
+            IsManagedProcess = false;
+            ConnectionState = "Stopping managed Core...";
+            await _processManager.ShutdownManagedAsync(TimeSpan.FromSeconds(5));
+            _logService.Info("Process", "Stopped the Core process started by this Desktop session on exit.");
+        }
+        await DisconnectAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed) return;
+        if (!_exiting)
+        {
+            _exiting = true;
+            await StopSessionAndOwnedCoreAsync();
+        }
+        _disposed = true;
+        LocalizationService.Current.LanguageChanged -= OnLanguageChanged;
+        _eventStream.EventReceived -= OnEventReceived;
+        _eventStream.StateChanged -= OnEventStreamServiceStateChanged;
+        _processManager.ManagedProcessExited -= OnManagedProcessExited;
         await _eventStream.DisposeAsync();
         _apiClient.ClearCredentials();
         _processManager.Dispose();

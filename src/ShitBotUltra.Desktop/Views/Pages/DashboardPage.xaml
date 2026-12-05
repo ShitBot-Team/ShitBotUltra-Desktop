@@ -189,7 +189,7 @@
                                     <Button Content="{x:Bind I18n.Text('Force Stop'), Mode=OneWay}" Click="OnForceStopClicked" IsEnabled="{x:Bind ViewModel.IsManagedProcess, Mode=OneWay}" Style="{StaticResource UltraDangerButton}" />
                                 </StackPanel>
                                 <TextBlock Text="{x:Bind I18n.Text(ViewModel.ManagementUrlText), Mode=OneWay}" Style="{StaticResource UltraMutedText}" IsTextSelectionEnabled="True" />
-                                <TextBlock Text="{x:Bind I18n.Text('Desktop only stops a Core process it started itself. Closing this window leaves the Core process running.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+                                <TextBlock Text="{x:Bind I18n.Text('Desktop stops the Core process it started itself when exiting. Minimizing to the tray keeps Core running.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
                             </StackPanel>
                         </Expander>
                     </StackPanel></Border>

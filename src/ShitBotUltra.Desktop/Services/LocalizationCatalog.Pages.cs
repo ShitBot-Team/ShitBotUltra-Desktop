@@ -24,7 +24,7 @@ public sealed partial class LocalizationService
         ["Enable WebUI for this Core session"] = "为本次 Core 会话启用 WebUI",
         ["Open WebUI"] = "打开 WebUI",
         ["Runtime details"] = "运行详情",
-        ["Desktop only stops a Core process it started itself. Closing this window leaves the Core process running."] = "Desktop 只停止自己启动的 Core 进程。关闭此窗口后 Core 将继续运行。",
+        ["Desktop stops the Core process it started itself when exiting. Minimizing to the tray keeps Core running."] = "退出 Desktop 时会自动停止由本客户端启动的 Core 进程；最小化到系统托盘时 Core 会继续运行。",
         ["Core events"] = "Core 事件",
         ["Authenticated server-sent events. Reconnects resume from the last event ID."] = "经过身份验证的服务器推送事件。重新连接时从上次事件 ID 继续。",
         ["Clear"] = "清空",

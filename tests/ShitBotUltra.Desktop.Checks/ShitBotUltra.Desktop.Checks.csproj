@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\CoreCredentialReader.cs" Link="Sources\Services\CoreCredentialReader.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\WindowsConsoleControl.cs" Link="Sources\Services\WindowsConsoleControl.cs" />
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationService.cs" Link="Sources\Services\LocalizationService.cs" />
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationCatalog.Pages.cs" Link="Sources\Services\LocalizationCatalog.Pages.cs" />
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\LocalizationCatalog.Messages.cs" Link="Sources\Services\LocalizationCatalog.Messages.cs" />

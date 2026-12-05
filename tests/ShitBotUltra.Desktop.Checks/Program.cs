@@ -16,6 +16,8 @@ static void CheckLocalization()
     Assert(i18n.Text("Overview") == "概览", "Expected Overview -> 概览");
     Assert(i18n.Text("Discord Bot") == "Discord 机器人", "Expected Discord Bot translation");
     Assert(i18n.Text("Change Core admin token") == "修改 Core 管理员口令", "Expected admin token dialog translation");
+    Assert(i18n.Text("Stopping managed Core...") == "正在停止由 Desktop 启动的 Core...", "Expected exit core stopping translation");
+    Assert(i18n.Text("Desktop stops the Core process it started itself when exiting. Minimizing to the tray keeps Core running.").Contains("退出 Desktop 时会自动停止", StringComparison.Ordinal), "Expected updated Dashboard exit copy");
 
     i18n.SetPreference("en-US");
     Assert(!i18n.IsChinese, "Expected en-US to set IsChinese=false");
@@ -92,8 +94,35 @@ static void CheckConfigurationRecordRow()
     Console.WriteLine("[PASS] CheckConfigurationRecordRow");
 }
 
+static void CheckKillOnCloseJob()
+{
+    var systemRoot = Environment.GetFolderPath(Environment.SpecialFolder.System);
+    var powershell = Path.Combine(systemRoot, "WindowsPowerShell", "v1.0", "powershell.exe");
+    var exe = File.Exists(powershell) ? powershell : Path.Combine(systemRoot, "cmd.exe");
+    var args = File.Exists(powershell) ? "-NoProfile -NonInteractive -Command \"Start-Sleep -Seconds 30\"" : "/c \"timeout /t 30 /nobreak >nul\"";
+    using var process = WindowsConsoleControl.StartHiddenConsoleProcess(exe, args, systemRoot);
+    try
+    {
+        Assert(!process.HasExited, "Expected hidden console child process to stay alive initially");
+        using var job = WindowsConsoleControl.TryCreateKillOnCloseJob(process);
+        Assert(job is not null && !job.IsInvalid, "Expected Win32 Kill-On-Close Job Object creation to succeed");
+        job!.Dispose();
+        Assert(process.WaitForExit(5000), "Expected closing Job Object to terminate the child process");
+    }
+    finally
+    {
+        try
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException) { }
+    }
+    Console.WriteLine("[PASS] CheckKillOnCloseJob");
+}
+
 CheckLocalization();
 await CheckCredentialReaderAsync();
 CheckContractsAndFormatters();
 CheckConfigurationRecordRow();
+CheckKillOnCloseJob();
 Console.WriteLine("ALL_DESKTOP_CHECKS_PASSED");

@@ -32,6 +32,7 @@ public sealed partial class LocalizationService
         ["This Core instance was not started by this Desktop session. It will not be stopped here."] = "此 Core 实例并非由本次 Desktop 会话启动，不能在此停止。",
         ["Core did not exit after the graceful stop request. It is still running; use Force Stop only if necessary."] = "请求正常停止后 Core 仍未退出；仅在必要时使用强制停止。",
         ["Managed Core stopped."] = "由 Desktop 启动的 Core 已停止。",
+        ["Stopping managed Core..."] = "正在停止由 Desktop 启动的 Core...",
         ["Only a process started by this Desktop session can be force-stopped."] = "只能强制停止本次 Desktop 会话启动的进程。",
         ["Managed Core was force-stopped."] = "由 Desktop 启动的 Core 已被强制停止。",
         ["WebUI is enabled for this Core session."] = "本次 Core 会话的 WebUI 已启用。",

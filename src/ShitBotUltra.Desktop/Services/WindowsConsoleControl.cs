@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace shitbotteam.ultra.desktop.Services;
 
@@ -11,6 +12,8 @@ internal static class WindowsConsoleControl
     private const int StartfUseShowWindow = 0x00000001;
     private const uint CreateNewConsole = 0x00000010;
     private const uint CreateUnicodeEnvironment = 0x00000400;
+    private const int JobObjectExtendedLimitInformationClass = 9;
+    private const uint JobObjectLimitKillOnJobClose = 0x00002000;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct StartupInfo
@@ -42,6 +45,42 @@ internal static class WindowsConsoleControl
         public IntPtr hThread;
         public uint dwProcessId;
         public uint dwThreadId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoCounters
+    {
+        public ulong ReadOperationCount;
+        public ulong WriteOperationCount;
+        public ulong OtherOperationCount;
+        public ulong ReadTransferCount;
+        public ulong WriteTransferCount;
+        public ulong OtherTransferCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct JobObjectBasicLimitInformation
+    {
+        public long PerProcessUserTimeLimit;
+        public long PerJobUserTimeLimit;
+        public uint LimitFlags;
+        public UIntPtr MinimumWorkingSetSize;
+        public UIntPtr MaximumWorkingSetSize;
+        public uint ActiveProcessLimit;
+        public UIntPtr Affinity;
+        public uint PriorityClass;
+        public uint SchedulingClass;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct JobObjectExtendedLimitInformation
+    {
+        public JobObjectBasicLimitInformation BasicLimitInformation;
+        public IoCounters IoInfo;
+        public UIntPtr ProcessMemoryLimit;
+        public UIntPtr JobMemoryLimit;
+        public UIntPtr PeakProcessMemoryUsed;
+        public UIntPtr PeakJobMemoryUsed;
     }
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
@@ -83,6 +122,21 @@ internal static class WindowsConsoleControl
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr windowHandle, int command);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern SafeFileHandle CreateJobObjectW(IntPtr jobAttributes, string? name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetInformationJobObject(
+        SafeFileHandle jobHandle,
+        int infoClass,
+        ref JobObjectExtendedLimitInformation info,
+        uint infoLength);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AssignProcessToJobObject(SafeFileHandle jobHandle, IntPtr processHandle);
 
     /// <summary>
     /// Starts a console process with a hidden console allocated from creation so
@@ -190,6 +244,48 @@ internal static class WindowsConsoleControl
         {
             FreeConsole();
             SetConsoleCtrlHandler(IntPtr.Zero, add: false);
+        }
+    }
+
+    /// <summary>
+    /// Binds a managed Core process to a Windows Job Object configured to kill
+    /// the process tree automatically if Desktop terminates unexpectedly.
+    /// </summary>
+    public static SafeFileHandle? TryCreateKillOnCloseJob(Process process)
+    {
+        var job = CreateJobObjectW(IntPtr.Zero, null);
+        if (job.IsInvalid)
+        {
+            job.Dispose();
+            return null;
+        }
+
+        var info = new JobObjectExtendedLimitInformation
+        {
+            BasicLimitInformation = new JobObjectBasicLimitInformation
+            {
+                LimitFlags = JobObjectLimitKillOnJobClose
+            }
+        };
+
+        try
+        {
+            if (!SetInformationJobObject(
+                    job,
+                    JobObjectExtendedLimitInformationClass,
+                    ref info,
+                    checked((uint)Marshal.SizeOf<JobObjectExtendedLimitInformation>()))
+                || !AssignProcessToJobObject(job, process.Handle))
+            {
+                job.Dispose();
+                return null;
+            }
+            return job;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            job.Dispose();
+            return null;
         }
     }
 

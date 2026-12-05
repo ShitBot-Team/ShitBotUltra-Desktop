@@ -7,8 +7,9 @@ using WinRT.Interop;
 namespace shitbotteam.ultra.desktop.Services;
 
 /// <summary>
-/// Owns the notification-area icon and the window subclass used to intercept
-/// close requests. The tray never owns or stops the Core process.
+/// Owns the notification-area icon and the window subclass used to minimize
+/// close clicks to the tray when configured. Actual exit requests delegate
+/// back to <see cref="MainWindow"/> so Desktop and any managed Core shut down cleanly.
 /// </summary>
 public sealed class TrayIconService : IDisposable
 {
@@ -86,6 +87,14 @@ public sealed class TrayIconService : IDisposable
     }
 
     public void AllowClose() => _allowClose = true;
+
+    public void Restore()
+    {
+        if (!_disposed)
+        {
+            RestoreWindow();
+        }
+    }
 
     private void AddIcon()
     {

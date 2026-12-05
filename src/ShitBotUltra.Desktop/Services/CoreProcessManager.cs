@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Win32.SafeHandles;
 using shitbotteam.ultra.desktop.Models;
 
 namespace shitbotteam.ultra.desktop.Services;
@@ -14,6 +15,7 @@ public sealed class CoreProcessManager : IDisposable
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
     private Process? _managedProcess;
     private Uri? _managedEndpoint;
+    private SafeFileHandle? _managedJob;
     private bool _disposed;
 
     public CoreProcessManager(CoreApiClient apiClient) => _apiClient = apiClient;
@@ -70,6 +72,8 @@ public sealed class CoreProcessManager : IDisposable
                 });
             _managedProcess = process;
             _managedEndpoint = null;
+            _managedJob?.Dispose();
+            _managedJob = WindowsConsoleControl.TryCreateKillOnCloseJob(process);
             process.EnableRaisingEvents = true;
             process.Exited += OnManagedProcessExited;
             try
@@ -108,9 +112,8 @@ public sealed class CoreProcessManager : IDisposable
         {
             if (!IsRunning(_managedProcess)) { ReleaseExitedProcess(); return true; }
             var process = _managedProcess!;
-            if (!WindowsConsoleControl.TrySendInterrupt((uint)process.Id)) return false;
-            try { await process.WaitForExitAsync(cancellationToken).WaitAsync(timeout ?? TimeSpan.FromSeconds(15), cancellationToken); }
-            catch (TimeoutException) { return false; }
+            if (!await TryGracefulStopProcessAsync(process, timeout ?? TimeSpan.FromSeconds(15), cancellationToken))
+                return false;
             ReleaseExitedProcess();
             return true;
         }
@@ -124,26 +127,81 @@ public sealed class CoreProcessManager : IDisposable
         {
             if (!IsRunning(_managedProcess)) { ReleaseExitedProcess(); return; }
             var process = _managedProcess!;
-            process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(cancellationToken);
+            await ForceKillProcessTreeAsync(process, cancellationToken);
             ReleaseExitedProcess();
         }
         finally { _lifecycleLock.Release(); }
+    }
+
+    /// <summary>
+    /// Stops the Desktop-managed Core process for application exit: attempts a
+    /// graceful Ctrl+C shutdown first, then terminates the process tree on timeout.
+    /// </summary>
+    public async Task ShutdownManagedAsync(TimeSpan? gracefulTimeout = null, CancellationToken cancellationToken = default)
+    {
+        if (_disposed) return;
+        await _lifecycleLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_disposed || !IsRunning(_managedProcess)) { ReleaseExitedProcess(); return; }
+            await TerminateManagedProcessAsync(_managedProcess!, gracefulTimeout ?? TimeSpan.FromSeconds(5), cancellationToken);
+        }
+        finally
+        {
+            ReleaseExitedProcess();
+            _lifecycleLock.Release();
+        }
+    }
+
+    private static async Task TerminateManagedProcessAsync(Process process, TimeSpan gracefulTimeout, CancellationToken cancellationToken)
+    {
+        if (!await TryGracefulStopProcessAsync(process, gracefulTimeout, cancellationToken) && IsRunning(process))
+        {
+            try
+            {
+                await ForceKillProcessTreeAsync(process, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
+            }
+            catch (TimeoutException)
+            {
+                // Leave handle ownership until Windows finishes process teardown or Job Object closes.
+            }
+        }
+    }
+
+    private static async Task<bool> TryGracefulStopProcessAsync(Process process, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        if (!WindowsConsoleControl.TrySendInterrupt((uint)process.Id)) return !IsRunning(process);
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken).WaitAsync(timeout, cancellationToken);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return !IsRunning(process);
+        }
+    }
+
+    private static async Task ForceKillProcessTreeAsync(Process process, CancellationToken cancellationToken)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception exception) when ((exception is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception) && !IsRunning(process))
+        {
+            return;
+        }
+        await process.WaitForExitAsync(cancellationToken);
     }
 
     private async Task CleanupFailedStartupAsync(Process process)
     {
         try
         {
-            if (IsRunning(process) && WindowsConsoleControl.TrySendInterrupt((uint)process.Id))
-            {
-                try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8)); }
-                catch (TimeoutException) { }
-            }
             if (IsRunning(process))
             {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                await TerminateManagedProcessAsync(process, TimeSpan.FromSeconds(8), CancellationToken.None);
             }
         }
         finally
@@ -175,6 +233,8 @@ public sealed class CoreProcessManager : IDisposable
         process.Dispose();
         _managedProcess = null;
         _managedEndpoint = null;
+        _managedJob?.Dispose();
+        _managedJob = null;
     }
 
     public void Dispose()
@@ -183,11 +243,25 @@ public sealed class CoreProcessManager : IDisposable
         _disposed = true;
         if (_managedProcess is { } process)
         {
+            if (IsRunning(process))
+            {
+                try
+                {
+                    if (!WindowsConsoleControl.TrySendInterrupt((uint)process.Id) || !process.WaitForExit(1500))
+                    {
+                        process.Kill(entireProcessTree: true);
+                        process.WaitForExit(1500);
+                    }
+                }
+                catch (Exception) { /* Best-effort synchronous teardown; closing the Job Object enforces termination. */ }
+            }
             process.Exited -= OnManagedProcessExited;
             process.Dispose();
             _managedProcess = null;
             _managedEndpoint = null;
         }
+        _managedJob?.Dispose();
+        _managedJob = null;
         _lifecycleLock.Dispose();
     }
 }
