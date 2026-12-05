@@ -1,5 +1,5 @@
-// The Desktop release includes this small executable as sbu.exe. It hosts the
-// Core library and accepts the existing Desktop default launch arguments.
+// Debug builds produce this small executable as sbu.exe from the selected Core
+// checkout. Release builds download the already-built Core host instead.
 package main
 
 import (

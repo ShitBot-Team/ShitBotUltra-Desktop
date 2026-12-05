@@ -5,10 +5,16 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
-    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <DesktopDistribution Condition="'$(DesktopDistribution)' == ''">Compact</DesktopDistribution>
+    <SelfContained Condition="'$(SelfContained)' == '' and '$(DesktopDistribution)' == 'Standalone'">true</SelfContained>
+    <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
+    <WindowsAppSDKSelfContained Condition="'$(WindowsAppSDKSelfContained)' == '' and '$(DesktopDistribution)' == 'Standalone'">true</WindowsAppSDKSelfContained>
+    <WindowsAppSDKSelfContained Condition="'$(WindowsAppSDKSelfContained)' == ''">false</WindowsAppSDKSelfContained>
     <EnableMsixTooling>false</EnableMsixTooling>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'x64'">win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
     <!-- A direct dotnet run/build has no specific platform. Use the current
          .NET SDK architecture only for supported Windows hosts; an explicit
          RuntimeIdentifier or x64/ARM64 Platform always takes precedence. -->
@@ -19,6 +25,18 @@
     <ApplicationTitle>ShitBotUltra Desktop</ApplicationTitle>
     <ApplicationDescription>Native Windows host and management console for ShitBotUltra Core.</ApplicationDescription>
     <DefaultLanguage>en-US</DefaultLanguage>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <!-- WinUI reflection/XAML remains intact; smaller distribution comes from
+         excluding shared runtimes, not from unsupported trimming or AOT. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishAot>false</PublishAot>
+    <Version Condition="'$(Version)' == ''">1.0.0</Version>
+    <CoreBuildAssetsRoot Condition="'$(CoreBuildAssetsRoot)' == ''">$(MSBuildProjectDirectory)\obj\core-assets</CoreBuildAssetsRoot>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>None</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
   <ItemGroup>
@@ -27,17 +45,41 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
   </ItemGroup>
 
-  <!--
-    pack-windows.ps1 supplies this directory immediately before publishing a
-    release. Keeping it empty for ordinary local builds avoids treating a
-    generated Core host as a source-tree input.
-  -->
+  <!-- The explicit packaging entry point supplies already-prepared assets. -->
   <ItemGroup Condition="'$(BundledReleaseAssetsPath)' != ''">
-    <Content Include="$(BundledReleaseAssetsPath)\**\*">
+    <Content Include="$(BundledReleaseAssetsPath)\**\*" Exclude="$(BundledReleaseAssetsPath)\.desktop-prepared-assets">
       <Link>%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
   </ItemGroup>
+
+  <!-- Ordinary Windows IDE/dotnet builds obey the same Core sourcing rule.
+       Design-time XAML/IntelliSense builds never download or compile Core.
+       The target is intentionally not incremental: Release checks latest again
+       and Debug fetches latest unless an explicit source/ref was supplied. -->
+  <Target Name="PrepareBundledCore"
+          BeforeTargets="PrepareForBuild"
+          Condition="'$(OS)' == 'Windows_NT' and '$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(SkipCorePreparation)' != 'true' and '$(BundledReleaseAssetsPath)' == ''">
+    <PropertyGroup>
+      <_CoreArchitecture Condition="'$(RuntimeIdentifier)' == 'win-arm64'">arm64</_CoreArchitecture>
+      <_CoreArchitecture Condition="'$(_CoreArchitecture)' == ''">x64</_CoreArchitecture>
+      <_PreparedCoreAssets>$(CoreBuildAssetsRoot)\$(Configuration)\$(_CoreArchitecture)\$(DesktopDistribution)</_PreparedCoreAssets>
+      <_CoreSourceArgument Condition="'$(CoreSource)' != ''">-CoreSource &quot;$(CoreSource)&quot;</_CoreSourceArgument>
+      <_CoreRefArgument Condition="'$(CoreRef)' != ''">-CoreRef &quot;$(CoreRef)&quot;</_CoreRefArgument>
+      <_CoreTagArgument Condition="'$(CoreReleaseTag)' != ''">-CoreReleaseTag &quot;$(CoreReleaseTag)&quot;</_CoreTagArgument>
+      <_CoreAssetArgument Condition="'$(CoreAssetName)' != ''">-CoreAssetName &quot;$(CoreAssetName)&quot;</_CoreAssetArgument>
+      <_CoreNoticesArgument Condition="'$(CoreNoticesAssetName)' != ''">-CoreNoticesAssetName &quot;$(CoreNoticesAssetName)&quot;</_CoreNoticesArgument>
+    </PropertyGroup>
+    <Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\pack-windows.ps1&quot; -PrepareCoreOnly -PreparedAssetsDirectory &quot;$(_PreparedCoreAssets)&quot; -Architecture $(_CoreArchitecture) -Configuration $(Configuration) -Distribution $(DesktopDistribution) -Version &quot;$(Version)&quot; $(_CoreSourceArgument) $(_CoreRefArgument) $(_CoreTagArgument) $(_CoreAssetArgument) $(_CoreNoticesArgument)" />
+    <ItemGroup>
+      <Content Include="$(_PreparedCoreAssets)\**\*" Exclude="$(_PreparedCoreAssets)\.desktop-prepared-assets">
+        <Link>%(RecursiveDir)%(Filename)%(Extension)</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </Content>
+    </ItemGroup>
+  </Target>
 
   <!--
     The normal unpackaged MRT Core pipeline produces the project PRI but
