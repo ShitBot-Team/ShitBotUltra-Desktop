@@ -106,6 +106,7 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        IsBusy = true;
         try
         {
             var settings = await _settingsStore.LoadAsync(cancellationToken);
@@ -116,6 +117,7 @@ public partial class SettingsViewModel : ObservableObject
         {
             StatusMessage = exception.Message;
         }
+        finally { IsBusy = false; }
     }
 
     [RelayCommand]
@@ -159,21 +161,10 @@ public partial class SettingsViewModel : ObservableObject
             await _settingsStore.SaveAsync(settings);
             ApplySavedSettings(settings);
 
-            if (string.IsNullOrWhiteSpace(TokenInput) && !CoreEndpoint.Parse(settings.CoreEndpoint).IsLoopback)
-            {
-                StatusMessage = "Enter the remote Core admin token explicitly. The local token file is only used for loopback connections.";
-                return;
-            }
-            var token = string.IsNullOrWhiteSpace(TokenInput)
-                ? await CoreCredentialReader.TryReadAdminTokenAsync(ConfigDirectory)
-                : TokenInput;
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                StatusMessage = "Enter an admin token or create secrets/admin.token in the Core configuration directory.";
-                return;
-            }
-
-            await _mainViewModel.ConnectAsync(settings.CoreEndpoint, token);
+            if (string.IsNullOrWhiteSpace(TokenInput))
+                await _mainViewModel.ConnectLocalAsync(settings.CoreEndpoint);
+            else
+                await _mainViewModel.ConnectAsync(settings.CoreEndpoint, TokenInput);
             TokenInput = string.Empty;
             StatusMessage = "Connected. The token is held in memory for this session only.";
         }

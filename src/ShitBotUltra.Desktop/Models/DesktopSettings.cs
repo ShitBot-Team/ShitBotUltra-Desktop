@@ -10,8 +10,8 @@ public sealed record DesktopSettings
 
     public string CliArguments { get; init; } = DefaultCliArguments;
 
-    // Fresh installs start a bundled host when present; persisted preferences win.
-    public bool StartCoreOnLaunch { get; init; } = File.Exists(DesktopPaths.BundledCoreHostPath);
+    // Fresh installs start and sign in to the bundled local host; persisted preferences win.
+    public bool StartCoreOnLaunch { get; init; } = true;
 
     public bool MinimizeToTrayOnClose { get; init; }
 
