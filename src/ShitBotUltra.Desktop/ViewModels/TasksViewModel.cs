@@ -25,6 +25,7 @@ public sealed record TaskRunRow(string Id, string Task, string Status, string De
 
 public partial class TasksViewModel : ObservableObject
 {
+    private static readonly JsonSerializerOptions PrettyJsonOptions = new() { WriteIndented = true };
     private readonly CoreApiClient _api;
     private long _session = -1;
     private string _revision = "";
@@ -161,7 +162,7 @@ public partial class TasksViewModel : ObservableObject
     }
     private void ShowRun(JsonElement run)
     {
-        RunDetails = JsonSerializer.Serialize(run, new JsonSerializerOptions { WriteIndented = true });
+        RunDetails = JsonSerializer.Serialize(run, PrettyJsonOptions);
         var state = run.GetProperty("status").GetString() ?? "";
         if (state == "unknown") _unknownRun = run.GetProperty("id").GetString() ?? "";
         if (state is "succeeded" or "failed" or "skipped" or "canceled") { PendingId = ""; _pendingEndpoint = null; }

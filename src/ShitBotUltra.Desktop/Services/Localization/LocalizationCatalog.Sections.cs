@@ -138,6 +138,7 @@ public sealed partial class LocalizationService
         ["Chromium executable path"] = "Chromium 程序路径",
         ["Exact browser product version"] = "精确浏览器产品版本",
         ["Configure both browser path and exact CDP product version, or leave both empty."] = "浏览器路径和精确 CDP 产品版本必须同时填写或同时留空。",
+        ["Configure both browser path and exact CDP product version, or probe / download ChromeHeadlessShell on the Templates page."] = "浏览器路径与精确 CDP 产品版本需同时填写或留空，也可以前往“图片模板”页面一键下载或探测 ChromeHeadlessShell。",
         ["Concurrent renders"] = "并行渲染数",
         ["Render queue size"] = "渲染队列大小",
         ["Render timeout (seconds)"] = "渲染超时（秒）",

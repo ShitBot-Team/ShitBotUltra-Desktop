@@ -53,9 +53,15 @@ public partial class EventsViewModel : ObservableObject
         _eventStream.StateChanged += OnStateChanged;
         _eventStream.HistoryCleared += OnHistoryCleared;
         LocalizationService.Current.LanguageChanged += () => _dispatcher.Enqueue(RebuildFromRaw);
-        foreach (var value in _eventStream.Snapshot().Reverse())
+        var snapshot = _eventStream.Snapshot();
+        for (var i = snapshot.Count - 1; i >= 0 && Events.Count < MaximumVisibleEvents; i--)
         {
-            AddEvent(value);
+            var value = snapshot[i];
+            var row = CoreEventRow.From(value);
+            if (!_seenEventIds.Add(row.Id)) continue;
+            _rawEvents.Add(value);
+            Events.Add(row);
+            if (MatchesFilter(row)) FilteredEvents.Add(row);
         }
     }
 
@@ -95,7 +101,7 @@ public partial class EventsViewModel : ObservableObject
             _seenEventIds.Remove(removed.Id);
             Events.RemoveAt(Events.Count - 1);
             _rawEvents.RemoveAt(_rawEvents.Count - 1);
-            FilteredEvents.Remove(removed);
+            if (MatchesFilter(removed)) FilteredEvents.Remove(removed);
             if (ReferenceEquals(SelectedEvent, removed))
             {
                 SelectedEvent = null;

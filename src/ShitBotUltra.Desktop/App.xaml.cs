@@ -35,7 +35,8 @@ public partial class App : Application
         {
             AllowAutoRedirect = false,
             UseCookies = false,
-            CheckCertificateRevocationList = true
+            CheckCertificateRevocationList = true,
+            AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate
         })
         {
             Timeout = Timeout.InfiniteTimeSpan,

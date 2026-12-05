@@ -4,9 +4,10 @@ using System.Text.RegularExpressions;
 
 namespace shitbotteam.ultra.desktop.Services;
 
-internal static class DisplayFormatters
+internal static partial class DisplayFormatters
 {
-    private static readonly Regex CommitHash = new("^[0-9a-fA-F]{40}$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50));
+    [GeneratedRegex("^[0-9a-fA-F]{40}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 50)]
+    private static partial Regex CommitHashRegex();
 
     public static string NormalizeLineEndings(string? value)
         => string.IsNullOrEmpty(value)
@@ -23,7 +24,7 @@ internal static class DisplayFormatters
     {
         if (string.IsNullOrWhiteSpace(version)) return "-";
         var trimmed = version.Trim();
-        return CommitHash.IsMatch(trimmed) ? trimmed[..7] : trimmed;
+        return CommitHashRegex().IsMatch(trimmed) ? trimmed[..7] : trimmed;
     }
 
     public static string FormatTimestamp(string? isoText, bool includeSeconds = false)

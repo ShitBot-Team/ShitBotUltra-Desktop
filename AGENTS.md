@@ -3,25 +3,25 @@
 - **Repository**: `ShitBot-Team/ShitBotUltra-Desktop`
 - **Component**: `shitbotteam.ultra.desktop`
 - **Stack**: C# (.NET 10, WinUI 3, XAML, CommunityToolkit.Mvvm) + Go `core-host` (`sbu.exe`)
-- **Status**: Implemented (Windows x64 / arm64 Compact & Standalone packages).
 - **License**: `AGPL-3.0-only` (`ShitBot-Team and contributors`)
 - **Org Rules**: Read `../ShitBotUltra/AGENTS.md` (or upstream `ShitBot-Team/ShitBotUltra/blob/main/AGENTS.md`). `AGENTS.md` is the only agent file; do not recreate `agent.md`.
 
 ## 1. Repository Map
 
 - `src/ShitBotUltra.Desktop/` — WinUI 3 application (`ShitBotUltra.Desktop.csproj`, `App.xaml/.cs`, `MainWindow.xaml/.cs`)
+  - Uses modular Windows App SDK packages (`Base`, `Foundation`, `InteractiveExperiences`, `WinUI`, `DWrite`, `Runtime`) instead of the full meta-package to avoid unused AI/ML/DirectML/ONNX payload bloat, and restricts `.NET` satellite resources to `en;en-US;zh-CN;zh-Hans`.
   - `Assets/` — Multi-size `AppIcon.ico` and `Logo.png`
-  - `Models/` — Admin API contracts, settings, configuration & management row models
-  - `Services/Core/` — HTTP/SSE Admin client, process launcher/owner, instance discovery, credential reader
-  - `Services/Localization/` — `LocalizationService` + modular `LocalizationCatalog.*.cs` (`zh-CN` / `en-US`)
+  - `Models/` — Admin API contracts (`CoreContracts.cs`, `BrowserContracts.cs`), settings, configuration & management row models
+  - `Services/Core/` — HTTP/SSE Admin client (`CoreApiClient.cs`, `CoreBrowserApi.cs`, `CoreManagementApi.cs`), process launcher/owner, instance discovery, credential reader, batched log service
+  - `Services/Localization/` — `LocalizationService` (`FrozenDictionary` + `[GeneratedRegex]`) and modular `LocalizationCatalog.*.cs` (`zh-CN` / `en-US`)
   - `Services/Platform/` — Win32 tray icon, hidden console + Job Object control, UI dispatchers, file picker
   - `Services/Updates/` — Self-update client (`GitHubReleaseClient`) & installer staging (`DesktopUpdateService`)
   - `Services/` — Shared helpers (`DesktopSettingsStore.cs`, `DisplayFormatters.cs`)
-  - `ViewModels/`, `Views/{Dialogs,Pages}/` — MVVM pages and modal editors
-- `tools/core-host/` — Thin Go host (`sbu.exe`) wrapping Core `runtime` (`serve`, `--webui`/`--no-webui`, `config validate`)
+  - `ViewModels/`, `Views/{Dialogs,Pages}/` — MVVM pages and modal editors (`SectionsViewModel.{cs,Schema.cs}`, `TemplatesViewModel.{cs,Browser.cs}`)
+- `tools/core-host/` — Thin Go host (`sbu.exe`) wrapping Core `runtime` (`serve`, `--webui`/`--no-webui`, `--debug`, `config validate`)
 - `tests/ShitBotUltra.Desktop.Checks/` — Headless `net10.0` verification suite (no WinUI GUI runtime required)
 - `scripts/{pack-windows.ps1,core-release.ps1}` — Windows `Compact` / `Standalone` build & Core release fetcher
-- `docs/` — Architecture, packaging contract (`windows-package.md`), localization, review notes
+- `docs/` — Architecture (`desktop-architecture.md`), packaging contract (`windows-package.md`), localization (`localization.md`)
 - `.github/workflows/{ci.yml,publish-release.yml}` — Windows CI & 4-target Release builder
 
 ## 2. Build, Test & Packaging Commands
@@ -46,7 +46,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\pack-windows.ps1 `
   -Architecture x64 -Configuration Release -Distribution Compact -Version 1.0.0
 ```
 
-Testing `tools/core-host` requires a temporary `go.work` with `-replace github.com/ShitBot-Team/ShitBotUltra@v0.0.0=<abs-core-path>` (never commit `go.work` or local path `replace` in `go.mod`).
+Testing `tools/core-host` requires a temporary `go.work` replacing `github.com/ShitBot-Team/ShitBotUltra@v0.0.0=<abs-core-path>` (never commit `go.work` or local path `replace` in `go.mod`).
 
 ## 3. Architecture & Hard Invariants
 
@@ -58,7 +58,7 @@ Testing `tools/core-host` requires a temporary `go.work` with `-replace github.c
    - Namespace stays `shitbotteam.ultra.desktop` (`Services` classes keep `shitbotteam.ultra.desktop.Services` regardless of subfolder).
    - Keep `PublishTrimmed=false`, `PublishAot=false`, `PublishReadyToRun=false` so WinUI XAML reflection works; keep fixed entrypoint name `ShitBotUltra.Desktop.exe`.
    - Use `DesktopPaths.ExecutableDirectory` (based on `Environment.ProcessPath`) for portable user data and `AppContext.BaseDirectory` for bundled assets (`sbu.exe`, `Assets/`).
-4. **Localization & checks**: Every user-visible string in XAML/ViewModels/Dialogs must have matching `en-US` -> `zh-CN` entries in `Services/Localization/LocalizationCatalog.*.cs`; update `tests/ShitBotUltra.Desktop.Checks` when adding files or localization contracts.
+4. **Localization & checks**: Every user-visible string in XAML/ViewModels/Dialogs must have matching `en-US` -> `zh-CN` entries in `Services/Localization/LocalizationCatalog.*.cs`; update `tests/ShitBotUltra.Desktop.Checks` when adding models or localization contracts.
 5. **Release & update contract**: Assets must match `ShitBotUltra.Desktop-win-{x64|arm64}-{compact|standalone}.zip` with `bundle-manifest.json` and SHA-256 checksums (`GitHubReleaseClient.cs`). Release mode in `pack-windows.ps1` must never silently fall back to compiling Core from source.
 
 ## 4. Git & CI

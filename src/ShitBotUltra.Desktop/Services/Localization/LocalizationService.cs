@@ -1,5 +1,7 @@
+using System.Collections.Frozen;
 using System.ComponentModel;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace shitbotteam.ultra.desktop.Services;
 
@@ -7,6 +9,7 @@ namespace shitbotteam.ultra.desktop.Services;
 public sealed partial class LocalizationService : INotifyPropertyChanged
 {
     public static LocalizationService Current { get; } = new();
+    private static readonly Lazy<FrozenDictionary<string, string>> AllChinese = new(BuildCatalog);
     private readonly bool _systemChinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
     private bool _chinese;
     private string _preference = "system";
@@ -21,15 +24,37 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
     {
         if (string.IsNullOrEmpty(english)) return string.Empty;
         if (!_chinese) return english;
-        if (Chinese.TryGetValue(english, out var translated) || PagesChinese.TryGetValue(english, out translated)
-            || MessagesChinese.TryGetValue(english, out translated)
-            || DesignChinese.TryGetValue(english, out translated)
-            || LifecycleChinese.TryGetValue(english, out translated)
-            || SectionsChinese.TryGetValue(english, out translated)
-            || WorkflowsChinese.TryGetValue(english, out translated)
-            || UpdatesChinese.TryGetValue(english, out translated)) return translated;
-        return TranslateDynamic(english);
+        return AllChinese.Value.TryGetValue(english, out var translated) ? translated : TranslateDynamic(english);
     }
+
+    private static FrozenDictionary<string, string> BuildCatalog()
+    {
+        var merged = new Dictionary<string, string>(1024, StringComparer.Ordinal);
+        Dictionary<string, string>[] catalogs =
+        [
+            Chinese, PagesChinese, MessagesChinese, DesignChinese,
+            LifecycleChinese, SectionsChinese, WorkflowsChinese, UpdatesChinese
+        ];
+        foreach (var catalog in catalogs)
+        {
+            foreach (var pair in catalog) merged.TryAdd(pair.Key, pair.Value);
+        }
+        return merged.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    [GeneratedRegex(@"^(\d+) online / (\d+) known$", RegexOptions.CultureInvariant, 50)]
+    private static partial Regex PlayersOnlineRegex();
+    [GeneratedRegex(@"^(\d+) connected / (\d+) configured$", RegexOptions.CultureInvariant, 50)]
+    private static partial Regex NodesConnectedRegex();
+    [GeneratedRegex(@"^(\d+) reported$", RegexOptions.CultureInvariant, 50)]
+    private static partial Regex ReportedCountRegex();
+    [GeneratedRegex(@"^Page (\d+) · (\d+) rows \(100 per page\)$", RegexOptions.CultureInvariant, 50)]
+    private static partial Regex ImportPageRegex();
+    [GeneratedRegex(@"^Managed Core exited \(code (-?\d+)\)\.$", RegexOptions.CultureInvariant, 50)]
+    private static partial Regex ManagedExitRegex();
+    [GeneratedRegex(@"^The Core host exited before Core became ready \(exit code (-?\d+)\)\.$", RegexOptions.CultureInvariant, 50)]
+    private static partial Regex ReadyExitRegex();
+
     private string TranslateDynamic(string english)
     {
         // Keep server messages, identifiers and paths intact; translate only prefixes or
@@ -46,19 +71,17 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
         }
         if (english.Length <= 256)
         {
-            var timeout = TimeSpan.FromMilliseconds(50);
-            var options = System.Text.RegularExpressions.RegexOptions.CultureInvariant;
-            var match = System.Text.RegularExpressions.Regex.Match(english, @"^(\d+) online / (\d+) known$", options, timeout);
+            var match = PlayersOnlineRegex().Match(english);
             if (match.Success) return $"在线 {match.Groups[1].Value} / 已知 {match.Groups[2].Value}";
-            match = System.Text.RegularExpressions.Regex.Match(english, @"^(\d+) connected / (\d+) configured$", options, timeout);
+            match = NodesConnectedRegex().Match(english);
             if (match.Success) return $"已连接 {match.Groups[1].Value} / 已配置 {match.Groups[2].Value}";
-            match = System.Text.RegularExpressions.Regex.Match(english, @"^(\d+) reported$", options, timeout);
+            match = ReportedCountRegex().Match(english);
             if (match.Success) return $"已报告 {match.Groups[1].Value} 个";
-            match = System.Text.RegularExpressions.Regex.Match(english, @"^Page (\d+) · (\d+) rows \(100 per page\)$", options, timeout);
+            match = ImportPageRegex().Match(english);
             if (match.Success) return $"第 {match.Groups[1].Value} 页 · 共 {match.Groups[2].Value} 条（每页 100 条）";
-            match = System.Text.RegularExpressions.Regex.Match(english, @"^Managed Core exited \(code (-?\d+)\)\.$", options, timeout);
+            match = ManagedExitRegex().Match(english);
             if (match.Success) return $"Desktop 启动的 Core 已退出（代码 {match.Groups[1].Value}）。";
-            match = System.Text.RegularExpressions.Regex.Match(english, @"^The Core host exited before Core became ready \(exit code (-?\d+)\)\.$", options, timeout);
+            match = ReadyExitRegex().Match(english);
             if (match.Success) return $"Core 宿主在 Core 就绪前退出（退出代码 {match.Groups[1].Value}）。";
         }
         return english;

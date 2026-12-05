@@ -1,62 +1,39 @@
-# Desktop 实现与边界
+# ShitBotUltra Desktop 架构说明
 
-更新日期：2026-12-05。本记录对应原生界面美化、无窗口启动、默认 `admin123` 口令与弹窗配置重构后的当前代码与编译验证范围。
+**ShitBotUltra Desktop** 基于 C# / .NET 10 与 WinUI 3 构建，为 [ShitBotUltra Core](https://github.com/ShitBot-Team/ShitBotUltra) 提供开箱即用的 Windows 原生管理界面与本地宿主托管能力。Desktop 本身不直接操作业务数据库或建立机器人连接，所有管理数据与实时事件均经由 Core 的本地 Admin HTTP/SSE API 完成。
 
-## 技术与界面
+---
 
-Desktop 使用 C# / .NET 10、WinUI 3 / XAML，根命名空间为 `shitbotteam.ultra.desktop`。固定依赖为 Microsoft.WindowsAppSDK 2.7.0、CommunityToolkit.Mvvm 8.4.2 和 Microsoft.Extensions.DependencyInjection 10.0.0，不引入 WebView、外部图标或字体库。
+## 模块职责与界面覆盖
 
-原生界面采用分组导航、顶栏连接状态、卡片式工作台和明暗主题。玩家、绑定、节点动作与各扩展管理均使用 Core API；界面不直写业务数据库，也不另建机器人连接。
-
-| 范围 | 当前源码功能 |
+| 模块 / 页面 | 负责能力 |
 | --- | --- |
-| 工作台 / 连接 | 真实 Core、玩家、节点与机器人状态，快捷入口，WebUI 一键打开，公网默认口令安全警示与修改弹窗 |
-| 连接与路由配置 | 节点、OneBot / QQ 官方 / Discord 协议卡片、内联密钥生成、会话快填路由器、命令、任务、绑定与渲染弹窗/表单 |
-| 玩家与数据 | 按运行网络分页读取玩家、背包快照卡片展示与导出；弹窗增删绑定/白名单 |
-| 远程动作 | 在线节点、平台能力及运行配置允许动作的交集，结果未知时不自动重发 |
-| 插件 / 模板 / 导入 | 本地 ZIP、可视化授权、文件与样式草稿、图片预览、冲突排除及支持可选玩家时长/背包的扩展导入提交/撤销 |
-| 任务 / 更新 | 任务弹窗新建/编辑、历史与手动运行幂等性，Core 宿主更新状态，Desktop 独立更新下载与安装交接 |
-| 本机设置 | 语言、主题切换、托盘、日志、自动连接、修改管理员口令及高级外部附加 |
+| **工作台 & 连接状态** | 展示在线玩家数、绑定统计、游戏服务器与机器人连接状态，提供快捷入口、WebUI 一键浏览器打开，以及公网监听默认口令安全提醒与在线改密弹窗 |
+| **配置分区（节点 / 适配器 / 路由 / 命令 / 任务）** | 使用集中列表 + 居中编辑弹窗创建与修改配置；内置 OneBot v11、QQ 官方与 Discord 协议专属表单与密钥一键生成，以及从“最近活跃会话”一键填入会话地址；共享 Core `If-Match` ETag 防覆盖 |
+| **玩家 & 绑定白名单** | 按运行网络分页筛选玩家与累计时长，读取并导出玩家背包快照；支持带账号绑定及无账号白名单弹窗管理 |
+| **数据导入** | 支持 **ShitBot schema 7** 与 **EasyBot SQLite** 数据源上传、冲突预览、一键排除异常行、可选迁移玩家统计/背包，以及带自动备份的事务提交和撤销 |
+| **图片模板 & ChromeHeadlessShell** | 在线导入 ZIP 模板、编辑文件草稿与默认样式、预览渲染图片、发布与回滚版本；支持从 `npmmirror` / 官方源 / 自定义直链下载托管 **ChromeHeadlessShell**（含 SSE 实时进度条、取消与 CDP `Browser.getVersion` 探测热启用） |
+| **插件 & 远程动作** | 可视化管理 JS 本地插件授权与启停；向在线游戏节点下发受控动作（遇到 `RESULT_UNKNOWN` 时提示人工核实，不盲目重发） |
+| **定时任务、事件流与活动日志** | 展示真实调度快照、手工幂等触发；订阅 Core SSE 事件并在本地保留脱敏、轮转的活动日志 |
 
-页面实现 `IDraftPage.HasUnsavedChanges`。窗口缓存已打开页面，切换页面保留会话内草稿，取消弹窗操作不会误标页面脏状态。旧“配置原文”全页 YAML 编辑器已移除，减少普通用户的认知干扰；配置修改继续使用 Core 共享 ETag 与冲突检测。
+---
 
-## 启动与连接
+## Core 启动、附着与退出生命周期
 
-新设置默认自动启动并登录本地 Core，无需先点启动再点连接。配置目录仍是用户启动的 EXE 所在目录，保留 `desktop.settings.json`、`logs` 及既有 Core 数据位置；不迁移或删除 AppData 数据。
+Desktop 默认在首次打开时自动启动或接入本机 Core，配置文件、SQLite 数据库、`secrets/`、插件与日志均存放在启动 EXE 所在目录。
 
-1. Core 持有自己的 `run/core.lock`，就绪后原子发布 `run/instance.json`。
-2. Desktop 读取该文件中的 PID、实例标识、实际监听 URL 与启动时间，核对本地进程及时间。自己新启动的进程还必须匹配其 PID；动态端口直接采用发布的地址。
-3. 凭据仅从本配置目录的 `http.admin_token` 所指向的 `file:` 或 `env:` 引用读取。支持生成式 YAML / JSON 中直接填写的引用；复杂 YAML 锚点、合并或行内映射明确转为高级手动凭据入口，不猜测另一个令牌。
-4. 鉴权后的 `/status` 必须返回正确 Core 组件、API / Bridge 版本及与本地运行信息匹配的实例 ID，随后读取摘要并启动 SSE。
+1. **进程识别**：Core 就绪后原子写出 `run/instance.json`（含 `pid`、唯一 `instance_id`、实际监听 `url` 与启动时间）。Desktop 校验进程存活与启动时间后，仅在本机回环场景下按配置读取对应凭据并在 `/api/v1/status` 核对 `instance_id`。
+2. **自有进程与外部附着隔离**：Desktop 启动内置的 `tools/core-host`（`sbu.exe`）时使用隐藏控制台并绑定 Windows **Kill-On-Close Job Object**。
+   - **最小化到托盘**：隐藏主窗口，托管中的 Core 继续后台运行。
+   - **关闭主窗口（未启用托盘驻留）或从托盘点击退出**：Desktop 先发送 `Ctrl+C` 优雅关闭自身拉起的 Core 进程（超时后结束进程树），再安全退出。如果连接的是外部独立运行或远程 Core，Desktop 绝不会越权终止对方进程。
+3. **会话隔离与异步取消**：每次重连、切换地址或修改口令都会递增内部会话版本，立即取消旧会话在途 HTTP 请求与 SSE 订阅，避免旧页面请求在重连后污染当前配置状态。
 
-仅凭端口返回 401 / 403 / 5xx 不足以认定实例身份，也不会因此向任意本机服务发送本地凭据。外部或远程 Core 需在高级设置明确输入地址和令牌；非本机地址必须 HTTPS。
+---
 
-旧设置中的 `StartCoreOnLaunch: false` 会保留，不启动新进程；若同一配置目录已有经过核对的本地 Core，则仍可直接登录它。
+## 桌面端自更新机制
 
-## 生命周期与请求会话
+Desktop 自身更新与 Core `/updates` 宿主更新相互独立。检查 `ShitBot-Team/ShitBotUltra-Desktop` 最新正式 Release 时，按当前架构（`x64`/`arm64`）与安装形式（`compact`/`standalone`）匹配唯一安装包，严格核对：
+- 压缩包 SHA-256 摘要
+- 包内 `bundle-manifest.json` 的每个文件字节数与独立 SHA-256
 
-Desktop 区分自己启动与附加的进程，只提供对自有进程的优雅停止、重启和明确强制停止。取消或启动超时会收回本次尚未完成启动的自有进程；不会终止附加实例。正常退出 Desktop（包括关闭主窗口与从系统托盘点击退出）会自动先尝试优雅停止（`Ctrl+C`，超时后结束进程树）由本客户端启动的 Core 进程，同时为自有 Core 绑定 Windows Kill-On-Close Job Object 作为异常退出兜底；最小化到系统托盘时 Core 保持运行；更新安装前会优雅停止本次 Desktop 管理的 Core，失败则不交接更新。
-
-每次连接 / 断开增加会话代号并取消旧会话在途请求，配置原文与管理表单同时校验读取时的会话和 revision。HTTP 取消不代表平台或游戏动作未执行，副作用失败后仍需先确认结果。
-
-SSE 使用认证 header、最后事件 ID 和有界历史；握手与空闲读取均有超时，断线退避重连。旧会话 runner 不加入新连接，节点、绑定和玩家等事件合并刷新运行摘要。Desktop 活动日志只保留生命周期与事件类型 / ID，不保存聊天正文、绑定验证码或管理员令牌。
-
-## 打包与版本
-
-默认 `Release + Compact` 下载 Core 仓库最新正式 Release 中匹配架构的已编译宿主，核对 SHA-256；不调用 Git / Go，不在缺少发行资产时自动回退源码构建。只有 Debug 显式取最新 Core 源码并编译本仓库的薄宿主。普通 Windows IDE / dotnet 构建遵循相同规则，设计时构建跳过准备。
-
-Compact 是 framework-dependent 完整目录 ZIP，目标机器需安装对应 .NET 与 Windows App Runtime；Standalone 是压缩自包含单 EXE及其发行 ZIP。WinUI 的 framework-dependent 版本不能只分发单个 EXE。未测量具体体积，也未盲目启用 WinUI 的 Trim 或 AOT。详细命令、Core 发布资产契约及当前发行限制见 [Windows 打包说明](windows-package.md)。
-
-## Desktop 自身更新
-
-Desktop 更新与 Core `/updates` 宿主接口分开。仅从 Desktop 仓库最新正式 Release 选择当前架构、当前发布模式的唯一 ZIP，核对包 SHA-256、manifest 版本与每个发布文件的大小 / 摘要。ZIP 路径、数量、展开大小、链接与精确清单受限。
-
-暂存和安装是两个显式操作。用户确认退出后，窗口检查草稿并停止自有 Core；安装 helper 就绪后 Desktop 才退出。helper 核对原进程 PID / 启动时间并等待退出，重新核对暂存文件，只替应用发布清单中的文件，保留备份，失败逐项回退。Compact 更新包含 DLL、依赖和 PRI；Standalone 更新保持固定 EXE 名称。配置、数据库、secrets、logs、插件数据等目录不属于发布载荷。
-
-安装交接不等于已完成运行验收。外部附加 Core 不由 Desktop 停止或更新；若其锁定程序文件，安装会失败并回退，不强杀该进程。日志 / 结果保留在本机更新暂存目录供排障，不宣称已自动验证新版本的所有功能。
-
-## 保留的边界
-
-离线配置写入仍不开放：Core 的跨语言排他锁与只读配置验证契约尚未提供，不能以管理端口不可达推断目录可写。通过自动启动 Core 和在线配置事务完成普通管理流程。
-
-本轮不提供 Chromium 安装器、系统快捷方式或系统级卸载器，也不修改 CLI、Minecraft、MC API 等其他仓库。Core、QQ 官方权限、Windows / ARM64、渲染效果、运行时前置要求及更新回退仍需维护者实际验证。
+用户确认安装并退出后，更新助手等待原 Desktop 进程释放锁并核对文件列表，仅替换程序本身发布文件并保留回滚备份；你的配置、数据库、`secrets/`、插件与历史数据完全不受影响。

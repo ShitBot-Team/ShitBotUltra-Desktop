@@ -25,19 +25,15 @@ public sealed record DesktopLogEntry(DateTimeOffset Timestamp, string Level, str
 /// Stores Desktop lifecycle and Core management-event summaries. It deliberately
 /// does not persist chat bodies, credentials, or arbitrary API response payloads.
 /// </summary>
-public sealed class CoreLogService : IAsyncDisposable
+public sealed partial class CoreLogService : IAsyncDisposable
 {
     private const int MaximumMemoryEntries = 2000;
     private const long MaximumFileBytes = 5 * 1024 * 1024;
     private const int RetainedFiles = 3;
-    private static readonly Regex CredentialPattern = new(
-        @"(?i)\b(token|authorization|password|secret)\b\s*[:=]\s*([^\s,;]+)",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant,
-        TimeSpan.FromMilliseconds(100));
-    private static readonly Regex BearerPattern = new(
-        @"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant,
-        TimeSpan.FromMilliseconds(100));
+    [GeneratedRegex(@"\b(token|authorization|password|secret)\b\s*[:=]\s*([^\s,;]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 100)]
+    private static partial Regex CredentialPatternRegex();
+    [GeneratedRegex(@"\bBearer\s+[A-Za-z0-9._~+/-]+=*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 100)]
+    private static partial Regex BearerPatternRegex();
 
     private readonly object _sync = new();
     private readonly Queue<DesktopLogEntry> _history = new();
@@ -110,18 +106,23 @@ public sealed class CoreLogService : IAsyncDisposable
         try
         {
             Directory.CreateDirectory(LogDirectory);
-            await foreach (var entry in _pending.Reader.ReadAllAsync())
+            var batch = new StringBuilder();
+            while (await _pending.Reader.WaitToReadAsync())
             {
+                batch.Clear();
+                while (_pending.Reader.TryRead(out var entry))
+                {
+                    batch.Append(entry.Timestamp.ToString("O"))
+                        .Append('\t').Append(Escape(entry.Level))
+                        .Append('\t').Append(Escape(entry.Source))
+                        .Append('\t').Append(Escape(entry.Message))
+                        .AppendLine();
+                }
+                if (batch.Length == 0) continue;
                 try
                 {
                     RotateIfRequired();
-                    var line = string.Join(
-                        "\t",
-                        entry.Timestamp.ToString("O"),
-                        Escape(entry.Level),
-                        Escape(entry.Source),
-                        Escape(entry.Message));
-                    await File.AppendAllTextAsync(LogFilePath, line + Environment.NewLine, Encoding.UTF8);
+                    await File.AppendAllTextAsync(LogFilePath, batch.ToString(), Encoding.UTF8);
                 }
                 catch (IOException exception)
                 {
@@ -169,8 +170,8 @@ public sealed class CoreLogService : IAsyncDisposable
     {
         try
         {
-            value = BearerPattern.Replace(value, "Bearer [REDACTED]");
-            return CredentialPattern.Replace(value, "$1=[REDACTED]");
+            value = BearerPatternRegex().Replace(value, "Bearer [REDACTED]");
+            return CredentialPatternRegex().Replace(value, "$1=[REDACTED]");
         }
         catch (RegexMatchTimeoutException)
         {

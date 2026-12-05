@@ -17,7 +17,8 @@ param(
     [string] $OutputDirectory = '',
     # Used by the project build target. It prepares Core without running dotnet.
     [switch] $PrepareCoreOnly,
-    [string] $PreparedAssetsDirectory = ''
+    [string] $PreparedAssetsDirectory = '',
+    [switch] $KeepCoreSymbols
 )
 
 $ErrorActionPreference = 'Stop'
@@ -102,8 +103,8 @@ function Get-SourceCorePayload([string] $Destination, [string] $Temp) {
         $env:CGO_ENABLED = '0'
         Push-Location $hostSource
         try {
-            # Debug keeps symbols. Release never reaches this source-build path.
-            Invoke-Native go @('build', '-trimpath', '-buildvcs=false', '-ldflags', ("-X main.version=$revision"), '-o', (Join-Path $Destination 'sbu.exe'), '.')
+            $ldflags = if ($KeepCoreSymbols) { "-X main.version=$revision" } else { "-s -w -X main.version=$revision" }
+            Invoke-Native go @('build', '-trimpath', '-buildvcs=false', '-ldflags', $ldflags, '-o', (Join-Path $Destination 'sbu.exe'), '.')
         } finally { Pop-Location }
     } finally {
         $env:GOWORK = $previousWork
@@ -275,7 +276,12 @@ try {
         Copy-Item -LiteralPath $entry.FullName -Destination $output -Recurse -Force
     }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::CreateFromDirectory($output, $archivePath, [IO.Compression.CompressionLevel]::Optimal, $false)
+    $compressionLevel = if ([Enum]::IsDefined([IO.Compression.CompressionLevel], 'SmallestSize')) {
+        [IO.Compression.CompressionLevel]::SmallestSize
+    } else {
+        [IO.Compression.CompressionLevel]::Optimal
+    }
+    [IO.Compression.ZipFile]::CreateFromDirectory($output, $archivePath, $compressionLevel, $false)
     $archiveHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText($archivePath + '.sha256', "$archiveHash  $([IO.Path]::GetFileName($archivePath))`n", (New-Object Text.UTF8Encoding($false)))
     Write-Host "Created $archivePath"

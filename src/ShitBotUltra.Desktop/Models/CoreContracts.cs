@@ -275,6 +275,7 @@ public sealed record CoreEventRow(
     bool IsWarning,
     DateTimeOffset ReceivedAt)
 {
+    private static readonly JsonSerializerOptions PrettyJsonOptions = new() { WriteIndented = true };
     public Microsoft.UI.Xaml.Visibility WarningVisibility => IsWarning ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
     public Microsoft.UI.Xaml.Visibility NormalVisibility => IsWarning ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
     public Microsoft.UI.Xaml.Visibility SummaryVisibility => string.IsNullOrWhiteSpace(Summary) ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
@@ -299,7 +300,7 @@ public sealed record CoreEventRow(
         try
         {
             using var doc = JsonDocument.Parse(data);
-            var pretty = JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions { WriteIndented = true });
+            var pretty = JsonSerializer.Serialize(doc.RootElement, PrettyJsonOptions);
             return pretty.Length > 4096 ? string.Concat(pretty[..4093], "...") : pretty;
         }
         catch (JsonException)
