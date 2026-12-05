@@ -113,7 +113,7 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
         ["Core host executable"] = "Core 宿主程序",
         ["Path to sbu.exe"] = "sbu.exe 的路径",
         ["Core host arguments"] = "Core 宿主启动参数",
-        ["The bundled Core host is started automatically by default. The launch arguments are passed directly to the host without a shell. Default: serve --no-webui."] = "默认会自动启动附带的 Core 宿主。Desktop 将启动参数直接传给宿主，不经过命令行解释器。默认值：serve --no-webui。",
+        ["The bundled Core host is started automatically by default. The launch arguments are passed directly to the host without a shell. Default: serve."] = "默认会自动启动附带的 Core 宿主。Desktop 将启动参数直接传给宿主，不经过命令行解释器。默认值：serve。",
         ["Core configuration directory"] = "Core 配置目录",
         ["The Core owns its database and runtime files. Desktop stores them beside its executable."] = "数据库和运行文件由 Core 管理。Desktop 将它们存放在 EXE 所在目录。",
         ["Open configuration directory"] = "打开配置目录",

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
@@ -17,29 +18,76 @@ public partial class ActionsViewModel : ManagementViewModel
     ];
     [ObservableProperty] private ActionNode? selectedNode;
     [ObservableProperty] private ActionOption? selectedAction;
+    [ObservableProperty] private PlayerListRow? selectedOnlinePlayer;
     [ObservableProperty] private string text = "";
     [ObservableProperty] private string playerName = "";
     [ObservableProperty] private string playerUuid = "";
     [ObservableProperty] private string reason = "Administrator action";
     [ObservableProperty] private string parameters = "{}";
-    [ObservableProperty] private string result = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasResultVisibility))] private string result = "";
+    [ObservableProperty] private string resultSummary = "";
+    [ObservableProperty] private bool isExecuting;
     public ObservableCollection<ActionNode> Nodes { get; } = [];
     public ObservableCollection<ActionOption> Actions { get; } = [];
-    public bool IsDirty => Text.Length != 0 || PlayerName.Length != 0 || PlayerUuid.Length != 0 || Parameters != "{}";
+    public ObservableCollection<PlayerListRow> OnlinePlayers { get; } = [];
+    public bool IsDirty => DisplayFormatters.NormalizeLineEndings(Text).Length != 0
+        || PlayerName.Length != 0
+        || PlayerUuid.Length != 0
+        || DisplayFormatters.NormalizeLineEndings(Parameters) != "{}";
     public bool UsesText => SelectedAction?.Id is "chat.send" or "command.execute";
     public bool UsesPlayer => SelectedAction?.Id is "player.kick" or "inventory.read";
     public bool UsesReason => SelectedAction?.Id == "player.kick";
     public bool UsesParameters => SelectedAction?.Id is "permission.check" or "placeholder.resolve";
+    public Visibility HasResultVisibility => !string.IsNullOrEmpty(Result) ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility NoResultVisibility => string.IsNullOrEmpty(Result) ? Visibility.Visible : Visibility.Collapsed;
     public ActionsViewModel(CoreApiClient api) : base(api) { }
+    partial void OnResultChanged(string value)
+    {
+        OnPropertyChanged(nameof(NoResultVisibility));
+    }
     partial void OnSelectedNodeChanged(ActionNode? value)
     {
-        SelectedAction = null; Actions.Clear(); Result = "";
-        if (value is not null) foreach (var action in Definitions.Where(item => value.Actions.Contains(item.Id))) Actions.Add(action);
+        SelectedAction = null; Actions.Clear(); OnlinePlayers.Clear(); SelectedOnlinePlayer = null; Result = ""; ResultSummary = "";
+        if (value is not null)
+        {
+            foreach (var action in Definitions.Where(item => value.Actions.Contains(item.Id))) Actions.Add(action);
+            _ = LoadOnlinePlayersForNodeAsync(value);
+        }
+    }
+    partial void OnSelectedOnlinePlayerChanged(PlayerListRow? value)
+    {
+        if (value is null) return;
+        PlayerName = value.Name;
+        PlayerUuid = value.Uuid;
     }
     partial void OnSelectedActionChanged(ActionOption? value)
     {
         Result = "";
+        ResultSummary = "";
         OnPropertyChanged(nameof(UsesText)); OnPropertyChanged(nameof(UsesPlayer)); OnPropertyChanged(nameof(UsesReason)); OnPropertyChanged(nameof(UsesParameters));
+    }
+    private async Task LoadOnlinePlayersForNodeAsync(ActionNode node)
+    {
+        try
+        {
+            if (Session != Api.ConnectionVersion || !Api.IsAuthenticated) return;
+            var res = await Api.ManagementRequestAsync(HttpMethod.Get,
+                "api/v1/players?network_id=" + Query(node.NetworkId) + "&online=true&limit=100&offset=0", Session);
+            if (res is null || SelectedNode?.Id != node.Id) return;
+            OnlinePlayers.Clear();
+            foreach (var item in res.Value.GetProperty("items").EnumerateArray())
+            {
+                var p = item.GetProperty("player");
+                OnlinePlayers.Add(new PlayerListRow(
+                    StringValue(p, "name"), StringValue(p, "uuid"), true,
+                    StringValue(item, "node_id"), node.ServerId,
+                    item.GetProperty("total_seconds").GetInt64(), StringValue(item, "last_seen_at")));
+            }
+        }
+        catch
+        {
+            // Optional quick-pick list never blocks manual action inputs.
+        }
     }
     public Task RefreshAsync() => RunAsync(async () =>
     {
@@ -62,27 +110,70 @@ public partial class ActionsViewModel : ManagementViewModel
     });
     public Task ExecuteAsync() => RunAsync(async () =>
     {
-        RequireCurrent(); Result = "";
-        var node = SelectedNode ?? throw new InvalidOperationException("Choose an online node first.");
-        var action = SelectedAction ?? throw new InvalidOperationException("Choose an allowed action first.");
-        object body;
-        if (action.Id is "chat.send" or "command.execute")
+        RequireCurrent(); Result = ""; ResultSummary = "";
+        IsExecuting = true;
+        try
         {
-            if (string.IsNullOrWhiteSpace(Text)) throw new InvalidDataException("Enter a game message or console command.");
-            body = action.Id == "chat.send" ? new { text = Text, origin_id = "desktop:" + Guid.NewGuid().ToString("N") } : (object)new { command = Text, actor_id = "admin:desktop" };
+            var node = SelectedNode ?? throw new InvalidOperationException("Choose an online node first.");
+            var action = SelectedAction ?? throw new InvalidOperationException("Choose an allowed action first.");
+            object body;
+            if (action.Id is "chat.send" or "command.execute")
+            {
+                var cleanText = DisplayFormatters.NormalizeLineEndings(Text);
+                if (string.IsNullOrWhiteSpace(cleanText)) throw new InvalidDataException("Enter a game message or console command.");
+                body = action.Id == "chat.send" ? new { text = cleanText, origin_id = "desktop:" + Guid.NewGuid().ToString("N") } : (object)new { command = cleanText, actor_id = "admin:desktop" };
+            }
+            else if (action.Id is "player.kick" or "inventory.read")
+            {
+                if (PlayerName.Length == 0 || PlayerName.Trim() != PlayerName) throw new InvalidDataException("Enter the exact player name without leading or trailing spaces.");
+                if ((PlayerUuid.Length != 0 && !Guid.TryParse(PlayerUuid, out _)) || (node.IdentityMode != "offline" && PlayerUuid.Length == 0))
+                    throw new InvalidDataException("Online and forwarded identities require a valid player UUID.");
+                var player = new { name = PlayerName, uuid = PlayerUuid, identity_mode = node.IdentityMode };
+                body = action.Id == "player.kick" ? new { player, reason = Reason } : (object)new { player };
+            }
+            else body = action.Id == "tps.read" ? new { } : ParseObject(Parameters);
+            var value = await Api.ManagementRequestAsync(HttpMethod.Post,
+                "api/v1/nodes/" + CoreApiClient.ManagementSegment(node.Id) + "/actions", Session, new { type = action.Id, payload = body });
+            Result = value is null ? "{}" : Json(value.Value);
+            ResultSummary = FormatActionResult(action.Id, value);
+            StatusMessage = "The node returned a result. Failed or unknown actions are never retried automatically.";
         }
-        else if (action.Id is "player.kick" or "inventory.read")
-        {
-            if (PlayerName.Length == 0 || PlayerName.Trim() != PlayerName) throw new InvalidDataException("Enter the exact player name without leading or trailing spaces.");
-            if ((PlayerUuid.Length != 0 && !Guid.TryParse(PlayerUuid, out _)) || (node.IdentityMode != "offline" && PlayerUuid.Length == 0))
-                throw new InvalidDataException("Online and forwarded identities require a valid player UUID.");
-            var player = new { name = PlayerName, uuid = PlayerUuid, identity_mode = node.IdentityMode };
-            body = action.Id == "player.kick" ? new { player, reason = Reason } : (object)new { player };
-        }
-        else body = action.Id == "tps.read" ? new { } : ParseObject(Parameters);
-        var value = await Api.ManagementRequestAsync(HttpMethod.Post,
-            "api/v1/nodes/" + CoreApiClient.ManagementSegment(node.Id) + "/actions", Session, new { type = action.Id, payload = body });
-        Result = value is null ? "{}" : Json(value.Value);
-        StatusMessage = "The node returned a result. Failed or unknown actions are never retried automatically.";
+        finally { IsExecuting = false; }
     });
+
+    private static string FormatActionResult(string actionId, JsonElement? envelope)
+    {
+        var zh = LocalizationService.Current.IsChinese;
+        if (envelope is null || envelope.Value.ValueKind != JsonValueKind.Object)
+            return zh ? "节点已确认执行。" : "Action confirmed by the node.";
+        var payload = envelope.Value.TryGetProperty("result", out var inner) ? inner : envelope.Value;
+        if (actionId == "tps.read" && payload.ValueKind == JsonValueKind.Object)
+        {
+            var lines = new List<string>();
+            if (payload.TryGetProperty("tps", out var tps) && tps.ValueKind == JsonValueKind.Number)
+                lines.Add($"TPS: {tps.GetDouble():0.00}");
+            if (payload.TryGetProperty("mspt", out var mspt) && mspt.ValueKind == JsonValueKind.Number)
+                lines.Add($"MSPT: {mspt.GetDouble():0.00} ms");
+            if (payload.TryGetProperty("online_players", out var online) && payload.TryGetProperty("max_players", out var max))
+                lines.Add(zh ? $"在线玩家：{online} / {max}" : $"Players: {online} / {max}");
+            if (payload.TryGetProperty("used_memory_bytes", out var used) && used.TryGetInt64(out var usedBytes) && usedBytes > 0)
+            {
+                var maxMem = payload.TryGetProperty("max_memory_bytes", out var m) && m.TryGetInt64(out var mBytes) && mBytes > 0
+                    ? $" / {DisplayFormatters.FormatByteSize(mBytes)}" : "";
+                lines.Add((zh ? "游戏内存：" : "Memory: ") + DisplayFormatters.FormatByteSize(usedBytes) + maxMem);
+            }
+            if (lines.Count > 0) return string.Join(" · ", lines);
+        }
+        if (actionId == "inventory.read" && payload.ValueKind == JsonValueKind.Object)
+        {
+            var count = 0;
+            if (payload.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
+            {
+                if (data.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array) count = items.GetArrayLength();
+                else if (data.TryGetProperty("slots", out var slots) && slots.ValueKind == JsonValueKind.Array) count = slots.GetArrayLength();
+            }
+            return zh ? $"已采集实时背包快照（{count} 个槽位记录）。" : $"Captured live inventory snapshot ({count} slot entries).";
+        }
+        return zh ? "游戏节点已完成该动作并返回响应。" : "The game node completed the action.";
+    }
 }

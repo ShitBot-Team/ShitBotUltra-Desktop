@@ -11,20 +11,38 @@
         <Border Style="{StaticResource UltraCard}"><StackPanel Spacing="12">
             <TextBlock Text="{x:Bind I18n.Text('Import trusted local ZIP packages, inspect declarations, and grant only the capabilities and scopes you intend to allow.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
             <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Refresh list'), Mode=OneWay}" Command="{x:Bind ViewModel.RefreshCommand}" /><Button Content="{x:Bind I18n.Text('Import ZIP'), Mode=OneWay}" Click="OnImport" /><Button Content="{x:Bind I18n.Text('Load selected'), Mode=OneWay}" Click="OnOpen" /></StackPanel>
-            <ListView ItemsSource="{x:Bind ViewModel.Plugins}" MaxHeight="220" SelectionChanged="OnSelectionChanged"><ListView.ItemTemplate><DataTemplate x:DataType="models:PluginRow"><Grid ColumnDefinitions="*,Auto" Padding="0,8"><TextBlock Text="{x:Bind Id}" FontWeight="SemiBold" /><TextBlock Grid.Column="1" Text="{x:Bind StateLabel}" Style="{StaticResource UltraMutedText}" /></Grid></DataTemplate></ListView.ItemTemplate></ListView>
+            <ListView ItemsSource="{x:Bind ViewModel.Plugins}" MaxHeight="220" SelectionChanged="OnSelectionChanged"><ListView.ItemTemplate><DataTemplate x:DataType="models:PluginRow">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="0,8">
+                    <Ellipse Width="8" Height="8" Fill="{ThemeResource UltraSuccessBrush}" Visibility="{x:Bind EnabledVisibility}" />
+                    <Ellipse Width="8" Height="8" Fill="{ThemeResource UltraBorderBrush}" Visibility="{x:Bind DisabledVisibility}" />
+                    <TextBlock Grid.Column="1" Text="{x:Bind Id}" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="2" Text="{x:Bind StateLabel}" Style="{StaticResource UltraMutedText}" />
+                </Grid>
+            </DataTemplate></ListView.ItemTemplate></ListView>
         </StackPanel></Border>
         <Border Style="{StaticResource UltraCard}"><StackPanel Spacing="14">
-            <TextBlock Text="{x:Bind ViewModel.CurrentId, Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Text="{x:Bind ViewModel.PluginHeading, Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Background="{ThemeResource UltraSuccessSoftBrush}" Padding="10,4" CornerRadius="999" Visibility="{x:Bind ViewModel.EnabledBadgeVisibility, Mode=OneWay}" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.PluginStateText, Mode=OneWay}" Foreground="{ThemeResource UltraSuccessBrush}" FontSize="12" FontWeight="SemiBold" />
+                </Border>
+                <Border Grid.Column="1" Background="{ThemeResource UltraRaisedBrush}" Padding="10,4" CornerRadius="999" Visibility="{x:Bind ViewModel.DisabledBadgeVisibility, Mode=OneWay}" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.PluginStateText, Mode=OneWay}" Style="{StaticResource UltraMutedText}" FontSize="12" />
+                </Border>
+            </Grid>
+            <TextBlock Text="{x:Bind ViewModel.PluginOverview, Mode=OneWay}" Visibility="{x:Bind ViewModel.OverviewVisibility, Mode=OneWay}" Style="{StaticResource UltraMutedText}" TextWrapping="Wrap" />
             <TextBlock Text="{x:Bind I18n.Text('Disable the plugin before changing its version, configuration or grants.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
-            <StackPanel Spacing="12" IsEnabled="{x:Bind ViewModel.CanConfigure, Mode=OneWay}">
-                <ComboBox Header="{x:Bind I18n.Text('Package revision'), Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Versions}" SelectedItem="{x:Bind ViewModel.VersionRevision, Mode=TwoWay}" HorizontalAlignment="Stretch" />
-                <TextBlock Text="{x:Bind I18n.Text('Allowed capabilities'), Mode=OneWay}" FontWeight="SemiBold" /><ItemsControl ItemsSource="{x:Bind ViewModel.CapabilityChoices}" ItemTemplate="{StaticResource GrantTemplate}" />
-                <TextBlock Text="{x:Bind I18n.Text('Allowed game networks'), Mode=OneWay}" FontWeight="SemiBold" /><ItemsControl ItemsSource="{x:Bind ViewModel.NetworkChoices}" ItemTemplate="{StaticResource GrantTemplate}" />
-                <TextBlock Text="{x:Bind I18n.Text('Choose networks first. Node and route grants are limited to those running networks.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="18"><StackPanel><TextBlock Text="{x:Bind I18n.Text('Allowed nodes'), Mode=OneWay}" FontWeight="SemiBold" /><ItemsControl ItemsSource="{x:Bind ViewModel.NodeChoices}" ItemTemplate="{StaticResource GrantTemplate}" /></StackPanel><StackPanel Grid.Column="1"><TextBlock Text="{x:Bind I18n.Text('Allowed routes'), Mode=OneWay}" FontWeight="SemiBold" /><ItemsControl ItemsSource="{x:Bind ViewModel.RouteChoices}" ItemTemplate="{StaticResource GrantTemplate}" /></StackPanel></Grid>
-                <TextBox Header="{x:Bind I18n.Text('Configuration JSON'), Mode=OneWay}" Text="{x:Bind ViewModel.Configuration, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="100" FontFamily="Consolas" />
-                <Expander Header="{x:Bind I18n.Text('Advanced grant JSON'), Mode=OneWay}" HorizontalAlignment="Stretch"><TextBox Text="{x:Bind ViewModel.Grant, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="100" FontFamily="Consolas" /></Expander>
-            </StackPanel>
+            <ContentControl IsEnabled="{x:Bind ViewModel.CanConfigure, Mode=OneWay}" HorizontalContentAlignment="Stretch" IsTabStop="False">
+                <StackPanel Spacing="12">
+                    <ComboBox Header="{x:Bind I18n.Text('Package version'), Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Versions}" DisplayMemberPath="Label" SelectedValuePath="Revision" SelectedValue="{x:Bind ViewModel.VersionRevision, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                    <TextBlock Text="{x:Bind I18n.Text('Allowed capabilities'), Mode=OneWay}" FontWeight="SemiBold" /><ItemsControl ItemsSource="{x:Bind ViewModel.CapabilityChoices}" ItemTemplate="{StaticResource GrantTemplate}" />
+                    <TextBlock Text="{x:Bind I18n.Text('Allowed game networks'), Mode=OneWay}" FontWeight="SemiBold" /><ItemsControl ItemsSource="{x:Bind ViewModel.NetworkChoices}" ItemTemplate="{StaticResource GrantTemplate}" />
+                    <TextBlock Text="{x:Bind I18n.Text('Choose networks first. Node and route grants are limited to those running networks.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="18"><StackPanel><TextBlock Text="{x:Bind I18n.Text('Allowed nodes'), Mode=OneWay}" FontWeight="SemiBold" /><ItemsControl ItemsSource="{x:Bind ViewModel.NodeChoices}" ItemTemplate="{StaticResource GrantTemplate}" /></StackPanel><StackPanel Grid.Column="1"><TextBlock Text="{x:Bind I18n.Text('Allowed routes'), Mode=OneWay}" FontWeight="SemiBold" /><ItemsControl ItemsSource="{x:Bind ViewModel.RouteChoices}" ItemTemplate="{StaticResource GrantTemplate}" /></StackPanel></Grid>
+                    <TextBox Header="{x:Bind I18n.Text('Configuration JSON'), Mode=OneWay}" Text="{x:Bind ViewModel.Configuration, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="100" FontFamily="Consolas" />
+                    <Expander Header="{x:Bind I18n.Text('Advanced grant JSON'), Mode=OneWay}" HorizontalAlignment="Stretch"><TextBox Text="{x:Bind ViewModel.Grant, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="100" FontFamily="Consolas" /></Expander>
+                </StackPanel>
+            </ContentControl>
             <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Enable with these grants'), Mode=OneWay}" Click="OnEnable" IsEnabled="{x:Bind ViewModel.CanConfigure, Mode=OneWay}" Style="{StaticResource UltraPrimaryButton}" /><Button Content="{x:Bind I18n.Text('Disable'), Mode=OneWay}" Click="OnDisable" /><Button Content="{x:Bind I18n.Text('Remove package'), Mode=OneWay}" Click="OnRemove" Style="{StaticResource UltraDangerButton}" /></StackPanel>
             <Expander Header="{x:Bind I18n.Text('Manifest, versions and status'), Mode=OneWay}" HorizontalAlignment="Stretch"><TextBox Text="{x:Bind ViewModel.Metadata, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" MinHeight="140" FontFamily="Consolas" /></Expander>
         </StackPanel></Border>

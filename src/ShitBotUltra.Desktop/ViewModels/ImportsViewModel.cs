@@ -3,6 +3,7 @@ using shitbotteam.ultra.desktop.Models;
 using System.ComponentModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Services;
 
 namespace shitbotteam.ultra.desktop.ViewModels;
@@ -12,7 +13,7 @@ public partial class ImportSourceRow : ObservableObject
     public string Id { get; init; } = "";
     public string Description { get; init; } = "";
     public string IncludeLabel => LocalizationService.Current.Text("Include");
-    public string TargetNetworkLabel => LocalizationService.Current.Text("Target network ID");
+    public string TargetNetworkLabel => LocalizationService.Current.Text("Target network");
     internal void RefreshLanguage() { OnPropertyChanged(nameof(IncludeLabel)); OnPropertyChanged(nameof(TargetNetworkLabel)); }
     public IReadOnlyList<IdentityOption> NetworkOptions { get; init; } = [];
     [ObservableProperty] private bool selected;
@@ -25,7 +26,17 @@ public partial class ImportReportRow : ObservableObject
     public string ExcludeLabel => LocalizationService.Current.Text("Exclude");
     internal void RefreshLanguage() { OnPropertyChanged(nameof(ExcludeLabel)); OnPropertyChanged(nameof(StateLabel)); }
     public string State { get; init; } = "";
-    public string StateLabel => LocalizationService.Current.Text(State);
+    public string StateLabel => State switch
+    {
+        "add" => LocalizationService.Current.Text("Ready to add"),
+        "conflict" => LocalizationService.Current.Text("Conflict"),
+        "duplicate" => LocalizationService.Current.Text("Duplicate"),
+        "excluded" => LocalizationService.Current.Text("Excluded"),
+        _ => LocalizationService.Current.Text(State)
+    };
+    public Visibility ReadyVisibility => State == "add" ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ConflictVisibility => State == "conflict" ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MutedVisibility => State is not ("add" or "conflict") ? Visibility.Visible : Visibility.Collapsed;
     public bool CanExclude { get; init; } = true;
     public string Reason { get; init; } = "";
     public string Details { get; init; } = "";
@@ -50,12 +61,20 @@ public partial class ImportsViewModel : ObservableObject
     private bool _committed;
     private bool _restored;
     private DateTimeOffset? _expiresAt;
+    private JsonElement? _lastReport;
     [ObservableProperty] private string reportFilter = "all";
-    public IdentityOption[] ReportFilters { get; } = [new("all", "All records"), new("conflict", "Conflicts"), new("add", "Ready to add"), new("duplicate", "Duplicates"), new("excluded", "Excluded")];
+    public IdentityOption[] ReportFilters =>
+    [
+        new("all", LocalizationService.Current.Text("All records")),
+        new("conflict", LocalizationService.Current.Text("Conflicts")),
+        new("add", LocalizationService.Current.Text("Ready to add")),
+        new("duplicate", LocalizationService.Current.Text("Duplicates")),
+        new("excluded", LocalizationService.Current.Text("Excluded"))
+    ];
     partial void OnReportFilterChanged(string value) { _page = 0; ShowPage(); }
     public bool IsDirty => HasSelectedSources && (!_committed || _previewFingerprint != CurrentFingerprint());
     private string CurrentFingerprint() { try { return JsonSerializer.Serialize(BuildRequest()); } catch (InvalidOperationException) { return ""; } }
-    private IReadOnlyList<IdentityOption> NetworkOptions() => _networks.Select(item => new IdentityOption(item.Id, item.Id + " · " + item.IdentityMode)).ToArray();
+    private IReadOnlyList<IdentityOption> NetworkOptions() => _networks.Select(item => new IdentityOption(item.Id, item.Id + " · " + DisplayFormatters.IdentityModeLabel(item.IdentityMode))).ToArray();
     private int _page;
     private const int PageSize = 100;
 
@@ -66,6 +85,7 @@ public partial class ImportsViewModel : ObservableObject
     [ObservableProperty] private string pageText = "";
     [ObservableProperty] private string statusMessage = "Connect to Core and load its staged sources and networks.";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
+    [ObservableProperty] private bool isSaving;
     public bool CanEdit => !IsBusy;
     public ObservableCollection<ImportSourceRow> Sources { get; } = [];
     public ObservableCollection<ImportReportRow> Rows { get; } = [];
@@ -76,18 +96,31 @@ public partial class ImportsViewModel : ObservableObject
         _api = api;
         LocalizationService.Current.LanguageChanged += () =>
         {
+            var currentFilter = ReportFilter;
+            OnPropertyChanged(nameof(ReportFilters));
+            ReportFilter = currentFilter;
+            UpdateNetworksText();
             foreach (var source in Sources) source.RefreshLanguage();
-            foreach (var row in Rows) row.RefreshLanguage();
+            if (_lastReport is { } report)
+            {
+                BuildReportSummary(report);
+                ShowPage();
+            }
+            else
+            {
+                foreach (var row in Rows) row.RefreshLanguage();
+            }
         };
     }
 
-    private async Task RunAsync(Func<Task> action)
+    private async Task RunAsync(Func<Task> action, bool isSaving = false)
     {
         if (IsBusy) return;
         IsBusy = true;
+        IsSaving = isSaving;
         try { await action(); }
         catch (Exception ex) { StatusMessage = $"{ex.Message} Refresh the Core state before retrying a change."; }
-        finally { IsBusy = false; }
+        finally { IsSaving = false; IsBusy = false; }
     }
 
     public Task RefreshAsync() => RunAsync(async () =>
@@ -101,15 +134,18 @@ public partial class ImportsViewModel : ObservableObject
         _networks.Clear();
         foreach (var item in networkResult.GetProperty("items").EnumerateArray())
             _networks.Add(new ImportNetwork(item.GetProperty("id").GetString() ?? "", item.GetProperty("identity_mode").GetString() ?? ""));
-        NetworksText = _networks.Count == 0 ? "No configured Core networks. Configure a node first." :
-            "Available networks: " + string.Join(", ", _networks.Select(n => n.Id + " (" + n.IdentityMode + ")"));
+        UpdateNetworksText();
         Sources.Clear();
+        var options = NetworkOptions();
+        var index = 0;
         foreach (var item in sourceResult.GetProperty("items").EnumerateArray())
         {
+            index++;
             var id = item.GetProperty("id").GetString() ?? "";
+            var size = item.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number ? sz.GetInt64() : 0;
             old.TryGetValue(id, out var existing);
-            Sources.Add(new ImportSourceRow { Id = id, Description = id + " · " + item.GetProperty("size").GetInt64() + " bytes",
-                Selected = existing?.Selected ?? false, NetworkId = existing?.NetworkId ?? _networks.FirstOrDefault()?.Id ?? "", NetworkOptions = NetworkOptions() });
+            Sources.Add(new ImportSourceRow { Id = id, Description = FormatSourceLabel(index, id, size),
+                Selected = existing?.Selected ?? false, NetworkId = existing?.NetworkId ?? _networks.FirstOrDefault()?.Id ?? "", NetworkOptions = options });
         }
         _sourceSession = session;
         StatusMessage = "Sources and networks loaded. Select up to eight source copies and assign each to a network.";
@@ -121,12 +157,13 @@ public partial class ImportsViewModel : ObservableObject
         var value = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/imports/sources", _sourceSession, uploadPath: file)
             ?? throw new InvalidDataException("Core returned no uploaded source.");
         var id = value.GetProperty("id").GetString() ?? "";
+        var size = value.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number ? sz.GetInt64() : new FileInfo(file).Length;
         var existing = Sources.FirstOrDefault(item => item.Id == id);
         if (existing is not null) existing.Selected = true;
-        else Sources.Add(new ImportSourceRow { Id = id, Description = System.IO.Path.GetFileName(file) + " · " + id,
+        else Sources.Add(new ImportSourceRow { Id = id, Description = System.IO.Path.GetFileName(file) + " · " + DisplayFormatters.FormatByteSize(size),
             Selected = true, NetworkId = _networks.FirstOrDefault()?.Id ?? "", NetworkOptions = NetworkOptions() });
         StatusMessage = "Source copy uploaded to Core. The original file is unchanged.";
-    });
+    }, isSaving: true);
 
     public Task DeleteSourceAsync() => RunAsync(async () =>
     {
@@ -137,7 +174,7 @@ public partial class ImportsViewModel : ObservableObject
         if (row is not null) Sources.Remove(row);
         _excluded.RemoveWhere(id => id.StartsWith(SelectedSourceId + ":", StringComparison.Ordinal));
         StatusMessage = "Core's staged copy was removed; the original file was not touched.";
-    });
+    }, isSaving: true);
 
     public Task PreviewAsync() => RunAsync(async () =>
     {
@@ -180,7 +217,7 @@ public partial class ImportsViewModel : ObservableObject
             ?? throw new InvalidDataException("Core returned no import report.");
         ApplyReport(value);
         StatusMessage = "Core committed the import. Review the report and its backup information.";
-    });
+    }, isSaving: true);
 
     public Task RestoreAsync() => RunAsync(async () =>
     {
@@ -191,7 +228,7 @@ public partial class ImportsViewModel : ObservableObject
             ?? throw new InvalidDataException("Core returned no import report.");
         ApplyReport(value);
         StatusMessage = "Core completed the restore request. Review the report.";
-    });
+    }, isSaving: true);
 
     public void ClearExclusions() { if (_committed) return; _excluded.Clear(); ShowPage(); StatusMessage = "Exclusions cleared. Generate a new preview."; }
     public void ExcludeConflicts()
@@ -203,6 +240,26 @@ public partial class ImportsViewModel : ObservableObject
     public void PreviousPage() { if (_page > 0) { _page--; ShowPage(); } }
     public void NextPage() { if ((_page + 1) * PageSize < FilteredRows().Length) { _page++; ShowPage(); } }
     private ImportRowData[] FilteredRows() => _allRows.Where(item => ReportFilter == "all" || item.State == ReportFilter).ToArray();
+
+    private void UpdateNetworksText()
+    {
+        var zh = LocalizationService.Current.IsChinese;
+        if (_networks.Count == 0)
+        {
+            NetworksText = "No configured Core networks. Configure a node first.";
+            return;
+        }
+        var prefix = zh ? "可用网络：" : "Available networks: ";
+        NetworksText = prefix + string.Join(", ", _networks.Select(n => n.Id + " (" + DisplayFormatters.IdentityModeLabel(n.IdentityMode) + ")"));
+    }
+
+    private static string FormatSourceLabel(int index, string id, long size)
+    {
+        var zh = LocalizationService.Current.IsChinese;
+        var shortId = id.Length > 10 ? id[..10] : id;
+        var label = zh ? $"数据源 #{index} ({shortId})" : $"Source #{index} ({shortId})";
+        return label + " · " + DisplayFormatters.FormatByteSize(size);
+    }
 
     private ImportPreviewRequest BuildRequest()
     {
@@ -224,28 +281,93 @@ public partial class ImportsViewModel : ObservableObject
     }
     private void ApplyReport(JsonElement value)
     {
+        _lastReport = value.Clone();
         _reportId = value.GetProperty("id").GetString() ?? "";
         ReportIdInput = _reportId;
         _ready = value.GetProperty("ready").GetBoolean();
         _expiresAt = value.TryGetProperty("expires_at", out var expires) && expires.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(expires.GetString(), out var until) ? until : null;
         _committed = value.TryGetProperty("committed_at", out var committed) && committed.ValueKind == JsonValueKind.String;
         _restored = value.TryGetProperty("restored_at", out var restored) && restored.ValueKind == JsonValueKind.String;
-        ReportSummary = $"ID: {_reportId} · added: {value.GetProperty("added")} · duplicates: {value.GetProperty("duplicates")} · conflicts: {value.GetProperty("conflicts")} · excluded: {value.GetProperty("excluded")} · ready: {_ready} · committed: {_committed} · restored: {_restored}\n" +
-            "Expires: " + (value.TryGetProperty("expires_at", out var expiry) ? expiry.ToString() : "") +
-            " · Backup: " + (value.TryGetProperty("backup", out var backup) ? backup.ToString() : "") +
-            "\nErrors: " + (value.TryGetProperty("errors", out var errors) ? errors.ToString() : "[]");
+        BuildReportSummary(value);
         _allRows.Clear();
+        var zh = LocalizationService.Current.IsChinese;
         foreach (var row in value.GetProperty("rows").EnumerateArray())
         {
             var record = row.GetProperty("record");
             var player = record.GetProperty("player").GetProperty("name").GetString() ?? "";
-            var details = "Network: " + record.GetProperty("network_id").GetString() + " · Source: " + row.GetProperty("sources").ToString() +
-                " · Owner: " + (record.TryGetProperty("owner", out var owner) ? owner.ToString() : "unbound");
+            var network = record.GetProperty("network_id").GetString() ?? "";
+            var ownerText = FormatOwnerElement(record);
+            var sourcesText = FormatRowSources(row);
+            var detailParts = new List<string>
+            {
+                (zh ? "网络: " : "Network: ") + network,
+                (zh ? "归属: " : "Owner: ") + ownerText
+            };
+            if (!string.IsNullOrEmpty(sourcesText)) detailParts.Add((zh ? "来源: " : "Sources: ") + sourcesText);
             _allRows.Add(new ImportRowData(row.GetProperty("id").GetString() ?? "", player,
-                row.GetProperty("status").GetString() ?? "", row.TryGetProperty("reason", out var reason) ? reason.GetString() ?? "" : "", details));
+                row.GetProperty("status").GetString() ?? "", row.TryGetProperty("reason", out var reason) ? reason.GetString() ?? "" : "", string.Join(" · ", detailParts)));
         }
         _page = 0; ShowPage();
     }
+
+    private void BuildReportSummary(JsonElement value)
+    {
+        var zh = LocalizationService.Current.IsChinese;
+        var added = value.TryGetProperty("added", out var a) ? a.GetInt32() : 0;
+        var duplicates = value.TryGetProperty("duplicates", out var d) ? d.GetInt32() : 0;
+        var conflicts = value.TryGetProperty("conflicts", out var c) ? c.GetInt32() : 0;
+        var excluded = value.TryGetProperty("excluded", out var ex) ? ex.GetInt32() : 0;
+        var countsLine = zh
+            ? $"可导入 {added} 条 · 重复 {duplicates} 条 · 冲突 {conflicts} 条 · 已排除 {excluded} 条"
+            : $"Ready to add: {added} · Duplicates: {duplicates} · Conflicts: {conflicts} · Excluded: {excluded}";
+
+        var stateText = _restored
+            ? (zh ? "已回滚恢复" : "Restored")
+            : _committed
+                ? (zh ? "已提交生效" : "Committed")
+                : _ready
+                    ? (zh ? "预览就绪，可提交" : "Preview ready to commit")
+                    : (zh ? "存在冲突或错误，尚不可提交" : "Not ready to commit");
+
+        var metaParts = new List<string> { stateText };
+        if (!_committed && _expiresAt is not null)
+        {
+            var expiryStr = DisplayFormatters.FormatTimestamp(_expiresAt);
+            metaParts.Add((zh ? "预览有效期至 " : "Expires ") + expiryStr);
+        }
+        if (value.TryGetProperty("backup", out var backup) && backup.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(backup.GetString()))
+        {
+            metaParts.Add((zh ? "备份: " : "Backup: ") + System.IO.Path.GetFileName(backup.GetString()));
+        }
+
+        var lines = new List<string> { countsLine, string.Join(" · ", metaParts) };
+        if (value.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array && errors.GetArrayLength() > 0)
+        {
+            var errTexts = errors.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.String ? e.GetString() : e.GetRawText()).Where(s => !string.IsNullOrWhiteSpace(s));
+            lines.Add((zh ? "错误: " : "Errors: ") + string.Join("; ", errTexts));
+        }
+        ReportSummary = string.Join("\n", lines);
+    }
+
+    private static string FormatOwnerElement(JsonElement record)
+    {
+        if (!record.TryGetProperty("owner", out var owner) || owner.ValueKind != JsonValueKind.Object)
+            return LocalizationService.Current.Text("Whitelist without an account");
+        var platform = owner.TryGetProperty("platform", out var p) ? p.GetString() : null;
+        var scope = owner.TryGetProperty("scope", out var s) ? s.GetString() : null;
+        var id = owner.TryGetProperty("id", out var i) ? i.GetString() : null;
+        return DisplayFormatters.FormatOwner(platform, scope, id);
+    }
+
+    private static string FormatRowSources(JsonElement row)
+    {
+        if (!row.TryGetProperty("sources", out var sources) || sources.ValueKind != JsonValueKind.Array) return "";
+        return string.Join(", ", sources.EnumerateArray()
+            .Select(s => s.ValueKind == JsonValueKind.String ? s.GetString() ?? "" : "")
+            .Where(s => !string.IsNullOrEmpty(s))
+            .Select(s => s.Length > 10 ? s[..10] : s));
+    }
+
     private void ShowPage()
     {
         foreach (var row in Rows) row.PropertyChanged -= OnRowChanged;
@@ -258,7 +380,10 @@ public partial class ImportsViewModel : ObservableObject
                 Reason = item.Reason, Details = item.Details, Excluded = _excluded.Contains(item.Id), CanExclude = !_committed };
             row.PropertyChanged += OnRowChanged; Rows.Add(row);
         }
-        PageText = $"Page {_page + 1} · {filtered.Length} rows (100 per page)";
+        var zh = LocalizationService.Current.IsChinese;
+        PageText = zh
+            ? $"第 {_page + 1} 页 · 共 {filtered.Length} 条（每页 {PageSize} 条）"
+            : $"Page {_page + 1} · {filtered.Length} rows ({PageSize} per page)";
     }
     private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
     {

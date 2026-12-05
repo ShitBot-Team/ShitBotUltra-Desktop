@@ -6,7 +6,7 @@ public sealed record DesktopSettings
 
     public string CliExecutablePath { get; init; } = DesktopPaths.BundledCoreHostPath;
 
-    public const string DefaultCliArguments = "serve --no-webui";
+    public const string DefaultCliArguments = "serve";
 
     public string CliArguments { get; init; } = DefaultCliArguments;
 

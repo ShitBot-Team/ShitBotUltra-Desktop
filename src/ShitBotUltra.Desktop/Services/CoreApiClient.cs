@@ -63,12 +63,12 @@ public sealed partial class CoreApiClient
         var normalizedEndpoint = CoreEndpoint.Parse(endpoint.AbsoluteUri);
         var normalizedToken = adminToken.Trim();
         var tokenBytes = Encoding.UTF8.GetByteCount(normalizedToken);
-        if (tokenBytes is < 32 or > 4096
+        if (tokenBytes is < 8 or > 4096
             || normalizedToken.Contains('\r')
             || normalizedToken.Contains('\n')
             || normalizedToken.Contains('\0'))
         {
-            throw new ArgumentException("The admin token must contain 32-4096 UTF-8 bytes and no control separators.", nameof(adminToken));
+            throw new ArgumentException("The admin token must contain 8-4096 UTF-8 bytes and no control separators.", nameof(adminToken));
         }
 
         CancellationTokenSource previous;
@@ -170,6 +170,25 @@ public sealed partial class CoreApiClient
             null,
             cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task<string> ChangeAdminTokenAsync(string newToken, bool generate = false, CancellationToken cancellationToken = default)
+    {
+        Uri endpoint;
+        lock (_connectionLock)
+        {
+            endpoint = _endpoint ?? throw new InvalidOperationException("Connect to a Core instance first.");
+        }
+        var result = await SendJsonAsync<AdminTokenChangeResult>(
+            HttpMethod.Put,
+            "api/v1/admin-token",
+            new AdminTokenChangeRequest(newToken, generate),
+            null,
+            cancellationToken);
+        if (string.IsNullOrWhiteSpace(result.Token))
+            throw new InvalidDataException("Core did not return the updated admin token.");
+        Configure(endpoint, result.Token);
+        return result.Token;
     }
 
     public async Task<ConfigurationSnapshot> GetConfigurationAsync(CancellationToken cancellationToken = default)
@@ -472,4 +491,12 @@ public sealed partial class CoreApiClient
 
     private sealed record WebUiRequest(
         [property: JsonPropertyName("enabled")] bool Enabled);
+
+    private sealed record AdminTokenChangeRequest(
+        [property: JsonPropertyName("new_token")] string NewToken,
+        [property: JsonPropertyName("generate")] bool Generate);
+
+    private sealed record AdminTokenChangeResult(
+        [property: JsonPropertyName("updated")] bool Updated,
+        [property: JsonPropertyName("token")] string Token);
 }

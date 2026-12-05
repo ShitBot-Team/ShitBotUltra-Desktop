@@ -192,5 +192,7 @@ public sealed partial class LocalizationService
         ["A Core event stream line exceeded 256 KiB."] = "Core 事件流的一行超过了 256 KiB。",
         ["Connect to a Core instance first."] = "请先连接 Core 实例。",
         ["An admin token is required."] = "必须提供管理员令牌。",
+        ["The admin token must contain 8-4096 UTF-8 bytes and no control separators."] = "管理员口令须包含 8 至 4096 个 UTF-8 字节，且不能包含控制分隔符。",
+        ["Core did not return the updated admin token."] = "Core 未返回更新后的管理员口令。",
     };
 }

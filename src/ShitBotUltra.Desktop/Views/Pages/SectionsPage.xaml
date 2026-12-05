@@ -11,7 +11,8 @@
                 <TextBlock Text="{x:Bind I18n.Text(ViewModel.StatusMessage), Mode=OneWay}" TextWrapping="Wrap" />
                 <ProgressBar IsIndeterminate="True" Visibility="{x:Bind BusyVisibility(ViewModel.IsBusy), Mode=OneWay}" />
             </StackPanel>
-            <StackPanel Spacing="20" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">
+            <ContentControl IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" HorizontalContentAlignment="Stretch" IsTabStop="False">
+                <StackPanel Spacing="20">
                 <Border Style="{StaticResource UltraCard}">
                     <StackPanel Spacing="14">
                         <ComboBox x:Name="SectionPicker" Header="{x:Bind I18n.Text('Configuration area'), Mode=OneWay}" SelectionChanged="OnSectionChanged" HorizontalAlignment="Stretch" />
@@ -24,38 +25,38 @@
                 </Border>
                 <Border x:Name="RecordCard" Style="{StaticResource UltraCard}">
                     <StackPanel Spacing="12">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                             <TextBlock Text="{x:Bind I18n.Text('Configuration records'), Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Content="{x:Bind I18n.Text('Add record'), Mode=OneWay}" Click="OnAdd" />
-                            <Button Grid.Column="2" Content="{x:Bind I18n.Text('Remove selected'), Mode=OneWay}" Click="OnRemove" Style="{StaticResource UltraDangerButton}" />
+                            <Button Grid.Column="1" Content="{x:Bind I18n.Text('+ Add record'), Mode=OneWay}" Click="OnAdd" Style="{StaticResource UltraPrimaryButton}" />
+                            <Button Grid.Column="2" Content="{x:Bind I18n.Text('Edit selected'), Mode=OneWay}" Click="OnEdit" IsEnabled="{x:Bind ViewModel.HasSelectedRecord, Mode=OneWay}" />
+                            <Button Grid.Column="3" Content="{x:Bind I18n.Text('Remove selected'), Mode=OneWay}" Click="OnRemove" IsEnabled="{x:Bind ViewModel.HasSelectedRecord, Mode=OneWay}" Style="{StaticResource UltraDangerButton}" />
                         </Grid>
-                        <ListView x:Name="RecordsList" ItemsSource="{x:Bind ViewModel.Records, Mode=OneWay}" SelectionChanged="OnRecordChanged" MaxHeight="240" SelectionMode="Single">
+                        <ListView x:Name="RecordsList" ItemsSource="{x:Bind ViewModel.Records, Mode=OneWay}" SelectionChanged="OnRecordChanged" DoubleTapped="OnRecordDoubleTapped" MaxHeight="360" SelectionMode="Single">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="models:ConfigurationRecordRow">
-                                    <TextBlock Text="{x:Bind Label, Mode=OneWay}" TextWrapping="Wrap" Padding="4,7" />
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Padding="4,10">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Text="{x:Bind Subtitle, Mode=OneWay}" Style="{StaticResource UltraMutedText}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Background="{ThemeResource UltraRaisedBrush}" CornerRadius="5" Padding="8,3" VerticalAlignment="Center" Visibility="{x:Bind StateBadgeVisibility, Mode=OneWay}">
+                                            <TextBlock Text="{x:Bind StateBadge, Mode=OneWay}" FontSize="11" />
+                                        </Border>
+                                        <Button Grid.Column="2" Content="{x:Bind EditLabel, Mode=OneWay}" Tag="{x:Bind}" Click="OnEditRow" VerticalAlignment="Center" />
+                                    </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
-                        <TextBlock x:Name="EmptyRecordsText" Text="{x:Bind I18n.Text('No records yet. Add one, complete its fields and save the configuration.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+                        <TextBlock x:Name="EmptyRecordsText" Text="{x:Bind I18n.Text('No records yet. Click + Add record to create one.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
                     </StackPanel>
                 </Border>
-                <Border x:Name="DiscoveryCard" Style="{StaticResource UltraCard}" Visibility="Collapsed">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="{x:Bind I18n.Text('Use a received conversation'), Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" />
-                        <TextBlock Text="{x:Bind I18n.Text('First enable the bot connection and restart Core. Receive a message in the target group or private chat, then choose its discovered address.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
-                        <TextBlock Text="{x:Bind I18n.Text(ViewModel.ConversationStatus), Mode=OneWay}" TextWrapping="Wrap" />
-                        <ComboBox x:Name="ConversationPicker" Header="{x:Bind I18n.Text('Received conversations'), Mode=OneWay}" DisplayMemberPath="Label" HorizontalAlignment="Stretch" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="{x:Bind I18n.Text('Refresh discovery'), Mode=OneWay}" Click="OnRefreshDiscovery" />
-                            <Button Content="{x:Bind I18n.Text('Use selected address'), Mode=OneWay}" Click="OnUseConversation" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource UltraCard}">
+                <Border Style="{StaticResource UltraCard}" Visibility="{x:Bind BoolVisibility(ViewModel.IsSingleObject), Mode=OneWay}">
                     <StackPanel Spacing="18">
                         <TextBlock x:Name="EditorTitle" Style="{StaticResource UltraSectionTitle}" />
                         <TextBlock x:Name="EditorHint" Style="{StaticResource UltraMutedText}" />
-                        <Grid x:Name="EditorFields" ColumnSpacing="20" RowSpacing="16" SizeChanged="OnEditorSizeChanged" />
+                        <ContentControl x:Name="EditorFieldsContainer" HorizontalContentAlignment="Stretch" IsTabStop="False">
+                            <Grid x:Name="EditorFields" ColumnSpacing="20" RowSpacing="16" SizeChanged="OnEditorSizeChanged" />
+                        </ContentControl>
                     </StackPanel>
                 </Border>
                 <Expander Header="{x:Bind I18n.Text('Advanced section JSON'), Mode=OneWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
@@ -68,23 +69,8 @@
                         </StackPanel>
                     </StackPanel>
                 </Expander>
-                <Border Style="{StaticResource UltraCard}">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="{x:Bind I18n.Text('Create credential in Core'), Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" />
-                        <TextBlock Text="{x:Bind I18n.Text('Use file: or env: references in configuration. For official QQ, enter the application AppSecret; an empty value generates a random node or OneBot credential.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
-                        <TextBox Header="{x:Bind I18n.Text('Credential name'), Mode=OneWay}" Text="{x:Bind ViewModel.SecretName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="qq-official.secret" />
-                        <PasswordBox x:Name="SecretBox" Header="{x:Bind I18n.Text('Credential value (optional)'), Mode=OneWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="{x:Bind I18n.Text('Create credential'), Mode=OneWay}" Click="OnCreateSecret" />
-                            <Button Content="{x:Bind I18n.Text('Clear displayed credential'), Mode=OneWay}" Click="OnClearSecret" />
-                        </StackPanel>
-                        <TextBox Header="{x:Bind I18n.Text('Credential reference'), Mode=OneWay}" Text="{x:Bind ViewModel.CreatedSecret, Mode=OneWay}" IsReadOnly="True" />
-                        <Expander x:Name="SecretValueExpander" Header="{x:Bind I18n.Text('Show generated credential value'), Mode=OneWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                            <TextBox Text="{x:Bind ViewModel.CreatedSecretValue, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" />
-                        </Expander>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
+                </StackPanel>
+            </ContentControl>
         </StackPanel>
     </ScrollViewer>
 </Page>

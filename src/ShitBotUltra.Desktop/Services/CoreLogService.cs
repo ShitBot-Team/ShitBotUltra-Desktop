@@ -10,6 +10,15 @@ namespace shitbotteam.ultra.desktop.Services;
 public sealed record DesktopLogEntry(DateTimeOffset Timestamp, string Level, string Source, string Message)
 {
     public string TimestampText => Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff");
+    public string TimeDisplay => DisplayFormatters.FormatTimestamp(Timestamp, includeSeconds: true);
+    public string LevelDisplay => LocalizationService.Current.Text(Level);
+    public Microsoft.UI.Xaml.Visibility ErrorVisibility => string.Equals(Level, "Error", StringComparison.OrdinalIgnoreCase)
+        ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public Microsoft.UI.Xaml.Visibility WarningVisibility => string.Equals(Level, "Warning", StringComparison.OrdinalIgnoreCase)
+        ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public Microsoft.UI.Xaml.Visibility InfoVisibility => !string.Equals(Level, "Error", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(Level, "Warning", StringComparison.OrdinalIgnoreCase)
+        ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 }
 
 /// <summary>

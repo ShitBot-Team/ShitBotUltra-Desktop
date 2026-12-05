@@ -9,7 +9,7 @@ public sealed partial class ImportsPage : Page, IDraftPage
 {
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
     public ImportsViewModel ViewModel { get; }
-    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsBusy;
+    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsSaving;
     public ImportsPage(ImportsViewModel viewModel) { ViewModel = viewModel; InitializeComponent(); Loaded += OnLoaded; }
     private async void OnLoaded(object sender, RoutedEventArgs e) { if (!ViewModel.HasSelectedSources) await ViewModel.RefreshAsync(); }
     private void OnSourceSelected(object sender, SelectionChangedEventArgs e)

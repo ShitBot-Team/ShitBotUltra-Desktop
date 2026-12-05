@@ -35,8 +35,8 @@ public static class CoreCredentialReader
         token = token?.Trim();
         if (string.IsNullOrEmpty(token)) return null;
         var bytes = Encoding.UTF8.GetByteCount(token);
-        if (bytes is < 32 or > 4096 || token.Contains('\r') || token.Contains('\n') || token.Contains('\0'))
-            throw new InvalidDataException("The local admin token must contain 32-4096 UTF-8 bytes and no control separators.");
+        if (bytes is < 8 or > 4096 || token.Contains('\r') || token.Contains('\n') || token.Contains('\0'))
+            throw new InvalidDataException("The local admin token must contain 8-4096 UTF-8 bytes and no control separators.");
         return token;
     }
 

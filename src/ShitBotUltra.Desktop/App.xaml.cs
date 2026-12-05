@@ -56,7 +56,6 @@ public partial class App : Application
 
         services.AddSingleton<MainWindow>();
         services.AddSingleton<MainViewModel>();
-        services.AddSingleton<ConfigurationViewModel>();
         services.AddSingleton<EventsViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<LogsViewModel>();
@@ -72,7 +71,6 @@ public partial class App : Application
 
         services.AddTransient<DashboardPage>();
         services.AddTransient<ConnectionsPage>();
-        services.AddTransient<ConfigurationPage>();
         services.AddTransient<EventsPage>();
         services.AddTransient<SettingsPage>();
         services.AddTransient<LogsPage>();

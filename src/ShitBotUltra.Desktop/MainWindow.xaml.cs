@@ -129,8 +129,7 @@ public sealed partial class MainWindow : Window
             "bindings" => _services.GetRequiredService<BindingsPage>(),
             "actions" => _services.GetRequiredService<ActionsPage>(),
             "sections" => _services.GetRequiredService<SectionsPage>(),
-            "configuration" => _services.GetRequiredService<ConfigurationPage>(),
-            "tasks" => CreateTasks(),
+            "tasks" => _services.GetRequiredService<TasksPage>(),
             "imports" => _services.GetRequiredService<ImportsPage>(),
             "templates" => _services.GetRequiredService<TemplatesPage>(),
             "plugins" => _services.GetRequiredService<PluginsPage>(),
@@ -154,13 +153,6 @@ public sealed partial class MainWindow : Window
         return page;
     }
 
-    private TasksPage CreateTasks()
-    {
-        var page = _services.GetRequiredService<TasksPage>();
-        page.NavigationRequested += OnPageNavigationRequested;
-        return page;
-    }
-
     private async void OnPageNavigationRequested(string id) => await NavigateAsync(id);
     private void OnLanguageChanged() => UpdateHeading();
 
@@ -177,7 +169,6 @@ public sealed partial class MainWindow : Window
             "actions" => ("Remote actions", "Configuration and automation"),
             "templates" => ("Templates", "Configuration and automation"),
             "plugins" => ("Plugins", "Configuration and automation"),
-            "configuration" => ("Configuration", "Core settings"),
             "events" => ("Events", "Core settings"),
             "logs" => ("Activity logs", "Core settings"),
             "updates" => ("Updates", "Desktop"),
@@ -191,7 +182,6 @@ public sealed partial class MainWindow : Window
     private static bool HasDraft(object? content) => content switch
     {
         IDraftPage page => page.HasUnsavedChanges,
-        ConfigurationPage page => page.ViewModel.IsDirty || page.ViewModel.IsBusy,
         _ => false
     };
 
@@ -324,7 +314,6 @@ public sealed partial class MainWindow : Window
         foreach (var page in _pages.Values)
         {
             if (page is DashboardPage dashboard) dashboard.NavigationRequested -= OnPageNavigationRequested;
-            if (page is TasksPage tasks) tasks.NavigationRequested -= OnPageNavigationRequested;
         }
         _pages.Clear();
         if (_trayIcon is not null)

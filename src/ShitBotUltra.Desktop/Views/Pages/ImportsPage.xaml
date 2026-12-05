@@ -20,7 +20,25 @@
             <TextBlock Text="{x:Bind I18n.Text(ViewModel.ReportSummary), Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             <StackPanel Orientation="Horizontal" Spacing="8"><ComboBox Header="{x:Bind I18n.Text('Record state'), Mode=OneWay}" ItemsSource="{x:Bind ViewModel.ReportFilters}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{x:Bind ViewModel.ReportFilter, Mode=TwoWay}" /><Button Content="{x:Bind I18n.Text('Exclude all conflicts'), Mode=OneWay}" Click="OnExcludeConflicts" VerticalAlignment="Bottom" /><Button Content="{x:Bind I18n.Text('Clear exclusions'), Mode=OneWay}" Click="OnClearExclusions" VerticalAlignment="Bottom" /></StackPanel>
             <ListView ItemsSource="{x:Bind ViewModel.Rows}" MaxHeight="460"><ListView.ItemTemplate><DataTemplate x:DataType="models:ImportReportRow">
-                <Grid ColumnDefinitions="Auto,*,2*" ColumnSpacing="12" Padding="0,8"><CheckBox Content="{x:Bind ExcludeLabel, Mode=OneWay}" IsChecked="{x:Bind Excluded, Mode=TwoWay}" IsEnabled="{x:Bind CanExclude}" /><StackPanel Grid.Column="1"><TextBlock Text="{x:Bind Player}" FontWeight="SemiBold" /><TextBlock Text="{x:Bind StateLabel, Mode=OneWay}" Style="{StaticResource UltraMutedText}" /></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="{x:Bind Reason}" TextWrapping="Wrap" /><TextBlock Text="{x:Bind Details}" TextWrapping="Wrap" Style="{StaticResource UltraMutedText}" /></StackPanel></Grid>
+                <Grid ColumnDefinitions="Auto,*,2*" ColumnSpacing="12" Padding="0,8">
+                    <CheckBox Content="{x:Bind ExcludeLabel, Mode=OneWay}" IsChecked="{x:Bind Excluded, Mode=TwoWay}" IsEnabled="{x:Bind CanExclude}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind Player}" FontWeight="SemiBold" />
+                        <Border Background="{ThemeResource UltraSuccessSoftBrush}" Padding="8,2" CornerRadius="999" HorizontalAlignment="Left" Visibility="{x:Bind ReadyVisibility}">
+                            <TextBlock Text="{x:Bind StateLabel, Mode=OneWay}" Foreground="{ThemeResource UltraSuccessBrush}" FontSize="11" FontWeight="SemiBold" />
+                        </Border>
+                        <Border Background="{ThemeResource UltraWarningSoftBrush}" Padding="8,2" CornerRadius="999" HorizontalAlignment="Left" Visibility="{x:Bind ConflictVisibility}">
+                            <TextBlock Text="{x:Bind StateLabel, Mode=OneWay}" Foreground="{ThemeResource UltraWarningBrush}" FontSize="11" FontWeight="SemiBold" />
+                        </Border>
+                        <Border Background="{ThemeResource UltraRaisedBrush}" Padding="8,2" CornerRadius="999" HorizontalAlignment="Left" Visibility="{x:Bind MutedVisibility}">
+                            <TextBlock Text="{x:Bind StateLabel, Mode=OneWay}" Style="{StaticResource UltraMutedText}" FontSize="11" />
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind Reason}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Details}" TextWrapping="Wrap" Style="{StaticResource UltraMutedText}" />
+                    </StackPanel>
+                </Grid>
             </DataTemplate></ListView.ItemTemplate></ListView>
             <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{x:Bind I18n.Text('Previous'), Mode=OneWay}" Click="OnPrevious" /><TextBlock Text="{x:Bind I18n.Text(ViewModel.PageText), Mode=OneWay}" VerticalAlignment="Center" /><Button Content="{x:Bind I18n.Text('Next'), Mode=OneWay}" Click="OnNext" /></StackPanel>
             <TextBlock Text="{x:Bind I18n.Text('Changing sources, targets or exclusions requires a new preview. Expired previews cannot be committed.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />

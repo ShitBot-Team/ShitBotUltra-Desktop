@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.ComponentModel;
+using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -10,8 +11,14 @@ namespace shitbotteam.ultra.desktop.ViewModels;
 
 public sealed record PluginRow(string Id, string State)
 {
-    public string StateLabel => LocalizationService.Current.Text(State);
+    public string StateLabel => State is "running" or "enabled"
+        ? LocalizationService.Current.Text("Enabled")
+        : LocalizationService.Current.Text(string.IsNullOrWhiteSpace(State) ? "Disabled" : State);
+    public Visibility EnabledVisibility => State is "running" or "enabled" ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility DisabledVisibility => State is "running" or "enabled" ? Visibility.Collapsed : Visibility.Visible;
 }
+
+public sealed record PluginVersionOption(string Revision, string Label);
 
 public partial class PluginsViewModel : ObservableObject
 {
@@ -23,11 +30,19 @@ public partial class PluginsViewModel : ObservableObject
     private readonly Dictionary<string, JsonElement> _manifests = new(StringComparer.Ordinal);
     private JsonElement _networks;
     private bool _synchronizingGrants;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanConfigure))] private bool pluginEnabled;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanConfigure))]
+    [NotifyPropertyChangedFor(nameof(EnabledBadgeVisibility))]
+    [NotifyPropertyChangedFor(nameof(DisabledBadgeVisibility))]
+    [NotifyPropertyChangedFor(nameof(PluginStateText))]
+    private bool pluginEnabled;
     private static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
 
     [ObservableProperty] private string selectedId = string.Empty;
-    [ObservableProperty] private string currentId = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPluginVisibility))]
+    [NotifyPropertyChangedFor(nameof(PluginHeading))]
+    private string currentId = string.Empty;
     [ObservableProperty] private string versionRevision = string.Empty;
     [ObservableProperty] private string metadata = string.Empty;
     [ObservableProperty] private string configuration = "{}";
@@ -35,33 +50,77 @@ public partial class PluginsViewModel : ObservableObject
     [ObservableProperty] private string providerName = string.Empty;
     [ObservableProperty] private string providerRequest = "{}";
     [ObservableProperty] private string providerResult = string.Empty;
+    [ObservableProperty] private string pluginOverview = string.Empty;
     [ObservableProperty] private string statusMessage = "Connect to Core and refresh the plugin list.";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
+    [ObservableProperty] private bool isSaving;
 
     public ObservableCollection<PluginRow> Plugins { get; } = [];
-    public ObservableCollection<string> Versions { get; } = [];
+    public ObservableCollection<PluginVersionOption> Versions { get; } = [];
     public bool CanEdit => !IsBusy;
     public bool CanConfigure => !IsBusy && !PluginEnabled;
+    public Visibility HasPluginVisibility => string.IsNullOrEmpty(CurrentId) ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility OverviewVisibility => string.IsNullOrWhiteSpace(PluginOverview) ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility EnabledBadgeVisibility => !string.IsNullOrEmpty(CurrentId) && PluginEnabled ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility DisabledBadgeVisibility => !string.IsNullOrEmpty(CurrentId) && !PluginEnabled ? Visibility.Visible : Visibility.Collapsed;
+    public string PluginStateText => PluginEnabled ? LocalizationService.Current.Text("Enabled") : LocalizationService.Current.Text("Disabled");
+    public string PluginHeading
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(CurrentId))
+                return LocalizationService.Current.Text("Plugin details and permissions");
+            if (_manifests.TryGetValue(VersionRevision, out var manifest))
+            {
+                var name = JsonText(manifest, "name");
+                if (!string.IsNullOrEmpty(name)) return name;
+            }
+            return CurrentId;
+        }
+    }
+
     public ObservableCollection<GrantChoice> CapabilityChoices { get; } = [];
     public ObservableCollection<GrantChoice> NetworkChoices { get; } = [];
     public ObservableCollection<GrantChoice> NodeChoices { get; } = [];
     public ObservableCollection<GrantChoice> RouteChoices { get; } = [];
     public ObservableCollection<string> Providers { get; } = [];
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanConfigure));
-    partial void OnVersionRevisionChanged(string value) { if (!_synchronizingGrants) ReadGrantChoices(true); }
+    partial void OnPluginOverviewChanged(string value) => OnPropertyChanged(nameof(OverviewVisibility));
+    partial void OnVersionRevisionChanged(string value)
+    {
+        OnPropertyChanged(nameof(PluginHeading));
+        UpdateOverview();
+        if (!_synchronizingGrants) ReadGrantChoices(true);
+    }
     partial void OnGrantChanged(string value) { if (!_synchronizingGrants) ReadGrantChoices(false); }
     public bool IsDirty => !string.IsNullOrEmpty(CurrentId) && Draft() != _savedDraft;
-    private string Draft() => JsonSerializer.Serialize(new[] { VersionRevision, Configuration, Grant });
+    private string Draft() => JsonSerializer.Serialize(new[]
+    {
+        VersionRevision,
+        DisplayFormatters.NormalizeLineEndings(Configuration),
+        DisplayFormatters.NormalizeLineEndings(Grant)
+    });
 
-    public PluginsViewModel(CoreApiClient api) => _api = api;
+    public PluginsViewModel(CoreApiClient api)
+    {
+        _api = api;
+        LocalizationService.Current.LanguageChanged += () =>
+        {
+            OnPropertyChanged(nameof(PluginHeading));
+            OnPropertyChanged(nameof(PluginStateText));
+            UpdateOverview();
+            ReadGrantChoices(false);
+        };
+    }
 
-    private async Task RunAsync(Func<Task> action)
+    private async Task RunAsync(Func<Task> action, bool isSaving = false)
     {
         if (IsBusy) return;
         IsBusy = true;
+        IsSaving = isSaving;
         try { await action(); }
         catch (Exception ex) { StatusMessage = $"{ex.Message} Refresh the Core state before retrying a change."; }
-        finally { IsBusy = false; }
+        finally { IsSaving = false; IsBusy = false; }
     }
 
     [RelayCommand]
@@ -103,7 +162,7 @@ public partial class PluginsViewModel : ObservableObject
         await RefreshListAsync(session);
         SelectedId = value.GetProperty("id").GetString() ?? "";
         StatusMessage = "Package imported. Select and load it to review permissions; import does not enable it.";
-    });
+    }, isSaving: true);
 
     public Task EnableAsync() => RunAsync(async () =>
     {
@@ -119,7 +178,7 @@ public partial class PluginsViewModel : ObservableObject
         Apply(value);
         await RefreshListAsync(_session);
         StatusMessage = "Plugin enable request completed.";
-    });
+    }, isSaving: true);
 
     public Task DisableAsync() => RunAsync(async () =>
     {
@@ -129,16 +188,20 @@ public partial class PluginsViewModel : ObservableObject
         ApplyPreservingDraft(value);
         await RefreshListAsync(_session);
         StatusMessage = "Plugin disabled. Local configuration and grant drafts were preserved.";
-    });
+    }, isSaving: true);
 
     public Task RemoveAsync() => RunAsync(async () =>
     {
         RequireCurrent();
         await _api.ManagementRequestAsync(HttpMethod.Delete, Path(CurrentId), _session, revision: _revision);
-        CurrentId = ""; _revision = ""; _savedDraft = ""; Metadata = ""; Versions.Clear();
+        CurrentId = ""; _revision = ""; _activeRevision = ""; _savedDraft = ""; Metadata = ""; PluginOverview = "";
+        PluginEnabled = false; VersionRevision = "";
+        Versions.Clear(); _manifests.Clear(); Providers.Clear();
+        FillChoices(CapabilityChoices, []); FillChoices(NetworkChoices, []);
+        FillChoices(NodeChoices, []); FillChoices(RouteChoices, []);
         await RefreshListAsync(_session);
         StatusMessage = "Plugin package removed. Core retains plugin data according to its policy.";
-    });
+    }, isSaving: true);
 
     public Task ProviderAsync() => RunAsync(async () =>
     {
@@ -157,20 +220,23 @@ public partial class PluginsViewModel : ObservableObject
         CurrentId = value.GetProperty("id").GetString() ?? "";
         _revision = value.GetProperty("revision").GetString() ?? "";
         PluginEnabled = value.GetProperty("enabled").GetBoolean();
+        var active = value.GetProperty("active_revision").GetString() ?? "";
+        _activeRevision = active;
         Versions.Clear(); _manifests.Clear();
         foreach (var item in value.GetProperty("versions").EnumerateArray())
         {
             var revision = item.GetProperty("revision").GetString() ?? "";
-            Versions.Add(revision); _manifests[revision] = item.GetProperty("manifest").Clone();
+            var manifest = item.GetProperty("manifest").Clone();
+            _manifests[revision] = manifest;
+            Versions.Add(new PluginVersionOption(revision, FormatVersionLabel(item, manifest, revision, revision == active)));
         }
-        var active = value.GetProperty("active_revision").GetString();
-        _activeRevision = active ?? "";
-        VersionRevision = string.IsNullOrEmpty(active) ? Versions.FirstOrDefault() ?? "" : active;
+        VersionRevision = string.IsNullOrEmpty(active) ? Versions.FirstOrDefault()?.Revision ?? "" : active;
         Configuration = value.TryGetProperty("configuration", out var config) && config.ValueKind == JsonValueKind.Object
             ? JsonSerializer.Serialize(config, Pretty) : "{}";
         Grant = value.TryGetProperty("grant", out var grantValue) && grantValue.ValueKind == JsonValueKind.Object
             ? JsonSerializer.Serialize(grantValue, Pretty) : "{\"capabilities\":[],\"networks\":[],\"routes\":[],\"nodes\":[]}";
         Metadata = JsonSerializer.Serialize(value, Pretty);
+        UpdateOverview(value);
         ReadGrantChoices(false);
         _savedDraft = Draft();
     }
@@ -181,6 +247,55 @@ public partial class PluginsViewModel : ObservableObject
         Apply(value);
         VersionRevision = version; Configuration = config; Grant = grantValue;
     }
+
+    private void UpdateOverview(JsonElement? pluginValue = null)
+    {
+        if (string.IsNullOrEmpty(CurrentId))
+        {
+            PluginOverview = string.Empty;
+            return;
+        }
+
+        var zh = LocalizationService.Current.IsChinese;
+        var parts = new List<string>();
+        if (_manifests.TryGetValue(VersionRevision, out var manifest))
+        {
+            var ver = JsonText(manifest, "version");
+            var author = JsonText(manifest, "author");
+            var license = JsonText(manifest, "license");
+            if (!string.IsNullOrEmpty(ver)) parts.Add(zh ? $"版本 {ver}" : $"v{ver}");
+            if (!string.IsNullOrEmpty(author)) parts.Add(zh ? $"作者: {author}" : $"Author: {author}");
+            if (!string.IsNullOrEmpty(license)) parts.Add(license);
+            if (manifest.TryGetProperty("commands", out var cmds) && cmds.ValueKind == JsonValueKind.Array && cmds.GetArrayLength() > 0)
+                parts.Add(zh ? $"注册指令 {cmds.GetArrayLength()} 条" : $"{cmds.GetArrayLength()} commands");
+            if (manifest.TryGetProperty("events", out var evs) && evs.ValueKind == JsonValueKind.Array && evs.GetArrayLength() > 0)
+                parts.Add(zh ? $"订阅事件 {evs.GetArrayLength()} 类" : $"{evs.GetArrayLength()} event filters");
+        }
+        if (pluginValue is { } pv)
+        {
+            var lastError = JsonText(pv, "last_error");
+            if (!string.IsNullOrEmpty(lastError)) parts.Add((zh ? "最近错误: " : "Last error: ") + lastError);
+        }
+        PluginOverview = string.Join(" · ", parts);
+    }
+
+    private static string FormatVersionLabel(JsonElement item, JsonElement manifest, string revision, bool isActive)
+    {
+        var zh = LocalizationService.Current.IsChinese;
+        var ver = JsonText(manifest, "version");
+        var imported = item.TryGetProperty("imported_at", out var ts) ? DisplayFormatters.FormatTimestamp(ts.GetString()) : "";
+        var shortRev = revision[..Math.Min(8, revision.Length)];
+        var primary = string.IsNullOrEmpty(ver) ? shortRev : $"v{ver}";
+        var parts = new List<string> { primary };
+        if (!string.IsNullOrEmpty(imported) && imported != "—") parts.Add(imported);
+        if (isActive) parts.Add(zh ? "当前运行" : "Active");
+        return string.Join(" · ", parts);
+    }
+
+    private static string JsonText(JsonElement obj, string prop)
+        => obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(prop, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? ""
+            : "";
 
     private static HashSet<string> GrantIds(JsonElement grant, string key) => grant.TryGetProperty(key, out var values) && values.ValueKind == JsonValueKind.Array
         ? values.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString() ?? "").ToHashSet(StringComparer.Ordinal)
@@ -207,13 +322,25 @@ public partial class PluginsViewModel : ObservableObject
             var routes = GrantIds(granted, "routes");
             var declared = manifest.TryGetProperty("capabilities", out var declaration) && declaration.ValueKind == JsonValueKind.Array
                 ? declaration.EnumerateArray().Select(item => item.GetString() ?? "").ToArray() : [];
-            FillChoices(CapabilityChoices, declared.Select(id => new GrantChoice { Id = id, Label = id, Selected = caps.Contains(id) }));
+            FillChoices(CapabilityChoices, declared.Select(id => new GrantChoice { Id = id, Label = DisplayFormatters.CapabilityLabel(id), Selected = caps.Contains(id) }));
             var networkValues = _networks.ValueKind == JsonValueKind.Array ? _networks.EnumerateArray().ToArray() : [];
-            FillChoices(NetworkChoices, networkValues.Select(item => { var id = item.GetProperty("id").GetString() ?? ""; return new GrantChoice { Id = id, Label = id, Selected = networks.Contains(id) }; }));
+            FillChoices(NetworkChoices, networkValues.Select(item =>
+            {
+                var id = item.GetProperty("id").GetString() ?? "";
+                var mode = JsonText(item, "identity_mode");
+                var label = string.IsNullOrEmpty(mode) ? id : $"{id} · {DisplayFormatters.IdentityModeLabel(mode)}";
+                return new GrantChoice { Id = id, Label = label, Selected = networks.Contains(id) };
+            }));
             FillChoices(NodeChoices, networkValues.Where(item => networks.Contains(item.GetProperty("id").GetString() ?? "")).SelectMany(item =>
             {
                 var network = item.GetProperty("id").GetString() ?? "";
-                return item.GetProperty("nodes").EnumerateArray().Select(node => { var id = node.GetProperty("id").GetString() ?? ""; return new GrantChoice { Id = id, NetworkId = network, Label = id + " · " + network, Selected = nodes.Contains(id) }; });
+                return item.GetProperty("nodes").EnumerateArray().Select(node =>
+                {
+                    var id = node.GetProperty("id").GetString() ?? "";
+                    var server = JsonText(node, "server_id");
+                    var name = !string.IsNullOrEmpty(server) && server != id ? $"{server} ({id})" : id;
+                    return new GrantChoice { Id = id, NetworkId = network, Label = name + " · " + network, Selected = nodes.Contains(id) };
+                });
             }));
             FillChoices(RouteChoices, networkValues.Where(item => networks.Contains(item.GetProperty("id").GetString() ?? "")).SelectMany(item =>
             {

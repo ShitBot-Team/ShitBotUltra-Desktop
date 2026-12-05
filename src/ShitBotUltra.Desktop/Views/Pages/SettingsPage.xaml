@@ -27,8 +27,11 @@
             <Border Style="{StaticResource UltraCard}"><StackPanel Spacing="12">
                 <TextBlock Text="{x:Bind I18n.Text('Your Core data'), Mode=OneWay}" Style="{StaticResource UltraSectionTitle}" />
                 <TextBlock Text="{x:Bind ViewModel.ConfigDirectory, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                <TextBlock Text="{x:Bind I18n.Text('The Core owns its database and runtime files. Desktop stores them beside its executable.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
-                <Button Content="{x:Bind I18n.Text('Open configuration directory'), Mode=OneWay}" Command="{x:Bind ViewModel.OpenConfigDirectoryCommand}" HorizontalAlignment="Left" Style="{StaticResource UltraSecondaryButton}" />
+                <TextBlock Text="{x:Bind I18n.Text('The Core owns its database and runtime files. Desktop stores them beside its executable. Initial default admin token: admin123.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="{x:Bind I18n.Text('Open configuration directory'), Mode=OneWay}" Command="{x:Bind ViewModel.OpenConfigDirectoryCommand}" Style="{StaticResource UltraSecondaryButton}" />
+                    <Button Content="{x:Bind I18n.Text('Change Core admin token'), Mode=OneWay}" Click="OnChangeAdminTokenClicked" IsEnabled="{x:Bind ViewModel.CanChangeCoreToken, Mode=OneWay}" Style="{StaticResource UltraSecondaryButton}" />
+                </StackPanel>
             </StackPanel></Border>
             <Expander Header="{x:Bind I18n.Text('Advanced: connect another Core'), Mode=OneWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="16">
@@ -36,8 +39,8 @@
                     <TextBox Header="{x:Bind I18n.Text('Core management URL'), Mode=OneWay}" Text="{x:Bind ViewModel.Endpoint, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="http://127.0.0.1:17880/" />
                     <PasswordBox x:Name="AdminTokenBox" Header="{x:Bind I18n.Text('Admin token'), Mode=OneWay}" PasswordChanged="OnPasswordChanged" PlaceholderText="{x:Bind I18n.Text('Blank: use the verified local Core credential'), Mode=OneWay}" />
                     <TextBox Header="{x:Bind I18n.Text('Core host executable'), Mode=OneWay}" Text="{x:Bind ViewModel.CliExecutablePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{x:Bind I18n.Text('Path to sbu.exe'), Mode=OneWay}" />
-                    <TextBox Header="{x:Bind I18n.Text('Core host arguments'), Mode=OneWay}" Text="{x:Bind ViewModel.CliArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="serve --no-webui" />
-                    <TextBlock Text="{x:Bind I18n.Text('The bundled Core host is started automatically by default. The launch arguments are passed directly to the host without a shell. Default: serve --no-webui.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
+                    <TextBox Header="{x:Bind I18n.Text('Core host arguments'), Mode=OneWay}" Text="{x:Bind ViewModel.CliArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="serve" />
+                    <TextBlock Text="{x:Bind I18n.Text('The bundled Core host is started automatically by default. The launch arguments are passed directly to the host without a shell. Default: serve.'), Mode=OneWay}" Style="{StaticResource UltraMutedText}" />
                     <Button Content="{x:Bind I18n.Text('Connect to another Core'), Mode=OneWay}" Click="OnConnectClicked" HorizontalAlignment="Left" Style="{StaticResource UltraSecondaryButton}" />
                 </StackPanel>
             </Expander>

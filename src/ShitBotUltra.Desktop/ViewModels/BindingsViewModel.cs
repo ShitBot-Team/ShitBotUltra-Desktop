@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
@@ -17,7 +18,9 @@ public partial class BindingsViewModel : ManagementViewModel
     [ObservableProperty] private string ownerScope = "global";
     [ObservableProperty] private string ownerId = "";
     [ObservableProperty] private string filter = "";
+    [ObservableProperty] private string recordFilter = "all";
     [ObservableProperty] private string pageText = "";
+    [ObservableProperty] private bool isSaving;
     private readonly List<BindingListRow> _records = [];
     private int _offset;
     public ObservableCollection<ManagementNetwork> Networks { get; } = [];
@@ -25,11 +28,19 @@ public partial class BindingsViewModel : ManagementViewModel
     public ObservableCollection<IdentityOption> OfficialApplications { get; } = [];
     [ObservableProperty] private string selectedAppId = "";
     public bool UsesOfficialIdentity => OwnerKind is "official" or "channel";
+    public Visibility OfficialHintVisibility => UsesOfficialIdentity ? Visibility.Visible : Visibility.Collapsed;
+    public string PlayerUuidHeader => SelectedNetwork?.IdentityMode == "offline"
+        ? LocalizationService.Current.Text("Player UUID (optional)")
+        : LocalizationService.Current.Text("Player UUID");
     partial void OnSelectedAppIdChanged(string value) { if (UsesOfficialIdentity && value.Length != 0) OwnerScope = value; }
     public IdentityOption[] IdentityKinds { get; } =
     [
         new("whitelist", "Whitelist without an account"), new("numeric", "OneBot QQ account"),
         new("official", "QQ official group / C2C account"), new("channel", "QQ official channel account"), new("custom", "Custom platform identity")
+    ];
+    public IdentityOption[] RecordFilters { get; } =
+    [
+        new("all", "All records"), new("bound", "Bound accounts"), new("whitelist", "Whitelist only")
     ];
     public bool IsDirty => PlayerName.Length != 0 || PlayerUuid.Length != 0 || OwnerId.Length != 0;
     public bool HasOwner => OwnerKind != "whitelist";
@@ -42,13 +53,16 @@ public partial class BindingsViewModel : ManagementViewModel
         OwnerPlatform = value switch { "official" => "qq.official", "channel" => "qq.channel", "numeric" => "qq.numeric", _ => "" };
         OwnerScope = value == "numeric" ? "global" : value is "official" or "channel" ? SelectedAppId : "";
         OnPropertyChanged(nameof(UsesOfficialIdentity));
+        OnPropertyChanged(nameof(OfficialHintVisibility));
         OnPropertyChanged(nameof(HasOwner)); OnPropertyChanged(nameof(CanEditPlatform)); OnPropertyChanged(nameof(CanEditScope));
     }
     partial void OnSelectedNetworkChanged(ManagementNetwork? value)
     {
         _offset = 0; _records.Clear(); Bindings.Clear(); SelectedBinding = null;
+        OnPropertyChanged(nameof(PlayerUuidHeader));
     }
     partial void OnFilterChanged(string value) => FilterRows();
+    partial void OnRecordFilterChanged(string value) => FilterRows();
     public Task RefreshAsync() => RunAsync(async () =>
     {
         var session = Api.ConnectionVersion;
@@ -96,44 +110,63 @@ public partial class BindingsViewModel : ManagementViewModel
             _records.Add(new BindingListRow(StringValue(item, "network_id"), StringValue(player, "name"), StringValue(player, "uuid"),
                 hasOwner ? StringValue(owner, "platform") : "", hasOwner ? StringValue(owner, "scope") : "", hasOwner ? StringValue(owner, "id") : "", StringValue(item, "created_at")));
         }
-        FilterRows(); PageText = $"Page {_offset / 100 + 1} · {_records.Count} records";
+        FilterRows(); PageText = $"Page {_offset / 100 + 1} · {_records.Count} rows (100 per page)";
         StatusMessage = "Bindings loaded. Platform, application scope and account ID remain separate identities.";
     }
     private void FilterRows()
     {
         Bindings.Clear();
-        foreach (var row in _records.Where(item => (item.Name + " " + item.Uuid + " " + item.Owner).Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase))) Bindings.Add(row);
+        var query = Filter.Trim();
+        foreach (var row in _records)
+        {
+            if (RecordFilter == "bound" && !row.IsBound) continue;
+            if (RecordFilter == "whitelist" && row.IsBound) continue;
+            if (query.Length > 0 && !(row.Name + " " + row.Uuid + " " + row.Owner + " " + row.OwnerId).Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+            Bindings.Add(row);
+        }
     }
-    public Task AddAsync() => RunAsync(async () =>
+    public Task AddAsync() => RunAsync(AddCoreAsync);
+    public async Task AddCoreAsync()
     {
         RequireCurrent();
-        var network = SelectedNetwork ?? throw new InvalidOperationException("Choose a network first.");
-        if (PlayerName.Length == 0 || PlayerName.Trim() != PlayerName) throw new InvalidDataException("Enter the exact player name without leading or trailing spaces.");
-        if ((PlayerUuid.Length != 0 && !Guid.TryParse(PlayerUuid, out _)) || (network.IdentityMode != "offline" && PlayerUuid.Length == 0))
-            throw new InvalidDataException("Online and forwarded identities require a valid player UUID.");
-        var body = new Dictionary<string, object>
+        IsSaving = true;
+        try
         {
-            ["network_id"] = network.Id,
-            ["player"] = new { name = PlayerName, uuid = PlayerUuid, identity_mode = network.IdentityMode }
-        };
-        if (HasOwner)
-        {
-            if (new[] { OwnerPlatform, OwnerScope, OwnerId }.Any(value => value.Length == 0 || value.Trim() != value || value.Any(char.IsControl)))
-                throw new InvalidDataException("A bound account needs a platform, scope and opaque ID.");
-            if (OwnerKind == "numeric" && !OwnerId.All(char.IsAsciiDigit)) throw new InvalidDataException("OneBot accounts use numeric QQ IDs.");
-            body["owner"] = new { platform = OwnerPlatform, scope = OwnerScope, id = OwnerId };
+            var network = SelectedNetwork ?? throw new InvalidOperationException("Choose a network first.");
+            if (PlayerName.Length == 0 || PlayerName.Trim() != PlayerName) throw new InvalidDataException("Enter the exact player name without leading or trailing spaces.");
+            if ((PlayerUuid.Length != 0 && !Guid.TryParse(PlayerUuid, out _)) || (network.IdentityMode != "offline" && PlayerUuid.Length == 0))
+                throw new InvalidDataException("Online and forwarded identities require a valid player UUID.");
+            var body = new Dictionary<string, object>
+            {
+                ["network_id"] = network.Id,
+                ["player"] = new { name = PlayerName, uuid = PlayerUuid, identity_mode = network.IdentityMode }
+            };
+            if (HasOwner)
+            {
+                if (new[] { OwnerPlatform, OwnerScope, OwnerId }.Any(value => value.Length == 0 || value.Trim() != value || value.Any(char.IsControl)))
+                    throw new InvalidDataException("A bound account needs a platform, scope and opaque ID.");
+                if (OwnerKind == "numeric" && !OwnerId.All(char.IsAsciiDigit)) throw new InvalidDataException("OneBot accounts use numeric QQ IDs.");
+                body["owner"] = new { platform = OwnerPlatform, scope = OwnerScope, id = OwnerId };
+            }
+            await Api.ManagementRequestAsync(HttpMethod.Post, "api/v1/bindings", Session, body);
+            ResetDraft(); _offset = 0; await LoadCoreAsync(); StatusMessage = "Binding or whitelist record added.";
         }
-        await Api.ManagementRequestAsync(HttpMethod.Post, "api/v1/bindings", Session, body);
-        ClearDraft(); _offset = 0; await LoadCoreAsync(); StatusMessage = "Binding or whitelist record added.";
-    });
+        finally { IsSaving = false; }
+    }
     public Task RemoveAsync() => RunAsync(async () =>
     {
         RequireCurrent();
-        var row = SelectedBinding ?? throw new InvalidOperationException("Choose a binding record first.");
-        await Api.ManagementRequestAsync(HttpMethod.Delete,
-            "api/v1/bindings/" + CoreApiClient.ManagementSegment(row.NetworkId) + "/" + CoreApiClient.ManagementSegment(row.Name), Session);
-        await LoadCoreAsync(); StatusMessage = "Record revoked. Core applies the configured kick-on-unbind policy.";
+        IsSaving = true;
+        try
+        {
+            var row = SelectedBinding ?? throw new InvalidOperationException("Choose a binding record first.");
+            await Api.ManagementRequestAsync(HttpMethod.Delete,
+                "api/v1/bindings/" + CoreApiClient.ManagementSegment(row.NetworkId) + "/" + CoreApiClient.ManagementSegment(row.Name), Session);
+            await LoadCoreAsync(); StatusMessage = "Record revoked. Core applies the configured kick-on-unbind policy.";
+        }
+        finally { IsSaving = false; }
     });
     public void ClearDraft() { PlayerName = ""; PlayerUuid = ""; OwnerId = ""; }
+    public void ResetDraft() { OwnerKind = "whitelist"; ClearDraft(); }
     public string ExportBindings() { RequireCurrent(); return JsonSerializer.Serialize(new { network_id = SelectedNetwork?.Id, items = Bindings.ToArray() }, Pretty); }
 }

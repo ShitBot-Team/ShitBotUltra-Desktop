@@ -7,7 +7,7 @@ namespace shitbotteam.ultra.desktop.Views.Pages;
 public sealed partial class SettingsPage : Page, IDraftPage
 {
     public SettingsViewModel ViewModel { get; }
-    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsBusy || !string.IsNullOrEmpty(ViewModel.TokenInput);
+    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsSaving || !string.IsNullOrEmpty(ViewModel.TokenInput);
     public bool IsAvailable(bool busy) => !busy;
 
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
@@ -56,6 +56,17 @@ public sealed partial class SettingsPage : Page, IDraftPage
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
             await ViewModel.ReloadDiscardAsync();
+        }
+    }
+
+    private async void OnChangeAdminTokenClicked(object sender, RoutedEventArgs e)
+    {
+        var updated = await Views.Dialogs.AdminTokenDialog.ShowAsync(XamlRoot, ViewModel.Main);
+        if (!string.IsNullOrEmpty(updated))
+        {
+            ViewModel.StatusMessage = I18n.IsChinese
+                ? $"管理 Token 已更新（请妥善保存）：{updated}"
+                : $"Admin token updated (save a copy): {updated}";
         }
     }
 }

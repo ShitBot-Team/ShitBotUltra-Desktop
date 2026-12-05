@@ -9,7 +9,7 @@ public sealed partial class PluginsPage : Page, IDraftPage
 {
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
     public PluginsViewModel ViewModel { get; }
-    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsBusy;
+    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsSaving;
     public PluginsPage(PluginsViewModel viewModel) { ViewModel = viewModel; InitializeComponent(); Loaded += (_, _) => { if (!ViewModel.IsDirty) ViewModel.RefreshCommand.Execute(null); }; }
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {

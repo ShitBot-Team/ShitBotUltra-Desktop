@@ -9,7 +9,7 @@ public sealed partial class PlayersPage : Page, IDraftPage
 {
     public LocalizationService I18n => LocalizationService.Current;
     public PlayersViewModel ViewModel { get; }
-    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsBusy;
+    public bool HasUnsavedChanges => ViewModel.IsDirty;
     public PlayersPage(PlayersViewModel viewModel) { ViewModel = viewModel; InitializeComponent(); Loaded += OnLoaded; }
     private async void OnLoaded(object sender, RoutedEventArgs e) { if (ViewModel.IsConnected) await ViewModel.RefreshAsync(); }
     private async void OnRefresh(object sender, RoutedEventArgs e) => await ViewModel.RefreshAsync();

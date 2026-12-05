@@ -13,7 +13,7 @@ public sealed partial class TemplatesPage : Page, IDraftPage
     public TemplatesViewModel ViewModel { get; }
     private string _selectedFile = "";
     private byte[]? _previewBytes;
-    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsBusy;
+    public bool HasUnsavedChanges => ViewModel.IsDirty || ViewModel.IsSaving;
     public TemplatesPage(TemplatesViewModel viewModel)
     {
         ViewModel = viewModel; InitializeComponent();

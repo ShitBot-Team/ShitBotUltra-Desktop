@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
@@ -13,6 +14,7 @@ public partial class UpdatesViewModel : ObservableObject
     private readonly DesktopUpdateService _desktopUpdates;
     private DesktopReleaseCandidate? _desktopCandidate;
     private DesktopStagedUpdate? _desktopStaged;
+    private JsonElement? _lastHostState;
     private long _session = -1;
     private bool _enabled;
     private bool _canInstall;
@@ -23,16 +25,26 @@ public partial class UpdatesViewModel : ObservableObject
     [ObservableProperty] private string hostStatus = "Connect to Core and refresh the host update state.";
     [ObservableProperty] private string releaseDetails = "No release information loaded.";
     [ObservableProperty] private string releaseNotes = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHostTechVisibility))]
+    private string hostTechnicalDetails = "";
     [ObservableProperty] private string message = "";
     [ObservableProperty] private string desktopMessage = "Check the latest Desktop release for this installation.";
     [ObservableProperty] private string desktopReleaseDetails = "No Desktop release has been checked.";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDesktopTechVisibility))]
+    private string desktopTechnicalDetails = "";
     [ObservableProperty] private string desktopReleaseNotes = "";
     [ObservableProperty] private string desktopStage = "";
     [ObservableProperty] private double desktopProgress;
     [ObservableProperty] private bool desktopProgressIndeterminate;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
     public bool CanEdit => !IsBusy;
-    public string DesktopVersion => "Desktop assembly version: " + _desktopUpdates.CurrentVersion;
+    public Visibility HasDesktopTechVisibility => string.IsNullOrWhiteSpace(DesktopTechnicalDetails) ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility HasHostTechVisibility => string.IsNullOrWhiteSpace(HostTechnicalDetails) ? Visibility.Collapsed : Visibility.Visible;
+    public string DesktopVersion => LocalizationService.Current.IsChinese
+        ? $"桌面端当前版本：{_desktopUpdates.CurrentVersion}"
+        : $"Desktop version: {_desktopUpdates.CurrentVersion}";
     public bool CanDownloadDesktop => !IsBusy && _desktopCandidate is { IsNewer: true } && _desktopStaged is null;
     public bool CanInstallDesktop => !IsBusy && _desktopStaged is not null;
     public bool CanCheckDesktop => !IsBusy && _desktopStaged is null;
@@ -43,6 +55,12 @@ public partial class UpdatesViewModel : ObservableObject
     {
         _api = api;
         _desktopUpdates = desktopUpdates;
+        LocalizationService.Current.LanguageChanged += () =>
+        {
+            OnPropertyChanged(nameof(DesktopVersion));
+            if (_desktopCandidate is { } candidate) ApplyDesktopRelease(candidate);
+            if (_lastHostState is { } host) Apply(host);
+        };
     }
 
     partial void OnIsBusyChanged(bool value) => NotifyDesktopState();
@@ -74,12 +92,23 @@ public partial class UpdatesViewModel : ObservableObject
         DesktopStage = "Checking Desktop release";
         _desktopCandidate = await _desktopUpdates.CheckAsync();
         var release = _desktopCandidate;
-        DesktopReleaseDetails = $"{release.Version} · {release.RuntimeIdentifier} · {release.Distribution}\n{release.Asset.Name} · {Math.Ceiling(release.Asset.Size / 1048576d)} MiB\nSHA-256: {release.Asset.Sha256}\n{release.ReleaseUrl}";
+        ApplyDesktopRelease(release);
         DesktopReleaseNotes = release.Notes;
         DesktopMessage = release.IsNewer ? "A newer Desktop package is available. Download and verify it before installing." : "This Desktop installation is already up to date.";
         DesktopStage = "Desktop release check completed";
         NotifyDesktopState();
     });
+
+    private void ApplyDesktopRelease(DesktopReleaseCandidate release)
+    {
+        var zh = LocalizationService.Current.IsChinese;
+        var stateLabel = release.IsNewer ? (zh ? "发现新版本" : "Newer available") : (zh ? "已是最新" : "Up to date");
+        var size = DisplayFormatters.FormatByteSize(release.Asset.Size);
+        DesktopReleaseDetails = zh
+            ? $"最新版本：{release.Version}（{stateLabel}）\n安装包：{release.Asset.Name} · {size}"
+            : $"Latest: {release.Version} ({stateLabel})\nPackage: {release.Asset.Name} · {size}";
+        DesktopTechnicalDetails = $"{release.RuntimeIdentifier} · {release.Distribution}\nSHA-256: {release.Asset.Sha256}\n{release.ReleaseUrl}";
+    }
 
     [RelayCommand]
     private Task DownloadDesktopAsync() => RunDesktopAsync(async () =>
@@ -187,20 +216,61 @@ public partial class UpdatesViewModel : ObservableObject
         value.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.True;
     private void Apply(JsonElement state)
     {
+        _lastHostState = state.Clone();
         _enabled = Bool(state, "enabled"); _canInstall = Bool(state, "can_install");
         var phase = Text(state, "phase");
         _locked = phase is "checking" or "downloading" or "handing_off" or "handed_off";
-        HostStatus = _enabled
-            ? $"Repository: {Text(state, "repository")} · current host: {Text(state, "current_version")} · phase: {phase}\nChecked: {Text(state, "checked_at")} · backup: {Text(state, "backup")}\nLast error: {Text(state, "last_error")}"
-            : "This Core host has not registered an updater. Manage its installation through its own host.";
-        _available = false; _version = ""; _sha256 = ""; ReleaseNotes = "";
+        var zh = LocalizationService.Current.IsChinese;
+        if (_enabled)
+        {
+            var hostParts = new List<string>
+            {
+                (zh ? "当前版本：" : "Current version: ") + Text(state, "current_version"),
+                (zh ? "状态：" : "Phase: ") + FormatPhase(phase, zh)
+            };
+            var repo = Text(state, "repository");
+            if (!string.IsNullOrWhiteSpace(repo)) hostParts.Add((zh ? "仓库：" : "Repository: ") + repo);
+            var checkedAt = DisplayFormatters.FormatTimestamp(Text(state, "checked_at"));
+            if (checkedAt != "—") hostParts.Add((zh ? "上次检查：" : "Checked: ") + checkedAt);
+            var backup = Text(state, "backup");
+            if (!string.IsNullOrWhiteSpace(backup)) hostParts.Add((zh ? "备份：" : "Backup: ") + Path.GetFileName(backup));
+            var lastError = Text(state, "last_error");
+            var hostLines = new List<string> { string.Join(" · ", hostParts) };
+            if (!string.IsNullOrWhiteSpace(lastError)) hostLines.Add((zh ? "最近错误：" : "Last error: ") + lastError);
+            HostStatus = string.Join("\n", hostLines);
+        }
+        else
+        {
+            HostStatus = "This Core host has not registered an updater. Manage its installation through its own host.";
+        }
+
+        _available = false; _version = ""; _sha256 = ""; ReleaseNotes = ""; HostTechnicalDetails = "";
         if (state.TryGetProperty("release", out var release) && release.ValueKind == JsonValueKind.Object)
         {
             _version = Text(release, "version"); _sha256 = Text(release, "sha256"); _available = Bool(release, "available");
-            ReleaseDetails = $"Version: {_version} · available: {_available}\nAsset: {Text(release, "asset_name")} · size: {Text(release, "size")} bytes\nSHA-256: {_sha256}\nRelease: {Text(release, "url")}";
+            var sizeBytes = release.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number ? sz.GetInt64() : 0;
+            var sizeText = DisplayFormatters.FormatByteSize(sizeBytes);
+            var availText = _available ? (zh ? "可安装更新" : "Update available") : (zh ? "已是最新" : "Up to date");
+            ReleaseDetails = zh
+                ? $"候选版本：{_version}（{availText}）\n更新包：{Text(release, "asset_name")} · {sizeText}"
+                : $"Candidate: {_version} ({availText})\nAsset: {Text(release, "asset_name")} · {sizeText}";
+            HostTechnicalDetails = $"SHA-256: {_sha256}\n{Text(release, "url")}";
             ReleaseNotes = Text(release, "notes");
         }
-        else ReleaseDetails = "No candidate release reported by the host.";
+        else ReleaseDetails = LocalizationService.Current.Text("No candidate release reported by the host.");
         OnPropertyChanged(nameof(CandidateVersion));
     }
+
+    private static string FormatPhase(string phase, bool zh) => phase switch
+    {
+        "idle" => zh ? "空闲" : "Idle",
+        "disabled" => zh ? "未启用" : "Disabled",
+        "checking" => zh ? "正在检查更新" : "Checking",
+        "downloading" => zh ? "正在下载" : "Downloading",
+        "handing_off" or "handed_off" => zh ? "已移交安装程序" : "Handed off to installer",
+        "available" => zh ? "发现新版本" : "Update available",
+        "up_to_date" => zh ? "已是最新版本" : "Up to date",
+        "failed" or "error" => zh ? "检查或安装失败" : "Error",
+        _ => string.IsNullOrWhiteSpace(phase) ? "—" : phase
+    };
 }

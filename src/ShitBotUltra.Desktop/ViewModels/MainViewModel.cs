@@ -25,18 +25,36 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VersionText))]
     [NotifyPropertyChangedFor(nameof(CoreStateText))]
+    [NotifyPropertyChangedFor(nameof(UptimeText))]
     [NotifyPropertyChangedFor(nameof(InstanceIdText))]
     [NotifyPropertyChangedFor(nameof(ManagementUrlText))]
     [NotifyPropertyChangedFor(nameof(IsConnected))]
+    [NotifyPropertyChangedFor(nameof(ConnectedVisibility))]
+    [NotifyPropertyChangedFor(nameof(DisconnectedVisibility))]
+    [NotifyPropertyChangedFor(nameof(CanToggleWebUi))]
+    [NotifyPropertyChangedFor(nameof(CanOpenWebUi))]
+    [NotifyPropertyChangedFor(nameof(NeedsPublicTokenChange))]
+    [NotifyPropertyChangedFor(nameof(NeedsPublicTokenChangeVisibility))]
     [NotifyPropertyChangedFor(nameof(ConnectionModeText))]
     [NotifyPropertyChangedFor(nameof(NodeSummary))]
     [NotifyPropertyChangedFor(nameof(AdapterSummary))]
+    [NotifyPropertyChangedFor(nameof(ServerMetricValue))]
+    [NotifyPropertyChangedFor(nameof(AdapterMetricValue))]
     private CoreStatus? status;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlayerSummary))]
+    [NotifyPropertyChangedFor(nameof(OnlinePlayerCountText))]
+    [NotifyPropertyChangedFor(nameof(PlayerMetricDetail))]
+    [NotifyPropertyChangedFor(nameof(BoundPlayerCountText))]
+    [NotifyPropertyChangedFor(nameof(BoundMetricDetail))]
     [NotifyPropertyChangedFor(nameof(NodeSummary))]
     [NotifyPropertyChangedFor(nameof(AdapterSummary))]
+    [NotifyPropertyChangedFor(nameof(ServerMetricValue))]
+    [NotifyPropertyChangedFor(nameof(ServerMetricDetail))]
+    [NotifyPropertyChangedFor(nameof(AdapterMetricValue))]
+    [NotifyPropertyChangedFor(nameof(AdapterMetricDetail))]
+    [NotifyPropertyChangedFor(nameof(RoutesAndCommandsSummary))]
     private DashboardSnapshot? dashboard;
 
     [ObservableProperty] private string connectionState = "Not connected";
@@ -49,21 +67,66 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [NotifyPropertyChangedFor(nameof(ConnectionModeText))]
     private bool isManagedProcess;
     [ObservableProperty] private bool webUiEnabled;
-    [ObservableProperty] private bool isWebUiBusy;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanToggleWebUi))]
+    [NotifyPropertyChangedFor(nameof(CanOpenWebUi))]
+    private bool isWebUiBusy;
     [ObservableProperty] private string webUiMessage = string.Empty;
 
+    private CoreConnectionsSnapshot? _lastConnections;
     public ObservableCollection<ConnectionRow> ConnectionRows { get; } = [];
+    public ObservableCollection<ConnectionRow> NodeRows { get; } = [];
+    public ObservableCollection<ConnectionRow> AdapterRows { get; } = [];
+    public ObservableCollection<DashboardNetworkRow> NetworkRows { get; } = [];
     public bool IsConnected => Status is not null && _apiClient.IsAuthenticated;
+    public Microsoft.UI.Xaml.Visibility ConnectedVisibility => IsConnected ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public Microsoft.UI.Xaml.Visibility DisconnectedVisibility => IsConnected ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
     public bool IsNotBusy => !IsBusy;
+    public bool CanToggleWebUi => IsConnected && !IsWebUiBusy;
+    public bool CanOpenWebUi => IsConnected && !IsWebUiBusy;
+    public bool NeedsPublicTokenChange => IsConnected && Status?.DefaultAdminToken == true && Status?.PublicListener == true;
+    public Microsoft.UI.Xaml.Visibility NeedsPublicTokenChangeVisibility => NeedsPublicTokenChange ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public Microsoft.UI.Xaml.Visibility HasNetworksVisibility => NetworkRows.Count > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public Microsoft.UI.Xaml.Visibility NoNetworksVisibility => NetworkRows.Count == 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public Microsoft.UI.Xaml.Visibility HasNodesVisibility => NodeRows.Count > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public Microsoft.UI.Xaml.Visibility NoNodesVisibility => NodeRows.Count == 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public Microsoft.UI.Xaml.Visibility HasAdaptersVisibility => AdapterRows.Count > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public Microsoft.UI.Xaml.Visibility NoAdaptersVisibility => AdapterRows.Count == 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
     public string ConnectionModeText => IsManagedProcess
         ? "Core started by this Desktop session."
         : IsConnected ? "Attached Core. Its process remains under its own host's control."
         : "Local Core connects automatically. External connections are available in advanced settings.";
-    public string VersionText => Status?.Version ?? "-";
-    public string CoreStateText => Status?.State ?? "Unknown";
+    public string VersionText => DisplayFormatters.FormatVersion(Status?.Version);
+    public string CoreStateText => Status is null ? LocalizationService.Current.Text("Not connected") : DisplayFormatters.ConnectionStateLabel(Status.State);
+    public string UptimeText => Status is null ? "—" : DisplayFormatters.FormatUptime(Status.StartedAt);
     public string InstanceIdText => Status is null ? "No Core instance connected." : $"Instance: {Status.InstanceId}";
     public string ManagementUrlText => _apiClient.ConfiguredEndpoint?.AbsoluteUri ?? "Management API URL unavailable.";
     public string PlayerSummary => Dashboard is null ? "-" : $"{Dashboard.Counts.Online} online / {Dashboard.Counts.Players} known";
+    public string OnlinePlayerCountText => Dashboard is null ? "-" : Dashboard.Counts.Online.ToString();
+    public string PlayerMetricDetail => Dashboard is null
+        ? LocalizationService.Current.Text("Live sessions and saved player records")
+        : (LocalizationService.Current.IsChinese
+            ? $"已知 {Dashboard.Counts.Players} 名玩家 · 未入名单 {Dashboard.Counts.Unlisted}"
+            : $"{Dashboard.Counts.Players} known · {Dashboard.Counts.Unlisted} unlisted");
+    public string BoundPlayerCountText => Dashboard is null ? "-" : Dashboard.Counts.Bound.ToString();
+    public string BoundMetricDetail => Dashboard is null
+        ? LocalizationService.Current.Text("Manage access for every game network")
+        : (LocalizationService.Current.IsChinese
+            ? $"另有 {Dashboard.Counts.WhitelistOnly} 名无账号白名单"
+            : $"{Dashboard.Counts.WhitelistOnly} whitelist-only");
+    public string ServerMetricValue => Dashboard is null ? $"{Status?.Nodes.Count ?? 0}" : $"{Dashboard.ConnectedNodes} / {Dashboard.Nodes}";
+    public string ServerMetricDetail => LocalizationService.Current.Text("Connected nodes in the running configuration");
+    public string AdapterMetricValue => Dashboard is null ? $"{Status?.Adapters.Count ?? 0}" : $"{Dashboard.ConnectedAdapters} / {Dashboard.Adapters}";
+    public string AdapterMetricDetail => Dashboard is null
+        ? LocalizationService.Current.Text("OneBot, official QQ and registered adapters")
+        : (LocalizationService.Current.IsChinese
+            ? $"已启用 {Dashboard.EnabledAdapters} · 已连接 {Dashboard.ConnectedAdapters}"
+            : $"{Dashboard.EnabledAdapters} enabled · {Dashboard.ConnectedAdapters} connected");
+    public string RoutesAndCommandsSummary => Dashboard is null
+        ? "—"
+        : (LocalizationService.Current.IsChinese
+            ? $"{Dashboard.Routes} 条消息路由 · {Dashboard.Commands} 条群命令"
+            : $"{Dashboard.Routes} routes · {Dashboard.Commands} commands");
     public string NodeSummary => Dashboard is null ? $"{Status?.Nodes.Count ?? 0} reported" : $"{Dashboard.ConnectedNodes} connected / {Dashboard.Nodes} configured";
     public string AdapterSummary => Dashboard is null ? $"{Status?.Adapters.Count ?? 0} reported" : $"{Dashboard.ConnectedAdapters} connected / {Dashboard.Adapters} configured";
 
@@ -80,6 +143,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         _eventStream.EventReceived += OnEventReceived;
         _eventStream.StateChanged += OnEventStreamServiceStateChanged;
         _processManager.ManagedProcessExited += OnManagedProcessExited;
+        LocalizationService.Current.LanguageChanged += OnLanguageChanged;
     }
 
     public Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -177,11 +241,12 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
                 throw new OperationCanceledException("The Core connection changed while connecting.");
             Status = coreStatus;
             Dashboard = snapshot;
+            ReplaceNetworks(snapshot);
             ReplaceConnections(connections);
             IsManagedProcess = _processManager.IsManagedProcessFor(endpoint);
             WebUiEnabled = coreStatus.WebUiEnabled;
             await _eventStream.StartAsync();
-            ConnectionState = $"Connected to Core {coreStatus.Version}";
+            ConnectionState = $"Connected to Core {DisplayFormatters.FormatVersion(coreStatus.Version)}";
             _logService.Info("Core", $"Connected to Core {coreStatus.Version} at {endpoint}.");
         }
         catch
@@ -253,9 +318,10 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             throw new InvalidDataException("The Core instance changed. Reconnect before continuing.");
         Status = coreStatus;
         Dashboard = snapshot;
+        ReplaceNetworks(snapshot);
         ReplaceConnections(connections);
         WebUiEnabled = coreStatus.WebUiEnabled;
-        ConnectionState = $"Connected to Core {coreStatus.Version}";
+        ConnectionState = $"Connected to Core {DisplayFormatters.FormatVersion(coreStatus.Version)}";
     }
 
     private async Task RunOperationAsync(Func<CancellationToken, Task> action, bool propagate = false,
@@ -311,17 +377,94 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         Status = null;
         Dashboard = null;
         WebUiEnabled = false;
+        _lastConnections = null;
         ConnectionRows.Clear();
+        NodeRows.Clear();
+        AdapterRows.Clear();
+        NetworkRows.Clear();
+        OnPropertyChanged(nameof(HasNetworksVisibility));
+        OnPropertyChanged(nameof(NoNetworksVisibility));
+        OnPropertyChanged(nameof(HasNodesVisibility));
+        OnPropertyChanged(nameof(NoNodesVisibility));
+        OnPropertyChanged(nameof(HasAdaptersVisibility));
+        OnPropertyChanged(nameof(NoAdaptersVisibility));
         OnPropertyChanged(nameof(IsConnected));
+        OnPropertyChanged(nameof(ConnectedVisibility));
+        OnPropertyChanged(nameof(DisconnectedVisibility));
+        OnPropertyChanged(nameof(CanToggleWebUi));
+        OnPropertyChanged(nameof(CanOpenWebUi));
+        OnPropertyChanged(nameof(NeedsPublicTokenChange));
+        OnPropertyChanged(nameof(NeedsPublicTokenChangeVisibility));
         OnPropertyChanged(nameof(ConnectionModeText));
         OnPropertyChanged(nameof(ManagementUrlText));
     }
 
+    private void ReplaceNetworks(DashboardSnapshot? snapshot)
+    {
+        NetworkRows.Clear();
+        if (snapshot is not null)
+        {
+            foreach (var item in snapshot.Networks)
+            {
+                if (item.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+                var id = item.TryGetProperty("id", out var idProp) ? idProp.GetString() ?? "" : "";
+                var mode = item.TryGetProperty("identity_mode", out var modeProp) ? modeProp.GetString() ?? "" : "";
+                var nodes = item.TryGetProperty("nodes", out var nProp) && nProp.TryGetInt32(out var nv) ? nv : 0;
+                var connected = item.TryGetProperty("connected", out var cProp) && cProp.TryGetInt32(out var cv) ? cv : 0;
+                var players = 0; var online = 0; var bound = 0; var whitelistOnly = 0;
+                if (item.TryGetProperty("counts", out var counts) && counts.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    if (counts.TryGetProperty("players", out var p) && p.TryGetInt32(out var pv)) players = pv;
+                    if (counts.TryGetProperty("online", out var o) && o.TryGetInt32(out var ov)) online = ov;
+                    if (counts.TryGetProperty("bound", out var b) && b.TryGetInt32(out var bv)) bound = bv;
+                    if (counts.TryGetProperty("whitelist_only", out var w) && w.TryGetInt32(out var wv)) whitelistOnly = wv;
+                }
+                NetworkRows.Add(new DashboardNetworkRow(id, mode, nodes, connected, players, online, bound, whitelistOnly));
+            }
+        }
+        OnPropertyChanged(nameof(HasNetworksVisibility));
+        OnPropertyChanged(nameof(NoNetworksVisibility));
+    }
+
     private void ReplaceConnections(CoreConnectionsSnapshot snapshot)
     {
+        _lastConnections = snapshot;
         ConnectionRows.Clear();
-        foreach (var node in snapshot.Nodes) ConnectionRows.Add(ConnectionRow.FromNode(node));
-        foreach (var adapter in snapshot.Adapters) ConnectionRows.Add(ConnectionRow.FromAdapter(adapter));
+        NodeRows.Clear();
+        AdapterRows.Clear();
+        foreach (var node in snapshot.Nodes)
+        {
+            var row = ConnectionRow.FromNode(node);
+            ConnectionRows.Add(row);
+            NodeRows.Add(row);
+        }
+        foreach (var adapter in snapshot.Adapters)
+        {
+            var row = ConnectionRow.FromAdapter(adapter);
+            ConnectionRows.Add(row);
+            AdapterRows.Add(row);
+        }
+        OnPropertyChanged(nameof(HasNodesVisibility));
+        OnPropertyChanged(nameof(NoNodesVisibility));
+        OnPropertyChanged(nameof(HasAdaptersVisibility));
+        OnPropertyChanged(nameof(NoAdaptersVisibility));
+    }
+
+    private void OnLanguageChanged()
+    {
+        _dispatcher.Enqueue(() =>
+        {
+            if (_disposed) return;
+            ReplaceNetworks(Dashboard);
+            if (_lastConnections is not null) ReplaceConnections(_lastConnections);
+            OnPropertyChanged(nameof(CoreStateText));
+            OnPropertyChanged(nameof(UptimeText));
+            OnPropertyChanged(nameof(PlayerMetricDetail));
+            OnPropertyChanged(nameof(BoundMetricDetail));
+            OnPropertyChanged(nameof(ServerMetricDetail));
+            OnPropertyChanged(nameof(AdapterMetricDetail));
+            OnPropertyChanged(nameof(RoutesAndCommandsSummary));
+        });
     }
 
     private static void ValidateCoreContract(CoreStatus value)
@@ -405,7 +548,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private async Task ToggleWebUiAsync()
     {
-        if (!_apiClient.IsAuthenticated || IsWebUiBusy || IsBusy || _disposed) return;
+        if (!_apiClient.IsAuthenticated || IsWebUiBusy || _disposed) return;
         IsWebUiBusy = true;
         WebUiMessage = string.Empty;
         var session = _apiClient.ConnectionVersion;
@@ -423,13 +566,41 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     [RelayCommand]
-    private void OpenWebUi()
+    private async Task OpenWebUiAsync()
     {
-        if (!WebUiEnabled) { WebUiMessage = "Enable WebUI before opening it."; return; }
         var endpoint = _apiClient.ConfiguredEndpoint;
-        if (endpoint is null || !IsConnected) { WebUiMessage = "Connect to Core before opening WebUI."; return; }
-        try { using var process = Process.Start(new ProcessStartInfo { FileName = endpoint.AbsoluteUri, UseShellExecute = true }); }
+        if (endpoint is null || !IsConnected || !_apiClient.IsAuthenticated)
+        {
+            WebUiMessage = "Connect to Core before opening WebUI.";
+            return;
+        }
+        if (IsWebUiBusy || _disposed) return;
+        IsWebUiBusy = true;
+        WebUiMessage = string.Empty;
+        var session = _apiClient.ConnectionVersion;
+        try
+        {
+            if (!WebUiEnabled)
+            {
+                await _apiClient.SetWebUiEnabledAsync(true, _lifetime.Token);
+                if (session != _apiClient.ConnectionVersion) return;
+                WebUiEnabled = true;
+            }
+            using var process = Process.Start(new ProcessStartInfo { FileName = endpoint.AbsoluteUri, UseShellExecute = true });
+            WebUiMessage = "WebUI opened in your default browser.";
+        }
+        catch (OperationCanceledException) when (_disposed) { }
         catch (Exception exception) { WebUiMessage = exception.Message; }
+        finally { IsWebUiBusy = false; }
+    }
+
+    public async Task<string> ChangeAdminTokenAsync(string newToken, bool generate = false, CancellationToken cancellationToken = default)
+    {
+        var updated = await _apiClient.ChangeAdminTokenAsync(newToken, generate, cancellationToken);
+        await _eventStream.StartAsync();
+        await RefreshCoreAsync(cancellationToken);
+        _logService.Info("Security", "Core admin token updated.");
+        return updated;
     }
 
     public async ValueTask DisposeAsync()
@@ -437,6 +608,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
         _lifetime.Cancel();
+        LocalizationService.Current.LanguageChanged -= OnLanguageChanged;
         _eventStream.EventReceived -= OnEventReceived;
         _eventStream.StateChanged -= OnEventStreamServiceStateChanged;
         _processManager.ManagedProcessExited -= OnManagedProcessExited;

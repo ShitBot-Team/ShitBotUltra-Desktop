@@ -45,9 +45,14 @@ public partial class SettingsViewModel : ObservableObject
     private bool isBusy;
 
     [ObservableProperty]
+    private bool isSaving;
+
+    [ObservableProperty]
     private bool hasLoaded;
 
     public string ConfigDirectory => CorePaths.GetDefaultConfigDirectory();
+    public MainViewModel Main => _mainViewModel;
+    public bool CanChangeCoreToken => _mainViewModel.IsConnected;
 
     public bool IsDirty => HasLoaded
         && (!string.Equals(Endpoint, _savedEndpoint, StringComparison.Ordinal)
@@ -63,6 +68,11 @@ public partial class SettingsViewModel : ObservableObject
     {
         _settingsStore = settingsStore;
         _mainViewModel = mainViewModel;
+        _mainViewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(MainViewModel.IsConnected) or nameof(MainViewModel.Status))
+                OnPropertyChanged(nameof(CanChangeCoreToken));
+        };
     }
 
     partial void OnEndpointChanged(string value) => OnPropertyChanged(nameof(IsDirty));
@@ -129,6 +139,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         IsBusy = true;
+        IsSaving = true;
         try
         {
             var settings = CreateSettings();
@@ -142,6 +153,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         finally
         {
+            IsSaving = false;
             IsBusy = false;
         }
     }
@@ -155,6 +167,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         IsBusy = true;
+        IsSaving = true;
         try
         {
             var settings = CreateSettings();
@@ -174,6 +187,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         finally
         {
+            IsSaving = false;
             IsBusy = false;
         }
     }

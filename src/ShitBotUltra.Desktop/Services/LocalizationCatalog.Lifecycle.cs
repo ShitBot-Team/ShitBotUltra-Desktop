@@ -29,6 +29,7 @@ public sealed partial class LocalizationService
         ["The local Core admin_token must be a file: or env: reference. Use advanced connection settings for other credential layouts."] = "本地 admin_token 需要使用 file: 或 env: 引用，其他凭据布局请在高级连接设置中手动输入。",
         ["The local admin token file size or file type is invalid."] = "本地管理令牌文件的大小或类型无效。",
         ["The local admin token must contain 32-4096 UTF-8 bytes and no control separators."] = "本地管理令牌需要为 32–4096 个 UTF-8 字节，且不能包含换行或 NUL。",
+        ["The local admin token must contain 8-4096 UTF-8 bytes and no control separators."] = "本地管理员口令须包含 8 至 4096 个 UTF-8 字节，且不能包含换行或 NUL。",
         ["The Core configuration exceeds the supported size."] = "Core 配置文件超过支持的大小。",
         ["Automatic local sign-in supports a literal http.admin_token in generated YAML or JSON. Enter the token in advanced connection settings for YAML anchors, merges or flow mappings."] = "自动登录支持生成的 YAML 或 JSON 中直接填写的 http.admin_token 引用。使用 YAML 锚点、合并或行内映射时，请在高级设置中手动输入令牌。",
         ["The local Core instance published an invalid URL."] = "本地 Core 发布的地址无效。",

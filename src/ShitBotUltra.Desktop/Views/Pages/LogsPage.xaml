@@ -27,9 +27,17 @@
             <ListView ItemsSource="{x:Bind ViewModel.FilteredEntries, Mode=OneWay}" SelectionMode="None" HorizontalContentAlignment="Stretch">
                 <ListView.ItemTemplate><DataTemplate x:DataType="models:DesktopLogEntry">
                     <Border Padding="12,12" BorderBrush="{ThemeResource UltraBorderBrush}" BorderThickness="0,0,0,1"><StackPanel Spacing="7">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"><TextBlock Text="{x:Bind Source}" FontWeight="SemiBold" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="{x:Bind Level}" Style="{StaticResource UltraEyebrow}" CharacterSpacing="0" /></Grid>
-                        <TextBlock Text="{x:Bind Message}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                        <TextBlock Text="{x:Bind TimestampText}" Style="{StaticResource UltraMutedText}" />
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Ellipse Width="8" Height="8" Fill="{ThemeResource UltraDangerBrush}" Visibility="{x:Bind ErrorVisibility}" VerticalAlignment="Center" />
+                            <Ellipse Width="8" Height="8" Fill="{ThemeResource UltraWarningBrush}" Visibility="{x:Bind WarningVisibility}" VerticalAlignment="Center" />
+                            <Ellipse Width="8" Height="8" Fill="{ThemeResource UltraAccentBrush}" Visibility="{x:Bind InfoVisibility}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Source}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Border Grid.Column="2" Background="{ThemeResource UltraRaisedBrush}" Padding="8,2" CornerRadius="999" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind LevelDisplay}" Style="{StaticResource UltraMutedText}" FontSize="11" />
+                            </Border>
+                        </Grid>
+                        <TextBlock Text="{x:Bind Message}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="18,0,0,0" />
+                        <TextBlock Text="{x:Bind TimeDisplay}" Style="{StaticResource UltraMutedText}" FontSize="12" Margin="18,0,0,0" />
                     </StackPanel></Border>
                 </DataTemplate></ListView.ItemTemplate>
             </ListView>

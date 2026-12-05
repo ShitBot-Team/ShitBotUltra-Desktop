@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using shitbotteam.ultra.desktop.ViewModels;
@@ -9,7 +10,10 @@ public sealed partial class DashboardPage : Page
     public shitbotteam.ultra.desktop.Services.LocalizationService I18n => shitbotteam.ultra.desktop.Services.LocalizationService.Current;
     public MainViewModel ViewModel { get; }
     public event Action<string>? NavigationRequested;
+    private bool _syncingWebUiToggle;
+
     public bool HasText(string? value) => !string.IsNullOrWhiteSpace(value);
+    public Visibility HasTextVisibility(string? value) => !string.IsNullOrWhiteSpace(value) ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnNavigateClicked(object sender, RoutedEventArgs e)
     {
@@ -20,16 +24,51 @@ public sealed partial class DashboardPage : Page
     {
         ViewModel = viewModel;
         InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        SyncWebUiToggle();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.WebUiEnabled) or nameof(MainViewModel.IsConnected))
+        {
+            SyncWebUiToggle();
+        }
+    }
+
+    private void SyncWebUiToggle()
+    {
+        _syncingWebUiToggle = true;
+        try
+        {
+            if (WebUiToggle.IsOn != ViewModel.WebUiEnabled)
+            {
+                WebUiToggle.IsOn = ViewModel.WebUiEnabled;
+            }
+        }
+        finally
+        {
+            _syncingWebUiToggle = false;
+        }
     }
 
     private async void OnWebUiToggled(object sender, RoutedEventArgs e)
     {
-        if (sender is ToggleSwitch toggle && toggle.IsOn != ViewModel.WebUiEnabled)
-        {
-            toggle.IsOn = ViewModel.WebUiEnabled;
-            await ViewModel.ToggleWebUiCommand.ExecuteAsync(null);
-            toggle.IsOn = ViewModel.WebUiEnabled;
-        }
+        if (_syncingWebUiToggle || sender is not ToggleSwitch toggle) return;
+        if (toggle.IsOn == ViewModel.WebUiEnabled) return;
+        await ViewModel.ToggleWebUiCommand.ExecuteAsync(null);
+        SyncWebUiToggle();
     }
 
     private async void OnForceStopClicked(object sender, RoutedEventArgs e)
@@ -54,6 +93,17 @@ public sealed partial class DashboardPage : Page
             {
                 ViewModel.ErrorMessage = exception.Message;
             }
+        }
+    }
+
+    private async void OnChangeTokenClicked(object sender, RoutedEventArgs e)
+    {
+        var updated = await Views.Dialogs.AdminTokenDialog.ShowAsync(XamlRoot, ViewModel);
+        if (!string.IsNullOrEmpty(updated))
+        {
+            ViewModel.WebUiMessage = I18n.IsChinese
+                ? $"管理 Token 已修改并写入 secrets/admin.token：{updated}"
+                : $"Admin token updated and saved to secrets/admin.token: {updated}";
         }
     }
 }

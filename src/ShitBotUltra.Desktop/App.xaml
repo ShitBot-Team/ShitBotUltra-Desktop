@@ -19,6 +19,11 @@
                     <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#EEEEFC" />
                     <SolidColorBrush x:Key="UltraSuccessBrush" Color="#177A59" />
+                    <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="#E7F6F0" />
+                    <SolidColorBrush x:Key="UltraWarningBrush" Color="#B25E09" />
+                    <SolidColorBrush x:Key="UltraWarningSoftBrush" Color="#FDF3E4" />
+                    <SolidColorBrush x:Key="UltraDangerBrush" Color="#C42B1C" />
+                    <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="#FCECEB" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Default">
                     <SolidColorBrush x:Key="UltraBackgroundBrush" Color="#12151E" />
@@ -30,6 +35,11 @@
                     <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#1D2048" />
                     <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#2C2E4C" />
                     <SolidColorBrush x:Key="UltraSuccessBrush" Color="#79D8AF" />
+                    <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="#1A342D" />
+                    <SolidColorBrush x:Key="UltraWarningBrush" Color="#F5B971" />
+                    <SolidColorBrush x:Key="UltraWarningSoftBrush" Color="#3A2B18" />
+                    <SolidColorBrush x:Key="UltraDangerBrush" Color="#FF8B80" />
+                    <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="#3C1F22" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="UltraBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -41,6 +51,11 @@
                     <SolidColorBrush x:Key="UltraAccentInkBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
                     <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="UltraSuccessBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="UltraWarningBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="UltraWarningSoftBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="UltraDangerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="{ThemeResource SystemColorWindowColor}" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <Style TargetType="Page">
