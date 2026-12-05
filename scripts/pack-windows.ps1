@@ -128,7 +128,7 @@ function Get-PublishFiles([string] $Directory) {
         $relative = $file.FullName.Substring($prefix.Length).Replace('\', '/')
         if ($relative -ceq 'bundle-manifest.json') { continue }
         # The update contract contains only publish output, never live user data.
-        if ($relative -match '^(?i:data|secrets|logs|run|backups|updates|plugin-data)(/|$)' -or
+        if ($relative -match '^(?i:data|secrets|logs|run|backups|updates|plugins|plugin-data|templates|imports|renders|config)(/|$)' -or
             $relative -match '^(?i:config\.ya?ml|desktop\.settings\.json)$') {
             throw "Publish output unexpectedly contains a user-data path: $relative"
         }

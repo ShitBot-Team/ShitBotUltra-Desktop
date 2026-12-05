@@ -4,4 +4,6 @@ Desktop supports English, Simplified Chinese and the Windows display-language de
 
 Desktop-owned labels, dialogs and common status/error messages use the shared localization catalog. Dynamic identifiers and paths are preserved. Core responses, logs, release notes, system errors, JSON/YAML and user-supplied data are shown as returned and may have a different language. Desktop does not change Core or WebUI language settings.
 
+The catalog is split into shared entries plus `DesignChinese`, `LifecycleChinese`, `SectionsChinese`, `WorkflowsChinese` and `UpdatesChinese`. `LocalizationService.Text` checks them centrally; feature catalogs do not use competing static constructors. New native configuration editors, player / binding pages and update dialogs use the same lookup. The language setting is independent of the light / dark theme toggle.
+
 For an additional Desktop language, add its stable language value and name to the Settings selector, normalize the value in `LocalizationService`, and provide corresponding catalog entries and dynamic message formatting. Keep stored values and filter keys language independent, and preserve placeholders and any user or server data in translations.
