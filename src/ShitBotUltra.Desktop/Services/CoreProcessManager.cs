@@ -59,19 +59,19 @@ public sealed class CoreProcessManager : IDisposable
             var fullPath = Path.GetFullPath(executablePath);
             if (!File.Exists(fullPath))
                 throw new FileNotFoundException("The bundled Core executable was not found. Set a compatible host path in advanced connection settings.");
-            var start = new ProcessStartInfo
-            {
-                FileName = fullPath, Arguments = arguments,
-                WorkingDirectory = Path.GetDirectoryName(fullPath)!,
-                UseShellExecute = false, CreateNoWindow = false
-            };
-            start.Environment["SHITBOTULTRA_CONFIG_DIR"] = directory;
-            var process = Process.Start(start) ?? throw new InvalidOperationException("Windows did not create the Core host process.");
+            var workingDirectory = Path.GetDirectoryName(fullPath)!;
+            var process = WindowsConsoleControl.StartHiddenConsoleProcess(
+                fullPath,
+                arguments,
+                workingDirectory,
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["SHITBOTULTRA_CONFIG_DIR"] = directory
+                });
             _managedProcess = process;
             _managedEndpoint = null;
             process.EnableRaisingEvents = true;
             process.Exited += OnManagedProcessExited;
-            WindowsConsoleControl.TryHideConsole((uint)process.Id);
             try
             {
                 var deadline = Stopwatch.StartNew();
