@@ -32,4 +32,4 @@
 
 维护者仍需完成 Windows x64 / ARM64 构建、XAML 控件及 DPI、第一次启动 / 自动登录、托盘、QQ / 游戏节点交互、Compact 运行时前置要求、Standalone 自解压及更新失败回退验证。Compact 为完整目录包，不能只分发其中 EXE；Standalone 保持固定程序名称。
 
-离线配置写入因尚缺 Core 排他锁与只读验证契约保持禁用。Chromium 安装、系统级安装 / 卸载及其他组件仓库不属于本次源码交付。补丁由维护者自行应用和提交；本轮未创建 Git 提交、推送或 PR。
+离线配置写入继续由托管 Core 与在线 ETag 接口保障安全；`tools/core-host` 已补齐只读的 `config validate` 命令用于无锁校验。Chromium 安装、系统级安装 / 卸载与其他组件仓库不属于本次源码交付。补丁、构建与分阶段本地提交已完成；真实窗口、DPI、QQ/Discord/游戏节点端到端联调待维护者实机确认。
