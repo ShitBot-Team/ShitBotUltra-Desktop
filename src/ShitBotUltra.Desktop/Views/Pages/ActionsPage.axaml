@@ -1,0 +1,130 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:models="using:shitbotteam.ultra.desktop.Models"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.ActionsPage"
+    x:DataType="vm:ActionsViewModel"
+    IsEnabled="{Binding CanEdit}"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr 'Remote actions'}" Classes="ultra-page-title" />
+                <TextBlock x:Name="StatusBannerText" Classes="ultra-muted" />
+            </StackPanel>
+
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="14">
+                    <TextBlock
+                        Text="{loc:Tr 'Only actions permitted by the running Core configuration and the connected game node are available.'}"
+                        Classes="ultra-muted" />
+                    <Button Content="{loc:Tr 'Refresh online nodes'}" Click="OnRefresh" Classes="ultra-secondary" HorizontalAlignment="Left" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Online node'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding Nodes}"
+                                SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                                HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ActionNode">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Action'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding Actions}"
+                                SelectedItem="{Binding SelectedAction, Mode=TwoWay}"
+                                HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ActionOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="5" IsVisible="{Binding UsesText}">
+                        <TextBlock Text="{loc:Tr 'Game message or console command'}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBox
+                            Text="{Binding Text, Mode=TwoWay}"
+                            AcceptsReturn="True"
+                            MinHeight="100" />
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding UsesPlayer}" Spacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Quick-pick online player (optional)'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding OnlinePlayers}"
+                                SelectedItem="{Binding SelectedOnlinePlayer, Mode=TwoWay}"
+                                HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:PlayerListRow">
+                                        <TextBlock Text="{Binding Name}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="5">
+                                <TextBlock Text="{loc:Tr 'Player name'}" FontWeight="SemiBold" FontSize="12" />
+                                <TextBox Text="{Binding PlayerName, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="5">
+                                <TextBlock Text="{loc:Tr 'Player UUID'}" FontWeight="SemiBold" FontSize="12" />
+                                <TextBox Text="{Binding PlayerUuid, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="5" IsVisible="{Binding UsesReason}">
+                        <TextBlock Text="{loc:Tr 'Kick reason'}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBox Text="{Binding Reason, Mode=TwoWay}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="5" IsVisible="{Binding UsesParameters}">
+                        <TextBlock Text="{loc:Tr 'Platform parameters JSON'}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBox
+                            Text="{Binding Parameters, Mode=TwoWay}"
+                            AcceptsReturn="True"
+                            Classes="ultra-mono"
+                            MinHeight="140" />
+                    </StackPanel>
+
+                    <Button Content="{loc:Tr 'Send action'}" Click="OnExecute" Classes="ultra-primary" HorizontalAlignment="Left" />
+                    <TextBlock
+                        Text="{loc:Tr 'Actions are sent once. If a result is unknown, verify the game server before sending another request.'}"
+                        Classes="ultra-muted" />
+                </StackPanel>
+            </Border>
+
+            <Border Classes="ultra-card" IsVisible="{Binding HasResult}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{loc:Tr 'Action result'}" Classes="ultra-section-title" />
+                    <Border Classes="ultra-subcard">
+                        <SelectableTextBlock Text="{Binding ResultSummary}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </Border>
+                    <Expander Header="{loc:Tr 'Raw response JSON'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <TextBox
+                            Text="{Binding Result}"
+                            IsReadOnly="True"
+                            AcceptsReturn="True"
+                            Classes="ultra-mono"
+                            MinHeight="140"
+                            MaxHeight="420" />
+                    </Expander>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

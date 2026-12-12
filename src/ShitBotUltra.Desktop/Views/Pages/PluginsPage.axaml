@@ -1,0 +1,141 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:models="using:shitbotteam.ultra.desktop.Models"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.PluginsPage"
+    x:DataType="vm:PluginsViewModel"
+    IsEnabled="{Binding CanEdit}"
+    Classes="ultra-root">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="GrantTemplate" x:DataType="models:GrantChoice">
+            <CheckBox Content="{Binding Label}" IsChecked="{Binding Selected, Mode=TwoWay}" />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr 'Plugins'}" Classes="ultra-page-title" />
+                <TextBlock x:Name="StatusBannerText" Classes="ultra-muted" />
+            </StackPanel>
+
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="12">
+                    <TextBlock
+                        Text="{loc:Tr 'Import trusted local ZIP packages, inspect declarations, and grant only the capabilities and scopes you intend to allow.'}"
+                        Classes="ultra-muted" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Refresh list'}" Command="{Binding RefreshCommand}" Classes="ultra-secondary" />
+                        <Button Content="{loc:Tr 'Import ZIP'}" Click="OnImport" Classes="ultra-secondary" />
+                        <Button Content="{loc:Tr 'Load selected'}" Click="OnOpen" Classes="ultra-secondary" />
+                    </StackPanel>
+                    <ListBox ItemsSource="{Binding Plugins}" MaxHeight="220" SelectionChanged="OnSelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PluginRow">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="2,4">
+                                    <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraSuccessBrush}" IsVisible="{Binding IsEnabled}" VerticalAlignment="Center" />
+                                    <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraBorderBrush}" IsVisible="{Binding IsDisabled}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Id}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="2" Text="{Binding StateLabel}" Classes="ultra-muted" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <TextBlock Text="{Binding PluginHeading}" Classes="ultra-section-title" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Background="{DynamicResource UltraSuccessSoftBrush}" Padding="10,4" CornerRadius="999" IsVisible="{Binding ShowEnabledBadge}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PluginStateText}" Foreground="{DynamicResource UltraSuccessBrush}" FontSize="12" FontWeight="SemiBold" />
+                        </Border>
+                        <Border Grid.Column="1" Background="{DynamicResource UltraRaisedBrush}" Padding="10,4" CornerRadius="999" IsVisible="{Binding ShowDisabledBadge}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PluginStateText}" Classes="ultra-muted" FontSize="12" />
+                        </Border>
+                    </Grid>
+
+                    <TextBlock Text="{Binding PluginOverview}" IsVisible="{Binding HasOverview}" Classes="ultra-muted" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Tr 'Disable the plugin before changing its version, configuration or grants.'}" Classes="ultra-muted" />
+
+                    <StackPanel IsEnabled="{Binding CanConfigure}" Spacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Package version'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding Versions}"
+                                SelectedValueBinding="{CompiledBinding Revision, DataType=vm:PluginVersionOption}"
+                                SelectedValue="{Binding VersionRevision, Mode=TwoWay}"
+                                HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PluginVersionOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <TextBlock Text="{loc:Tr 'Allowed capabilities'}" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding CapabilityChoices}" ItemTemplate="{StaticResource GrantTemplate}" />
+
+                        <TextBlock Text="{loc:Tr 'Allowed game networks'}" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding NetworkChoices}" ItemTemplate="{StaticResource GrantTemplate}" />
+                        <TextBlock Text="{loc:Tr 'Choose networks first. Node and route grants are limited to those running networks.'}" Classes="ultra-muted" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{loc:Tr 'Allowed nodes'}" FontWeight="SemiBold" />
+                                <ItemsControl ItemsSource="{Binding NodeChoices}" ItemTemplate="{StaticResource GrantTemplate}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Text="{loc:Tr 'Allowed routes'}" FontWeight="SemiBold" />
+                                <ItemsControl ItemsSource="{Binding RouteChoices}" ItemTemplate="{StaticResource GrantTemplate}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Configuration JSON'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding Configuration, Mode=TwoWay}" AcceptsReturn="True" MinHeight="100" Classes="ultra-mono" />
+                        </StackPanel>
+
+                        <Expander Header="{loc:Tr 'Advanced grant JSON'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <TextBox Text="{Binding Grant, Mode=TwoWay}" AcceptsReturn="True" MinHeight="100" Classes="ultra-mono" Margin="0,6,0,0" />
+                        </Expander>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Enable with these grants'}" Click="OnEnable" IsEnabled="{Binding CanConfigure}" Classes="ultra-primary" />
+                        <Button Content="{loc:Tr 'Disable'}" Click="OnDisable" Classes="ultra-secondary" />
+                        <Button Content="{loc:Tr 'Remove package'}" Click="OnRemove" Classes="ultra-danger" />
+                    </StackPanel>
+
+                    <Expander Header="{loc:Tr 'Manifest, versions and status'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <TextBox Text="{Binding Metadata}" IsReadOnly="True" AcceptsReturn="True" MinHeight="140" Classes="ultra-mono" Margin="0,6,0,0" />
+                    </Expander>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{loc:Tr 'Plugin provider'}" Classes="ultra-section-title" />
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="{loc:Tr 'Provider name'}" FontWeight="SemiBold" FontSize="12" />
+                        <ComboBox ItemsSource="{Binding Providers}" SelectedItem="{Binding ProviderName, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="{loc:Tr 'Request JSON'}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBox Text="{Binding ProviderRequest, Mode=TwoWay}" AcceptsReturn="True" Height="90" Classes="ultra-mono" />
+                    </StackPanel>
+                    <Button Content="{loc:Tr 'Call provider'}" Click="OnProvider" Classes="ultra-secondary" HorizontalAlignment="Left" />
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="{loc:Tr 'Response'}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBox Text="{Binding ProviderResult}" IsReadOnly="True" AcceptsReturn="True" Height="120" Classes="ultra-mono" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

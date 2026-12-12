@@ -1,19 +1,23 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
-using Microsoft.UI.Text;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Layout;
+using Avalonia.Media;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 using shitbotteam.ultra.desktop.ViewModels;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace shitbotteam.ultra.desktop.Views.Dialogs;
 
 internal static class RecordEditorDialog
 {
-    public static FrameworkElement CreateFieldControl(
+    private static readonly FontFamily MonoFont = new("Consolas, Cascadia Mono, monospace");
+
+    public static Control CreateFieldControl(
         LocalizationService i18n,
         JsonObject record,
         ConfigurationField field,
@@ -21,12 +25,13 @@ internal static class RecordEditorDialog
         Action<ConfigurationField, object> setValue,
         Action onRebuild)
     {
-        var panel = new StackPanel { Spacing = 7 };
+        var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(new TextBlock
         {
             Text = i18n.Text(field.Label),
-            FontWeight = FontWeights.SemiBold,
-            TextWrapping = TextWrapping.Wrap
+            FontWeight = FontWeight.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12
         });
 
         if (field.Kind == ConfigurationFieldKind.Boolean)
@@ -37,19 +42,22 @@ internal static class RecordEditorDialog
                 IsChecked = SectionsViewModel.ReadFieldChecked(record, field),
                 IsEnabled = !field.ReadOnly
             };
-            toggle.Checked += (_, _) =>
+            toggle.IsCheckedChanged += (_, _) =>
             {
-                if (!isRendering() && !SectionsViewModel.ReadFieldChecked(record, field)) setValue(field, true);
-            };
-            toggle.Unchecked += (_, _) =>
-            {
-                if (!isRendering() && SectionsViewModel.ReadFieldChecked(record, field)) setValue(field, false);
+                if (isRendering()) return;
+                var next = toggle.IsChecked == true;
+                if (next != SectionsViewModel.ReadFieldChecked(record, field))
+                    setValue(field, next);
             };
             panel.Children.Add(toggle);
         }
         else if (field.Kind == ConfigurationFieldKind.Choice)
         {
-            var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = !field.ReadOnly };
+            var combo = new ComboBox
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                IsEnabled = !field.ReadOnly
+            };
             var value = SectionsViewModel.ReadFieldValue(record, field);
             var choices = (field.Choices ?? []).ToList();
             if (!string.IsNullOrEmpty(value) && choices.All(choice => choice.Value != value))
@@ -79,24 +87,23 @@ internal static class RecordEditorDialog
             uint.TryParse(SectionsViewModel.ReadFieldValue(record, field), out var mask);
             foreach (var choice in field.Choices ?? [])
             {
-                var bit = uint.Parse(choice.Value, System.Globalization.CultureInfo.InvariantCulture);
+                var bit = uint.Parse(choice.Value, CultureInfo.InvariantCulture);
                 var check = new CheckBox
                 {
                     Content = i18n.Text(choice.Label),
                     IsChecked = (mask & bit) != 0,
                     IsEnabled = !field.ReadOnly
                 };
-                void Changed(bool selected)
+                check.IsCheckedChanged += (_, _) =>
                 {
                     if (isRendering()) return;
+                    var selected = check.IsChecked == true;
                     uint.TryParse(SectionsViewModel.ReadFieldValue(record, field), out var current);
                     if (selected == ((current & bit) != 0)) return;
                     var next = selected ? current | bit : current & ~bit;
-                    setValue(field, next.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    setValue(field, next.ToString(CultureInfo.InvariantCulture));
                     onRebuild();
-                }
-                check.Checked += (_, _) => Changed(true);
-                check.Unchecked += (_, _) => Changed(false);
+                };
                 list.Children.Add(check);
             }
             var bitmask = new TextBox
@@ -106,8 +113,8 @@ internal static class RecordEditorDialog
             };
             bitmask.TextChanged += (_, _) =>
             {
-                if (!isRendering() && !string.Equals(bitmask.Text, SectionsViewModel.ReadFieldValue(record, field), StringComparison.Ordinal))
-                    setValue(field, bitmask.Text);
+                if (!isRendering() && !string.Equals(bitmask.Text ?? "", SectionsViewModel.ReadFieldValue(record, field), StringComparison.Ordinal))
+                    setValue(field, bitmask.Text ?? "");
             };
             list.Children.Add(new Expander
             {
@@ -133,21 +140,21 @@ internal static class RecordEditorDialog
                     IsChecked = values.Contains(choice.Value),
                     IsEnabled = !field.ReadOnly
                 };
-                void Changed(bool selected)
+                check.IsCheckedChanged += (_, _) =>
                 {
                     if (isRendering()) return;
+                    var selected = check.IsChecked == true;
                     var current = SectionsViewModel.ReadFieldList(record, field).ToHashSet(StringComparer.Ordinal);
                     if (selected == current.Contains(choice.Value)) return;
                     if (selected) current.Add(choice.Value); else current.Remove(choice.Value);
                     setValue(field, current.ToArray());
-                }
-                check.Checked += (_, _) => Changed(true);
-                check.Unchecked += (_, _) => Changed(false);
+                };
                 list.Children.Add(check);
             }
             if (field.Path == "roles" && values.Contains("admin"))
             {
                 var migrate = new Button { Content = i18n.Text("Replace legacy admin role with moderator") };
+                migrate.Classes.Add("ultra-secondary");
                 migrate.Click += (_, _) =>
                 {
                     setValue(field, SectionsViewModel.ReadFieldList(record, field)
@@ -166,17 +173,18 @@ internal static class RecordEditorDialog
             var text = new TextBox
             {
                 Text = isList ? string.Join('\n', SectionsViewModel.ReadFieldList(record, field)) : SectionsViewModel.ReadFieldValue(record, field),
-                PlaceholderText = field.Placeholder,
+                Watermark = field.Placeholder,
                 IsReadOnly = field.ReadOnly,
                 AcceptsReturn = isList,
                 TextWrapping = isList ? TextWrapping.NoWrap : TextWrapping.Wrap,
                 MinHeight = isList ? 110 : 32
             };
-            if (isList) text.FontFamily = new FontFamily("Consolas");
+            if (isList) text.FontFamily = MonoFont;
             text.TextChanged += (_, _) =>
             {
                 if (isRendering()) return;
-                var normalized = DisplayFormatters.NormalizeLineEndings(text.Text);
+                var rawText = text.Text ?? "";
+                var normalized = DisplayFormatters.NormalizeLineEndings(rawText);
                 if (isList)
                 {
                     var current = string.Join('\n', SectionsViewModel.ReadFieldList(record, field));
@@ -187,7 +195,7 @@ internal static class RecordEditorDialog
                 {
                     var current = DisplayFormatters.NormalizeLineEndings(SectionsViewModel.ReadFieldValue(record, field));
                     if (!string.Equals(normalized, current, StringComparison.Ordinal))
-                        setValue(field, text.Text);
+                        setValue(field, rawText);
                 }
             };
             panel.Children.Add(text);
@@ -195,17 +203,20 @@ internal static class RecordEditorDialog
 
         if (!string.IsNullOrEmpty(field.Hint))
         {
-            panel.Children.Add(new TextBlock
+            var hint = new TextBlock
             {
                 Text = i18n.Text(field.Hint),
-                Style = (Style)Application.Current.Resources["UltraMutedText"]
-            });
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap
+            };
+            hint.Classes.Add("ultra-muted");
+            panel.Children.Add(hint);
         }
         return panel;
     }
 
     public static async Task<bool> ShowAsync(
-        XamlRoot xamlRoot,
+        Window owner,
         SectionsViewModel sections,
         string section,
         ConfigurationRecordRow? existingRow = null)
@@ -221,18 +232,19 @@ internal static class RecordEditorDialog
         var rawSecret = "";
         var generatedSecret = "";
 
-        var formHost = new StackPanel { Spacing = 16 };
-        var errorText = new TextBlock
+        var formHost = new StackPanel { Spacing = 14 };
+        var inlineError = new TextBlock
         {
-            Foreground = Brush("UltraDangerBrush"),
             TextWrapping = TextWrapping.Wrap,
-            Visibility = Visibility.Collapsed
+            IsVisible = false,
+            FontSize = 12
         };
+        inlineError.Bind(TextBlock.ForegroundProperty, inlineError.GetResourceObservable("UltraDangerBrush"));
 
         void ClearError()
         {
-            errorText.Text = "";
-            errorText.Visibility = Visibility.Collapsed;
+            inlineError.Text = "";
+            inlineError.IsVisible = false;
         }
 
         void Rebuild()
@@ -255,8 +267,8 @@ internal static class RecordEditorDialog
                 {
                     formHost.Children.Add(BuildConversationPicker(i18n, sections, draft, ClearError, Rebuild, msg =>
                     {
-                        errorText.Text = msg;
-                        errorText.Visibility = Visibility.Visible;
+                        inlineError.Text = msg;
+                        inlineError.IsVisible = true;
                     }));
                 }
 
@@ -264,13 +276,13 @@ internal static class RecordEditorDialog
                     .Where(field => section != "connections" || field.Path != "type")
                     .ToList();
 
-                var grid = new Grid { ColumnSpacing = 16, RowSpacing = 14 };
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                var grid = new Grid { ColumnSpacing = 14, RowSpacing = 12 };
+                grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+                grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
 
                 for (var index = 0; index < fields.Count; index++)
                 {
-                    if (index % 2 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    if (index % 2 == 0) grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
                     var control = CreateFieldControl(
                         i18n,
                         draft,
@@ -285,8 +297,8 @@ internal static class RecordEditorDialog
                             }
                             catch (Exception ex)
                             {
-                                errorText.Text = i18n.Text(ex.Message);
-                                errorText.Visibility = Visibility.Visible;
+                                inlineError.Text = i18n.Text(ex.Message);
+                                inlineError.IsVisible = true;
                             }
                         },
                         Rebuild);
@@ -317,58 +329,46 @@ internal static class RecordEditorDialog
 
         Rebuild();
 
-        var root = new StackPanel { Spacing = 14, MinWidth = 580 };
+        var root = new StackPanel { Spacing = 12, MinWidth = 580 };
         root.Children.Add(formHost);
-        root.Children.Add(errorText);
+        root.Children.Add(inlineError);
 
-        var dialog = new ContentDialog
+        var scroll = new ScrollViewer
         {
-            Title = i18n.Text(GetDialogTitle(section, isEdit)),
-            Content = new ScrollViewer
-            {
-                MaxHeight = 580,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = root
-            },
-            PrimaryButtonText = i18n.Text(isEdit ? "Save changes" : "Create and save"),
-            SecondaryButtonText = i18n.Text("Stage in draft"),
-            CloseButtonText = i18n.Text("Cancel"),
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = xamlRoot
+            MaxHeight = 560,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = root
         };
-        dialog.Resources["ContentDialogMinWidth"] = 620d;
-        dialog.Resources["ContentDialogMaxWidth"] = 780d;
 
-        async void HandleCommit(ContentDialogButtonClickEventArgs args, bool saveNow)
-        {
-            var deferral = args.GetDeferral();
-            ClearError();
-            try
+        var result = await ModalDialog.ShowCustomAsync(
+            owner,
+            i18n.Text(GetDialogTitle(section, isEdit)),
+            scroll,
+            i18n.Text(isEdit ? "Save changes" : "Create and save"),
+            i18n.Text("Stage in draft"),
+            i18n.Text("Cancel"),
+            async isPrimary =>
             {
-                var effectiveSecret = !string.IsNullOrEmpty(generatedSecret) ? generatedSecret : rawSecret;
-                await sections.CommitRecordModalAsync(section, draft, existingRow, effectiveSecret, generateRandom: false, saveNow: saveNow);
-            }
-            catch (Exception ex)
-            {
-                errorText.Text = i18n.Text(ex.Message);
-                errorText.Visibility = Visibility.Visible;
-                args.Cancel = true;
-            }
-            finally
-            {
-                deferral.Complete();
-            }
-        }
+                ClearError();
+                try
+                {
+                    var effectiveSecret = !string.IsNullOrEmpty(generatedSecret) ? generatedSecret : rawSecret;
+                    await sections.CommitRecordModalAsync(section, draft, existingRow, effectiveSecret, generateRandom: false, saveNow: isPrimary);
+                    return null;
+                }
+                catch (Exception ex)
+                {
+                    return i18n.Text(ex.Message);
+                }
+            },
+            minWidth: 640,
+            maxWidth: 800);
 
-        dialog.PrimaryButtonClick += (_, args) => HandleCommit(args, saveNow: true);
-        dialog.SecondaryButtonClick += (_, args) => HandleCommit(args, saveNow: false);
-
-        var result = await dialog.ShowAsync();
-        return result is ContentDialogResult.Primary or ContentDialogResult.Secondary;
+        return result is ModalResult.Primary or ModalResult.Secondary;
     }
 
-    private static FrameworkElement BuildProtocolPicker(
+    private static Control BuildProtocolPicker(
         LocalizationService i18n,
         SectionsViewModel sections,
         JsonObject draft,
@@ -380,12 +380,13 @@ internal static class RecordEditorDialog
         container.Children.Add(new TextBlock
         {
             Text = i18n.Text("Select adapter protocol"),
-            FontWeight = FontWeights.SemiBold
+            FontWeight = FontWeight.SemiBold,
+            FontSize = 12
         });
 
-        var cards = new Grid { ColumnSpacing = 12, RowSpacing = 10 };
-        cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var cards = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
+        cards.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+        cards.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
 
         var protocols = new (string Id, string Title, string Subtitle)[]
         {
@@ -396,19 +397,19 @@ internal static class RecordEditorDialog
 
         for (var i = 0; i < protocols.Length; i++)
         {
-            if (i % 2 == 0) cards.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            if (i % 2 == 0) cards.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             var proto = protocols[i];
             var active = string.Equals(currentType, proto.Id, StringComparison.Ordinal);
 
             var topRow = new Grid { ColumnSpacing = 8 };
-            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            topRow.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+            topRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
 
             var title = new TextBlock
             {
                 Text = i18n.Text(proto.Title),
-                FontSize = 15,
-                FontWeight = FontWeights.SemiBold,
+                FontSize = 14,
+                FontWeight = FontWeight.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(title, 0);
@@ -419,7 +420,7 @@ internal static class RecordEditorDialog
             {
                 Background = Brush(active ? "UltraSurfaceBrush" : "UltraRaisedBrush"),
                 CornerRadius = new CornerRadius(5),
-                Padding = new Thickness(7, 2, 7, 2),
+                Padding = new Thickness(7, 2),
                 Child = new TextBlock { Text = proto.Id, FontSize = 11 }
             });
             if (active)
@@ -428,34 +429,36 @@ internal static class RecordEditorDialog
                 {
                     Background = Brush("UltraAccentBrush"),
                     CornerRadius = new CornerRadius(5),
-                    Padding = new Thickness(7, 2, 7, 2),
+                    Padding = new Thickness(7, 2),
                     Child = new TextBlock
                     {
                         Text = i18n.Text("Selected"),
                         Foreground = Brush("UltraAccentInkBrush"),
                         FontSize = 11,
-                        FontWeight = FontWeights.SemiBold
+                        FontWeight = FontWeight.SemiBold
                     }
                 });
             }
             Grid.SetColumn(badgeStack, 1);
             topRow.Children.Add(badgeStack);
 
-            var cardBody = new StackPanel { Spacing = 6 };
+            var cardBody = new StackPanel { Spacing = 5 };
             cardBody.Children.Add(topRow);
-            cardBody.Children.Add(new TextBlock
+            var subtitle = new TextBlock
             {
                 Text = i18n.Text(proto.Subtitle),
-                Style = (Style)Application.Current.Resources["UltraMutedText"],
+                FontSize = 12,
                 TextWrapping = TextWrapping.Wrap
-            });
+            };
+            subtitle.Classes.Add("ultra-muted");
+            cardBody.Children.Add(subtitle);
 
             var button = new Button
             {
                 Content = cardBody,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(14, 12, 14, 12),
+                Padding = new Thickness(12, 10),
                 CornerRadius = new CornerRadius(10),
                 Background = Brush(active ? "UltraAccentSoftBrush" : "UltraSurfaceBrush"),
                 BorderBrush = Brush(active ? "UltraAccentBrush" : "UltraBorderBrush"),
@@ -477,16 +480,19 @@ internal static class RecordEditorDialog
         container.Children.Add(cards);
         if (persisted)
         {
-            container.Children.Add(new TextBlock
+            var note = new TextBlock
             {
                 Text = i18n.Text("Adapter protocol cannot be changed after creation."),
-                Style = (Style)Application.Current.Resources["UltraMutedText"]
-            });
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap
+            };
+            note.Classes.Add("ultra-muted");
+            container.Children.Add(note);
         }
         return container;
     }
 
-    private static FrameworkElement BuildConversationPicker(
+    private static Control BuildConversationPicker(
         LocalizationService i18n,
         SectionsViewModel sections,
         JsonObject draft,
@@ -501,19 +507,24 @@ internal static class RecordEditorDialog
 
         var picker = new ComboBox
         {
-            Header = i18n.Text("Received conversations"),
             ItemsSource = items,
-            DisplayMemberPath = "Label",
+            ItemTemplate = new FuncDataTemplate<ObservedConversationChoice>((item, _) => new TextBlock
+            {
+                Text = item?.Label ?? "",
+                TextWrapping = TextWrapping.Wrap
+            }),
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         if (items.Length > 0) picker.SelectedIndex = 0;
 
         var refreshBtn = new Button { Content = i18n.Text("Refresh discovery") };
+        refreshBtn.Classes.Add("ultra-secondary");
         var applyBtn = new Button
         {
             Content = i18n.Text("Use selected address"),
             IsEnabled = items.Length > 0
         };
+        applyBtn.Classes.Add("ultra-secondary");
 
         refreshBtn.Click += async (_, _) =>
         {
@@ -554,33 +565,31 @@ internal static class RecordEditorDialog
         buttons.Children.Add(refreshBtn);
         buttons.Children.Add(applyBtn);
 
+        var statusText = new TextBlock
+        {
+            Text = i18n.Text(sections.ConversationStatus),
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap
+        };
+        statusText.Classes.Add("ultra-muted");
+
         var body = new StackPanel { Spacing = 8 };
         body.Children.Add(new TextBlock
         {
             Text = i18n.Text("Use a received conversation"),
-            FontWeight = FontWeights.SemiBold
+            FontWeight = FontWeight.SemiBold,
+            FontSize = 13
         });
-        body.Children.Add(new TextBlock
-        {
-            Text = i18n.Text(sections.ConversationStatus),
-            Style = (Style)Application.Current.Resources["UltraMutedText"],
-            TextWrapping = TextWrapping.Wrap
-        });
-        body.Children.Add(picker);
+        body.Children.Add(statusText);
+        body.Children.Add(ModalDialog.LabeledControl(i18n.Text("Received conversations"), picker));
         body.Children.Add(buttons);
 
-        return new Border
-        {
-            Background = Brush("UltraRaisedBrush"),
-            BorderBrush = Brush("UltraBorderBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(12),
-            Child = body
-        };
+        var card = new Border { Child = body };
+        card.Classes.Add("ultra-subcard");
+        return card;
     }
 
-    private static FrameworkElement BuildQuickSecretCard(
+    private static Control BuildQuickSecretCard(
         LocalizationService i18n,
         string section,
         JsonObject draft,
@@ -595,29 +604,32 @@ internal static class RecordEditorDialog
         var isDiscord = string.Equals(connType, "discord", StringComparison.Ordinal);
         var hideGen = isOfficial || isDiscord;
 
-        var passwordBox = new PasswordBox
+        var passwordBox = new TextBox
         {
-            PlaceholderText = i18n.Text(isOfficial
+            PasswordChar = '●',
+            Watermark = i18n.Text(isOfficial
                 ? "Paste official AppSecret (32+ chars, optional)"
                 : isDiscord
                     ? "Paste Discord Bot Token (32+ chars, optional)"
                     : "Paste custom secret (32+ chars, optional)"),
-            Password = getRawSecret()
+            Text = getRawSecret()
         };
 
         var generatedBox = new TextBox
         {
             Text = getGeneratedSecret(),
             IsReadOnly = true,
-            FontFamily = new FontFamily("Consolas")
+            FontFamily = MonoFont
         };
         var copyBtn = new Button { Content = i18n.Text("Copy token") };
+        copyBtn.Classes.Add("ultra-secondary");
         var clearBtn = new Button { Content = i18n.Text("Clear") };
+        clearBtn.Classes.Add("ultra-secondary");
 
         var generatedRow = new Grid { ColumnSpacing = 8 };
-        generatedRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        generatedRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        generatedRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        generatedRow.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+        generatedRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+        generatedRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
         Grid.SetColumn(generatedBox, 0);
         Grid.SetColumn(copyBtn, 1);
         Grid.SetColumn(clearBtn, 2);
@@ -625,38 +637,40 @@ internal static class RecordEditorDialog
         generatedRow.Children.Add(copyBtn);
         generatedRow.Children.Add(clearBtn);
 
+        var generatedHint = new TextBlock
+        {
+            Text = i18n.Text("Generated token (copy this for your plugin or OneBot client; saving writes it to secrets/):"),
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap
+        };
+        generatedHint.Classes.Add("ultra-muted");
+
         var generatedPanel = new StackPanel
         {
             Spacing = 6,
-            Visibility = string.IsNullOrEmpty(getGeneratedSecret()) ? Visibility.Collapsed : Visibility.Visible
+            IsVisible = !string.IsNullOrEmpty(getGeneratedSecret())
         };
-        generatedPanel.Children.Add(new TextBlock
-        {
-            Text = i18n.Text("Generated token (copy this for your plugin or OneBot client; saving writes it to secrets/):"),
-            Style = (Style)Application.Current.Resources["UltraMutedText"],
-            TextWrapping = TextWrapping.Wrap
-        });
+        generatedPanel.Children.Add(generatedHint);
         generatedPanel.Children.Add(generatedRow);
 
-        passwordBox.PasswordChanged += (_, _) =>
+        passwordBox.TextChanged += (_, _) =>
         {
             if (isRendering()) return;
-            setRawSecret(passwordBox.Password);
-            if (!string.IsNullOrEmpty(passwordBox.Password))
+            var current = passwordBox.Text ?? "";
+            setRawSecret(current);
+            if (!string.IsNullOrEmpty(current))
             {
                 setGeneratedSecret("");
                 generatedBox.Text = "";
-                generatedPanel.Visibility = Visibility.Collapsed;
+                generatedPanel.IsVisible = false;
             }
         };
 
-        copyBtn.Click += (_, _) =>
+        copyBtn.Click += async (_, _) =>
         {
             var token = getGeneratedSecret();
             if (string.IsNullOrEmpty(token)) return;
-            var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
-            package.SetText(token);
-            Clipboard.SetContent(package);
+            await ModalDialog.CopyTextAsync(copyBtn, token);
             copyBtn.Content = i18n.Text("Copied");
         };
 
@@ -664,61 +678,60 @@ internal static class RecordEditorDialog
         {
             setGeneratedSecret("");
             generatedBox.Text = "";
-            generatedPanel.Visibility = Visibility.Collapsed;
+            generatedPanel.IsVisible = false;
         };
 
         var inputRow = new Grid { ColumnSpacing = 8 };
-        inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        inputRow.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
         if (!hideGen)
-            inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            inputRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
         Grid.SetColumn(passwordBox, 0);
         inputRow.Children.Add(passwordBox);
 
         if (!hideGen)
         {
             var genBtn = new Button { Content = i18n.Text("Generate random token") };
+            genBtn.Classes.Add("ultra-secondary");
             genBtn.Click += (_, _) =>
             {
-                var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
+                var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
                 setRawSecret("");
-                passwordBox.Password = "";
+                passwordBox.Text = "";
                 setGeneratedSecret(token);
                 generatedBox.Text = token;
                 copyBtn.Content = i18n.Text("Copy token");
-                generatedPanel.Visibility = Visibility.Visible;
+                generatedPanel.IsVisible = true;
             };
             Grid.SetColumn(genBtn, 1);
             inputRow.Children.Add(genBtn);
         }
 
-        var body = new StackPanel { Spacing = 8 };
-        body.Children.Add(new TextBlock
-        {
-            Text = i18n.Text("Quick credential setup"),
-            FontWeight = FontWeights.SemiBold
-        });
-        body.Children.Add(new TextBlock
+        var subtitle = new TextBlock
         {
             Text = i18n.Text(isOfficial
                 ? "Enter the AppSecret here to write it automatically to Core secrets/ on save, or leave blank to use an existing reference above."
                 : isDiscord
                     ? "Enter the Discord Bot Token here to write it automatically to Core secrets/ on save, or leave blank to keep the reference above."
                     : "Enter a secret or click Generate to write it automatically to Core secrets/ on save, or leave blank to keep the reference above."),
-            Style = (Style)Application.Current.Resources["UltraMutedText"],
+            FontSize = 11,
             TextWrapping = TextWrapping.Wrap
+        };
+        subtitle.Classes.Add("ultra-muted");
+
+        var body = new StackPanel { Spacing = 8 };
+        body.Children.Add(new TextBlock
+        {
+            Text = i18n.Text("Quick credential setup"),
+            FontWeight = FontWeight.SemiBold,
+            FontSize = 13
         });
+        body.Children.Add(subtitle);
         body.Children.Add(inputRow);
         body.Children.Add(generatedPanel);
 
-        return new Border
-        {
-            Background = Brush("UltraRaisedBrush"),
-            BorderBrush = Brush("UltraBorderBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(12),
-            Child = body
-        };
+        var card = new Border { Child = body };
+        card.Classes.Add("ultra-subcard");
+        return card;
     }
 
     private static string GetDialogTitle(string section, bool isEdit) => (section, isEdit) switch
@@ -727,6 +740,8 @@ internal static class RecordEditorDialog
         ("nodes", true) => "Edit game server",
         ("connections", false) => "Add bot adapter",
         ("connections", true) => "Edit bot adapter",
+        ("server_groups", false) => "Add server group",
+        ("server_groups", true) => "Edit server group",
         ("routes", false) => "Add message route",
         ("routes", true) => "Edit message route",
         ("commands", false) => "Add conversation command",
@@ -736,5 +751,10 @@ internal static class RecordEditorDialog
         _ => isEdit ? "Edit record" : "Add record"
     };
 
-    private static Brush Brush(string key) => (Brush)Application.Current.Resources[key];
+    private static IBrush Brush(string key) =>
+        Application.Current is { } app
+        && app.TryFindResource(key, app.ActualThemeVariant, out var value)
+        && value is IBrush brush
+            ? brush
+            : Brushes.Transparent;
 }

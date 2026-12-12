@@ -1,0 +1,221 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:models="using:shitbotteam.ultra.desktop.Models"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.GroupsPage"
+    x:DataType="vm:GroupsViewModel"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <!-- Header -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{loc:Tr 'Server groups &amp; isolation'}" Classes="ultra-page-title" />
+                    <TextBlock
+                        Text="{loc:Tr 'Manage server groups, isolated blacklists, binding policies, command health checks, and simulation.'}"
+                        Classes="ultra-muted" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                    <Button
+                        Content="{loc:Tr 'Edit in sections'}"
+                        Click="OnOpenSectionsClicked"
+                        Classes="ultra-secondary" />
+                    <Button
+                        Content="{loc:Tr 'Refresh'}"
+                        Click="OnRefreshClicked"
+                        IsEnabled="{Binding CanEdit}"
+                        Classes="ultra-primary" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Status Banner -->
+            <Border Classes="ultra-card" Padding="14,10">
+                <TextBlock Text="{Binding StatusMessage}" FontWeight="Medium" TextWrapping="Wrap" />
+            </Border>
+
+            <Grid ColumnDefinitions="300,*" ColumnSpacing="16">
+                <!-- Left: Server Group List + Isolation Summary -->
+                <Border Classes="ultra-card">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="{loc:Tr 'Server groups'}" Classes="ultra-section-title" />
+                        <ListBox
+                            ItemsSource="{Binding Groups}"
+                            SelectedItem="{Binding SelectedGroup, Mode=TwoWay}"
+                            MinHeight="240"
+                            MaxHeight="420">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ServerGroupDetail">
+                                    <StackPanel Spacing="3" Margin="4,6">
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SummaryLine}" Classes="ultra-muted" FontSize="11" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <Border IsVisible="{Binding HasSelectedGroup}" Classes="ultra-subcard">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{loc:Tr 'Group isolation policy'}" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock Text="{Binding SelectedGroupSummary}" Classes="ultra-muted" FontSize="12" />
+                                <TextBlock Text="{Binding SelectedGroupPolicySummary}" Classes="ultra-muted" FontSize="12" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Right: Isolated Blacklist + Command Diagnostics & Simulation -->
+                <StackPanel Grid.Column="1" Spacing="16">
+                    <!-- Blacklist Card -->
+                    <Border Classes="ultra-card">
+                        <StackPanel Spacing="14">
+                            <TextBlock Text="{loc:Tr 'Isolated blacklist'}" Classes="ultra-section-title" />
+
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                                <TextBox
+                                    Text="{Binding BlacklistPlayerName, Mode=TwoWay}"
+                                    Watermark="{loc:Tr 'Player name'}"
+                                    IsEnabled="{Binding CanEdit}" />
+                                <TextBox
+                                    Grid.Column="1"
+                                    Text="{Binding BlacklistPlayerUuid, Mode=TwoWay}"
+                                    Watermark="{loc:Tr 'Player UUID (optional)'}"
+                                    IsEnabled="{Binding CanEdit}" />
+                                <TextBox
+                                    Grid.Column="2"
+                                    Text="{Binding BlacklistReason, Mode=TwoWay}"
+                                    Watermark="{loc:Tr 'Reason (optional)'}"
+                                    IsEnabled="{Binding CanEdit}" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <CheckBox
+                                    Content="{loc:Tr 'Kick online player immediately'}"
+                                    IsChecked="{Binding BlacklistKick, Mode=TwoWay}"
+                                    IsEnabled="{Binding CanEdit}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                    <Button
+                                        Content="{loc:Tr 'Remove selected'}"
+                                        Click="OnRemoveBlacklistClicked"
+                                        IsEnabled="{Binding CanEdit}"
+                                        Classes="ultra-danger" />
+                                    <Button
+                                        Content="{loc:Tr 'Add to blacklist'}"
+                                        Click="OnAddBlacklistClicked"
+                                        IsEnabled="{Binding CanEdit}"
+                                        Classes="ultra-primary" />
+                                </StackPanel>
+                            </Grid>
+
+                            <ListBox
+                                ItemsSource="{Binding Blacklist}"
+                                SelectedItem="{Binding SelectedBlacklist, Mode=TwoWay}"
+                                IsVisible="{Binding HasBlacklist}"
+                                MaxHeight="240">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:BlacklistEntry">
+                                        <Grid ColumnDefinitions="*,Auto" Margin="4,6" ColumnSpacing="12">
+                                            <StackPanel Spacing="2">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding PlayerName}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding PlayerUuid}" Classes="ultra-muted" FontSize="11" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding ReasonDisplay}" Classes="ultra-muted" FontSize="12" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding CreatedDisplay}" Classes="ultra-muted" FontSize="11" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="{loc:Tr 'No players are blacklisted in this group.'}" Classes="ultra-muted" IsVisible="{Binding NoBlacklist}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Command Health & Dry-Run Simulator Card -->
+                    <Border Classes="ultra-card">
+                        <StackPanel Spacing="14">
+                            <TextBlock Text="{loc:Tr 'Command health &amp; simulator'}" Classes="ultra-section-title" />
+
+                            <ItemsControl ItemsSource="{Binding Diagnostics}" IsVisible="{Binding HasDiagnostics}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:CommandDiagnostic">
+                                        <Border Classes="ultra-subcard" Padding="12,9" Margin="0,0,0,6">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Text="{Binding Command}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding DetailDisplay}" Classes="ultra-muted" FontSize="12" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <Border Background="{DynamicResource UltraSuccessSoftBrush}" CornerRadius="6" Padding="9,3" IsVisible="{Binding Healthy}">
+                                                        <TextBlock Text="{Binding StateLabel}" Foreground="{DynamicResource UltraSuccessBrush}" FontSize="11" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <Border Background="{DynamicResource UltraWarningSoftBrush}" CornerRadius="6" Padding="9,3" IsVisible="{Binding HasIssues}">
+                                                        <TextBlock Text="{Binding StateLabel}" Foreground="{DynamicResource UltraWarningBrush}" FontSize="11" FontWeight="SemiBold" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{loc:Tr 'No commands matched this server group.'}" Classes="ultra-muted" IsVisible="{Binding NoDiagnostics}" />
+
+                            <Border Classes="ultra-subcard">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="{loc:Tr 'Dry-run command simulator'}" FontWeight="SemiBold" FontSize="13" />
+                                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                                        <TextBox
+                                            Text="{Binding SimCommand, Mode=TwoWay}"
+                                            Watermark="{loc:Tr 'Command trigger (without /)'}" />
+                                        <TextBox
+                                            Grid.Column="1"
+                                            Text="{Binding SimNodeId, Mode=TwoWay}"
+                                            Watermark="{loc:Tr 'Target node ID (optional)'}" />
+                                        <TextBox
+                                            Grid.Column="2"
+                                            Text="{Binding SimRouteId, Mode=TwoWay}"
+                                            Watermark="{loc:Tr 'Route ID (optional)'}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto,2*,Auto" ColumnSpacing="10">
+                                        <TextBox
+                                            Text="{Binding SimUserId, Mode=TwoWay}"
+                                            Watermark="{loc:Tr 'Caller ID'}" />
+                                        <ComboBox
+                                            Grid.Column="1"
+                                            ItemsSource="{Binding RoleChoices}"
+                                            SelectedValueBinding="{CompiledBinding Id, DataType=models:IdentityOption}"
+                                            SelectedValue="{Binding SimRole, Mode=TwoWay}"
+                                            MinWidth="130">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="models:IdentityOption">
+                                                    <TextBlock Text="{Binding Label}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <TextBox
+                                            Grid.Column="2"
+                                            Text="{Binding SimArgs, Mode=TwoWay}"
+                                            Watermark="{loc:Tr 'Arguments (space-separated)'}" />
+                                        <Button
+                                            Grid.Column="3"
+                                            Content="{loc:Tr 'Simulate'}"
+                                            Click="OnSimulateClicked"
+                                            IsEnabled="{Binding CanEdit}"
+                                            Classes="ultra-primary" />
+                                    </Grid>
+                                    <SelectableTextBlock
+                                        IsVisible="{Binding HasSimResult}"
+                                        Text="{Binding SimResultText}"
+                                        FontWeight="Medium"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

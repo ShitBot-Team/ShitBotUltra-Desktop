@@ -1,0 +1,189 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:models="using:shitbotteam.ultra.desktop.Models"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.PlayersPage"
+    x:DataType="vm:PlayersViewModel"
+    IsEnabled="{Binding CanEdit}"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr 'Players and inventory'}" Classes="ultra-page-title" />
+                <TextBlock x:Name="StatusBannerText" Classes="ultra-muted" />
+            </StackPanel>
+
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="{loc:Tr 'Player records'}" Classes="ultra-section-title" />
+
+                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Game network'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding Networks}"
+                                SelectedItem="{Binding SelectedNetwork, Mode=TwoWay}"
+                                SelectionChanged="OnNetworkChanged"
+                                HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ManagementNetwork">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Filter current page'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox
+                                Text="{Binding Filter, Mode=TwoWay}"
+                                Watermark="{loc:Tr 'Player name or server'}" />
+                        </StackPanel>
+
+                        <CheckBox
+                            Grid.Column="2"
+                            Content="{loc:Tr 'Online only'}"
+                            IsChecked="{Binding OnlineOnly, Mode=TwoWay}"
+                            IsCheckedChanged="OnOnlineChanged"
+                            VerticalAlignment="Bottom" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Refresh'}" Click="OnRefresh" Classes="ultra-secondary" />
+                        <Button Content="{loc:Tr 'Export current page'}" Click="OnExport" Classes="ultra-secondary" />
+                    </StackPanel>
+
+                    <ListBox
+                        ItemsSource="{Binding Players}"
+                        SelectedItem="{Binding SelectedPlayer, Mode=TwoWay}"
+                        MaxHeight="400">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:PlayerListRow">
+                                <Grid ColumnDefinitions="Auto,2*,*,*,1.5*" ColumnSpacing="14" Margin="4,6" ToolTip.Tip="{Binding Uuid}">
+                                    <Border Width="34" Height="34" CornerRadius="8" Background="{DynamicResource UltraAccentSoftBrush}" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Avatar}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource UltraAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding ServerDisplay}" Classes="ultra-muted" FontSize="12" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                        <Border Background="{DynamicResource UltraSuccessSoftBrush}" CornerRadius="6" Padding="9,4" IsVisible="{Binding Online}">
+                                            <TextBlock Text="{Binding State}" Foreground="{DynamicResource UltraSuccessBrush}" FontSize="11" FontWeight="SemiBold" />
+                                        </Border>
+                                        <Border Background="{DynamicResource UltraRaisedBrush}" CornerRadius="6" Padding="9,4" IsVisible="{Binding IsOffline}">
+                                            <TextBlock Text="{Binding State}" Classes="ultra-muted" FontSize="11" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="3" Text="{Binding Played}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="4" Text="{Binding LastSeenDisplay}" Classes="ultra-muted" VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Previous'}" Click="OnPrevious" Classes="ultra-secondary" />
+                        <TextBlock x:Name="PageBannerText" VerticalAlignment="Center" Classes="ultra-muted" />
+                        <Button Content="{loc:Tr 'Next'}" Click="OnNext" Classes="ultra-secondary" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="{loc:Tr 'Saved inventory snapshot'}" Classes="ultra-section-title" />
+                    <TextBlock
+                        Text="{loc:Tr 'Select a player above or enter the exact name. Reading a saved snapshot does not collect a live inventory.'}"
+                        Classes="ultra-muted" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Player name'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding InventoryName, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Server'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding Servers}"
+                                SelectedItem="{Binding InventoryServer, Mode=TwoWay}"
+                                HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Read snapshot'}" Classes="ultra-primary" Click="OnInventory" />
+                        <Button Content="{loc:Tr 'Export snapshot'}" Click="OnExportInventory" Classes="ultra-secondary" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="12" IsVisible="{Binding HasInventory}">
+                        <Border Classes="ultra-subcard">
+                            <TextBlock Text="{Binding InventorySummary}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding InventoryItems}" IsVisible="{Binding ShowInventoryItems}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:InventoryItemRow">
+                                    <Border
+                                        Width="178"
+                                        Margin="0,0,10,10"
+                                        Padding="12,10"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource UltraRaisedBrush}"
+                                        BorderBrush="{DynamicResource UltraBorderBrush}"
+                                        BorderThickness="1">
+                                        <StackPanel Spacing="4">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding SlotLabel}" Classes="ultra-muted" FontSize="11" />
+                                                <Border
+                                                    Grid.Column="1"
+                                                    Background="{DynamicResource UltraAccentSoftBrush}"
+                                                    CornerRadius="5"
+                                                    Padding="6,2"
+                                                    IsVisible="{Binding HasCount}">
+                                                    <TextBlock Text="{Binding CountText}" Foreground="{DynamicResource UltraAccentBrush}" FontSize="11" FontWeight="SemiBold" />
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock
+                            Text="{loc:Tr 'The saved inventory snapshot contains no items.'}"
+                            Classes="ultra-muted"
+                            IsVisible="{Binding ShowEmptyInventory}" />
+
+                        <Expander
+                            Header="{loc:Tr 'Raw snapshot JSON'}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch">
+                            <TextBox
+                                Text="{Binding Inventory}"
+                                IsReadOnly="True"
+                                AcceptsReturn="True"
+                                TextWrapping="NoWrap"
+                                Classes="ultra-mono"
+                                MaxHeight="300" />
+                        </Expander>
+                    </StackPanel>
+
+                    <TextBlock
+                        Text="{loc:Tr 'Choose a player above and click Read snapshot to inspect saved items.'}"
+                        Classes="ultra-muted"
+                        IsVisible="{Binding NoInventory}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,74 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:svc="using:shitbotteam.ultra.desktop.Services"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.LogsPage"
+    x:DataType="vm:LogsViewModel"
+    Classes="ultra-root">
+
+    <Grid Margin="28" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="18">
+        <StackPanel Spacing="6">
+            <TextBlock Text="{loc:Tr 'Activity logs'}" Classes="ultra-page-title" />
+            <TextBlock
+                Text="{loc:Tr 'Desktop lifecycle and Core management-event summaries. Chat bodies and credentials are not stored.'}"
+                Classes="ultra-muted" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Classes="ultra-card">
+            <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="*,170" ColumnSpacing="12">
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="{loc:Tr 'Search activity'}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBox
+                            Text="{Binding FilterText, Mode=TwoWay}"
+                            Watermark="{loc:Tr 'Filter source or message'}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="5">
+                        <TextBlock Text="{loc:Tr 'Level'}" FontWeight="SemiBold" FontSize="12" />
+                        <ComboBox
+                            x:Name="LevelPicker"
+                            SelectionChanged="OnLevelChanged"
+                            HorizontalAlignment="Stretch">
+                            <ComboBoxItem Tag="All" Content="{loc:Tr 'All'}" />
+                            <ComboBoxItem Tag="Information" Content="{loc:Tr 'Information'}" />
+                            <ComboBoxItem Tag="Warning" Content="{loc:Tr 'Warning'}" />
+                            <ComboBoxItem Tag="Error" Content="{loc:Tr 'Error'}" />
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="{loc:Tr 'Open log folder'}" Command="{Binding OpenLogDirectoryCommand}" Classes="ultra-secondary" />
+                    <Button Content="{loc:Tr 'Clear view'}" Command="{Binding ClearViewCommand}" Classes="ultra-secondary" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" Classes="ultra-card">
+            <ListBox ItemsSource="{Binding FilteredEntries}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="svc:DesktopLogEntry">
+                        <Border Padding="8,10" BorderBrush="{DynamicResource UltraBorderBrush}" BorderThickness="0,0,0,1">
+                            <StackPanel Spacing="6">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                    <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraDangerBrush}" IsVisible="{Binding IsError}" VerticalAlignment="Center" />
+                                    <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraWarningBrush}" IsVisible="{Binding IsWarning}" VerticalAlignment="Center" />
+                                    <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraAccentBrush}" IsVisible="{Binding IsInfo}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Source}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <Border Grid.Column="2" Background="{DynamicResource UltraRaisedBrush}" Padding="8,2" CornerRadius="999" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding LevelDisplay}" Classes="ultra-muted" FontSize="11" />
+                                    </Border>
+                                </Grid>
+                                <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="18,0,0,0" />
+                                <TextBlock Text="{Binding TimeDisplay}" Classes="ultra-muted" FontSize="12" Margin="18,0,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <TextBlock Grid.Row="3" x:Name="StatusBannerText" Classes="ultra-muted" />
+    </Grid>
+</UserControl>

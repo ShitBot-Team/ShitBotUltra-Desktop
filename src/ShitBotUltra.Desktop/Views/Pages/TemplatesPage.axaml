@@ -1,0 +1,270 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:models="using:shitbotteam.ultra.desktop.Models"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.TemplatesPage"
+    x:DataType="vm:TemplatesViewModel"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <StackPanel Spacing="6">
+                <TextBlock Text="{loc:Tr 'Templates'}" Classes="ultra-page-title" />
+                <TextBlock Text="{loc:Tr 'Import, edit and preview templates through Core. Publishing is a separate action.'}" Classes="ultra-muted" />
+                <TextBlock x:Name="StatusBannerText" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Headless Browser Management Card -->
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{loc:Tr 'Headless browser (ChromeHeadlessShell)'}" Classes="ultra-section-title" />
+                    <TextBlock x:Name="BrowserStatusBannerText" TextWrapping="Wrap" />
+                    <SelectableTextBlock
+                        Text="{Binding ManagedBrowserSummary}"
+                        IsVisible="{Binding HasManagedBrowser}"
+                        Classes="ultra-muted"
+                        FontSize="12"
+                        TextWrapping="Wrap" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Download source'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding BrowserSources}"
+                                SelectedValueBinding="{CompiledBinding Id, DataType=models:IdentityOption}"
+                                SelectedValue="{Binding BrowserSource, Mode=TwoWay}"
+                                HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:IdentityOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="{loc:Tr 'Refresh status'}"
+                            Click="OnRefreshBrowser"
+                            IsEnabled="{Binding CanProbeBrowser}"
+                            VerticalAlignment="Bottom"
+                            Classes="ultra-secondary" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding ShowBrowserVersionPicker}">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'ChromeHeadlessShell version (blank = latest Stable)'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding BrowserVersions}"
+                                SelectedValueBinding="{CompiledBinding Version, DataType=models:BrowserVersionOption}"
+                                SelectedValue="{Binding SelectedBrowserVersion, Mode=TwoWay}"
+                                HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:BrowserVersionOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="{loc:Tr 'Fetch versions'}"
+                            Click="OnLoadBrowserVersions"
+                            IsEnabled="{Binding CanProbeBrowser}"
+                            VerticalAlignment="Bottom"
+                            Classes="ultra-secondary" />
+                    </Grid>
+
+                    <StackPanel Spacing="10" IsVisible="{Binding IsCustomBrowserSource}">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Custom HTTPS ZIP URL'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding CustomBrowserUrl, Mode=TwoWay}" Watermark="https://..." />
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Expected SHA-256 (optional)'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding CustomBrowserSha256, Mode=TwoWay}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            Content="{loc:Tr 'Download &amp; enable'}"
+                            Click="OnDownloadBrowser"
+                            IsEnabled="{Binding CanStartBrowserDownload}"
+                            Classes="ultra-primary" />
+                        <Button
+                            Content="{loc:Tr 'Cancel download'}"
+                            Click="OnCancelBrowserDownload"
+                            IsEnabled="{Binding CanCancelBrowserDownload}"
+                            Classes="ultra-secondary" />
+                        <Button
+                            Content="{loc:Tr 'Uninstall managed browser'}"
+                            Click="OnUninstallBrowser"
+                            IsEnabled="{Binding CanUninstallBrowser}"
+                            Classes="ultra-danger" />
+                    </StackPanel>
+
+                    <ProgressBar
+                        Minimum="0"
+                        Maximum="100"
+                        Value="{Binding BrowserProgress}"
+                        IsIndeterminate="{Binding IsBrowserProgressIndeterminate}"
+                        IsVisible="{Binding IsBrowserDownloading}"
+                        Height="5" />
+                    <TextBlock x:Name="BrowserTaskBannerText" Classes="ultra-muted" TextWrapping="Wrap" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Local Chrome / Chromium executable path (optional override)'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding BrowserPathInput, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="{loc:Tr 'Probe CDP &amp; apply'}"
+                            Click="OnProbeApplyBrowser"
+                            IsEnabled="{Binding CanProbeBrowser}"
+                            VerticalAlignment="Bottom"
+                            Classes="ultra-secondary" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Templates Workspace -->
+            <StackPanel IsEnabled="{Binding CanEdit}" Spacing="16">
+                <Border Classes="ultra-card">
+                    <StackPanel Spacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="{loc:Tr 'Refresh list'}" Command="{Binding RefreshCommand}" Classes="ultra-secondary" />
+                            <Button Content="{loc:Tr 'Import ZIP'}" Click="OnImport" Classes="ultra-secondary" />
+                            <Button Content="{loc:Tr 'Load selected'}" Click="OnOpen" Classes="ultra-secondary" />
+                        </StackPanel>
+
+                        <ListBox ItemsSource="{Binding Templates}" MaxHeight="180" SelectionChanged="OnSelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TemplateRow">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="2,4">
+                                        <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraSuccessBrush}" IsVisible="{Binding IsPublished}" VerticalAlignment="Center" />
+                                        <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraBorderBrush}" IsVisible="{Binding IsUnpublished}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Id}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="2" Text="{Binding PublishedLabel}" Classes="ultra-muted" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock Text="{Binding TemplateHeading}" Classes="ultra-section-title" />
+                        <TextBlock Text="{Binding TemplateOverview}" IsVisible="{Binding HasOverview}" Classes="ultra-muted" TextWrapping="Wrap" />
+
+                        <Expander Header="{loc:Tr 'Versions, metadata and attribution'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <TextBox Text="{Binding Metadata}" IsReadOnly="True" AcceptsReturn="True" MinHeight="140" Classes="ultra-mono" />
+                        </Expander>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Content version'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding Versions}"
+                                SelectedValueBinding="{CompiledBinding Revision, DataType=vm:TemplateVersionOption}"
+                                SelectedValue="{Binding VersionRevision, Mode=TwoWay}"
+                                HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TemplateVersionOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="{loc:Tr 'Load version files'}" Click="OnLoadFiles" Classes="ultra-secondary" />
+                            <Button Content="{loc:Tr 'Publish version'}" Click="OnPublish" Classes="ultra-secondary" />
+                            <Button Content="{loc:Tr 'Restore built-in'}" Click="OnRestore" Classes="ultra-secondary" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="ultra-card">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="{loc:Tr 'Template files'}" Classes="ultra-section-title" />
+                        <ListBox ItemsSource="{Binding Files}" MaxHeight="160" SelectionChanged="OnFileSelected" />
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'File path (select a file above or enter a new path)'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding FilePath, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'File text'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding FileText, Mode=TwoWay}" AcceptsReturn="True" Classes="ultra-mono" Height="180" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="{loc:Tr 'Read file'}" Click="OnOpenFile" Classes="ultra-secondary" />
+                            <Button Content="{loc:Tr 'Save new draft'}" Click="OnSaveFile" Classes="ultra-secondary" />
+                            <Button Content="{loc:Tr 'Delete from new draft'}" Click="OnDeleteFile" Classes="ultra-secondary" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="ultra-card">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="{loc:Tr 'Default style'}" FontSize="19" FontWeight="SemiBold" />
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Theme JSON'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding Theme, Mode=TwoWay}" AcceptsReturn="True" Classes="ultra-mono" Height="90" />
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'CSS'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding Css, Mode=TwoWay}" AcceptsReturn="True" Classes="ultra-mono" Height="90" />
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Locale'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding Locale, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Button Content="{loc:Tr 'Save defaults'}" Click="OnDefaults" Classes="ultra-secondary" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="ultra-card">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="{loc:Tr 'Render preview'}" FontSize="19" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="5">
+                                <TextBlock Text="{loc:Tr 'Built-in data preset'}" FontWeight="SemiBold" FontSize="12" />
+                                <ComboBox
+                                    ItemsSource="{Binding ProviderPresets}"
+                                    SelectedValueBinding="{CompiledBinding Id, DataType=models:IdentityOption}"
+                                    SelectedValue="{Binding ProviderName, Mode=TwoWay}"
+                                    HorizontalAlignment="Stretch">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:IdentityOption">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="5">
+                                <TextBlock Text="{loc:Tr 'Provider name'}" FontWeight="SemiBold" FontSize="12" />
+                                <TextBox Text="{Binding ProviderName, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Provider request JSON'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding ProviderRequest, Mode=TwoWay}" AcceptsReturn="True" Height="90" Classes="ultra-mono" />
+                        </StackPanel>
+                        <Button Content="{loc:Tr 'Load provider data'}" Click="OnProvider" Classes="ultra-secondary" HorizontalAlignment="Left" />
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Preview data JSON'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding RenderData, Mode=TwoWay}" AcceptsReturn="True" Height="110" Classes="ultra-mono" />
+                        </StackPanel>
+                        <TextBlock
+                            Text="{loc:Tr 'Preview uses the selected saved content version and your current style draft. Save edited files before rendering or publishing.'}"
+                            Classes="ultra-muted" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="{loc:Tr 'Render preview'}" Click="OnRender" Classes="ultra-primary" />
+                            <Button Content="{loc:Tr 'Save preview image'}" Click="OnSavePreview" IsEnabled="{Binding HasPreview}" Classes="ultra-secondary" />
+                        </StackPanel>
+                        <Image x:Name="PreviewImage" Stretch="Uniform" MaxHeight="600" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

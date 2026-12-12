@@ -1,0 +1,143 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.UpdatesPage"
+    x:DataType="vm:UpdatesViewModel"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr 'Updates and about'}" Classes="ultra-page-title" />
+                <TextBlock
+                    Text="{loc:Tr 'Desktop and the connected Core host have separate update flows.'}"
+                    Classes="ultra-muted" />
+            </StackPanel>
+
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{loc:Tr 'Desktop application'}" Classes="ultra-section-title" />
+                    <TextBlock x:Name="DesktopVersionText" FontWeight="SemiBold" />
+                    <TextBlock x:Name="DesktopMessageText" TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            Content="{loc:Tr 'Check Desktop updates'}"
+                            Command="{Binding CheckDesktopCommand}"
+                            IsEnabled="{Binding CanCheckDesktop}"
+                            Classes="ultra-secondary" />
+                        <Button
+                            Content="{loc:Tr 'Download and verify'}"
+                            Command="{Binding DownloadDesktopCommand}"
+                            IsEnabled="{Binding CanDownloadDesktop}"
+                            Classes="ultra-secondary" />
+                        <Button
+                            Content="{loc:Tr 'Install and restart Desktop'}"
+                            Command="{Binding InstallDesktopCommand}"
+                            IsEnabled="{Binding CanInstallDesktop}"
+                            Classes="ultra-primary" />
+                    </StackPanel>
+
+                    <ProgressBar
+                        Minimum="0"
+                        Maximum="100"
+                        Value="{Binding DesktopProgress}"
+                        IsIndeterminate="{Binding DesktopProgressIndeterminate}"
+                        Height="5" />
+                    <TextBlock x:Name="DesktopStageText" Classes="ultra-muted" />
+                    <SelectableTextBlock Text="{Binding DesktopReleaseDetails}" TextWrapping="Wrap" />
+
+                    <Expander
+                        Header="{loc:Tr 'Verification and package details'}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        IsVisible="{Binding HasDesktopTech}">
+                        <SelectableTextBlock
+                            Text="{Binding DesktopTechnicalDetails}"
+                            Classes="ultra-mono ultra-muted"
+                            TextWrapping="Wrap"
+                            Margin="0,6,0,0" />
+                    </Expander>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            Content="{loc:Tr 'Open staged package'}"
+                            Command="{Binding OpenDesktopStagingCommand}"
+                            IsEnabled="{Binding CanInstallDesktop}"
+                            Classes="ultra-secondary" />
+                        <Button
+                            Content="{loc:Tr 'Discard staged package'}"
+                            Command="{Binding DiscardDesktopCommand}"
+                            IsEnabled="{Binding CanInstallDesktop}"
+                            Classes="ultra-secondary" />
+                    </StackPanel>
+
+                    <Expander Header="{loc:Tr 'Desktop release notes'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <TextBox
+                            Text="{Binding DesktopReleaseNotes}"
+                            IsReadOnly="True"
+                            AcceptsReturn="True"
+                            TextWrapping="Wrap"
+                            MaxHeight="280"
+                            Margin="0,6,0,0" />
+                    </Expander>
+
+                    <TextBlock
+                        Text="{loc:Tr 'Only a newer package for the current architecture and distribution can be installed. SHA-256, the complete manifest and every publish file are checked. Existing data, secrets and Desktop preferences are preserved.'}"
+                        Classes="ultra-muted"
+                        FontSize="12" />
+                </StackPanel>
+            </Border>
+
+            <Border Classes="ultra-card">
+                <StackPanel IsEnabled="{Binding CanEdit}" Spacing="12">
+                    <TextBlock Text="{loc:Tr 'Connected Core host'}" Classes="ultra-section-title" />
+                    <TextBlock
+                        Text="{loc:Tr 'These controls ask the connected Core host to manage its own installation. Desktop does not replace an attached Core service.'}"
+                        Classes="ultra-muted" />
+                    <TextBlock x:Name="HostMessageText" TextWrapping="Wrap" />
+                    <TextBlock x:Name="HostStatusText" TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Refresh status'}" Command="{Binding RefreshCommand}" Classes="ultra-secondary" />
+                        <Button Content="{loc:Tr 'Check host updates'}" Click="OnCheck" Classes="ultra-secondary" />
+                        <Button Content="{loc:Tr 'Install through host'}" Click="OnInstall" Classes="ultra-secondary" />
+                    </StackPanel>
+
+                    <SelectableTextBlock Text="{Binding ReleaseDetails}" TextWrapping="Wrap" />
+
+                    <Expander
+                        Header="{loc:Tr 'Verification and package details'}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        IsVisible="{Binding HasHostTech}">
+                        <SelectableTextBlock
+                            Text="{Binding HostTechnicalDetails}"
+                            Classes="ultra-mono ultra-muted"
+                            TextWrapping="Wrap"
+                            Margin="0,6,0,0" />
+                    </Expander>
+
+                    <Expander Header="{loc:Tr 'Host release notes'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <TextBox
+                            Text="{Binding ReleaseNotes}"
+                            IsReadOnly="True"
+                            AcceptsReturn="True"
+                            TextWrapping="Wrap"
+                            MaxHeight="280"
+                            Margin="0,6,0,0" />
+                    </Expander>
+
+                    <TextBlock
+                        Text="{loc:Tr 'A host handoff does not confirm installation. Refresh or reconnect to confirm the final version.'}"
+                        Classes="ultra-muted"
+                        FontSize="12" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="ShitBot-Team and contributors · AGPL-3.0-only" Classes="ultra-muted" FontSize="12" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

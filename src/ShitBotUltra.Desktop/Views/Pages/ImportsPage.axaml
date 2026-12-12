@@ -1,0 +1,143 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:models="using:shitbotteam.ultra.desktop.Models"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.ImportsPage"
+    x:DataType="vm:ImportsViewModel"
+    IsEnabled="{Binding CanEdit}"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr 'Whitelist import'}" Classes="ultra-page-title" />
+                <TextBlock
+                    Text="{loc:Tr 'Upload consistent ShitBot schema 7 or EasyBot SQLite copies. Select one to eight sources and preview conflicts before committing.'}"
+                    Classes="ultra-muted" />
+                <TextBlock x:Name="StatusBannerText" Classes="ultra-muted" />
+            </StackPanel>
+
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{loc:Tr 'Source copies and target networks'}" Classes="ultra-section-title" />
+                    <TextBlock x:Name="NetworksBannerText" Classes="ultra-muted" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Load sources'}" Click="OnRefresh" Classes="ultra-secondary" />
+                        <Button Content="{loc:Tr 'Upload SQLite'}" Click="OnUpload" Classes="ultra-secondary" />
+                        <Button Content="{loc:Tr 'Delete selected copy'}" Click="OnDelete" Classes="ultra-danger" />
+                    </StackPanel>
+
+                    <ListBox ItemsSource="{Binding Sources}" SelectionChanged="OnSourceSelected" MaxHeight="300">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ImportSourceRow">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="2,6">
+                                    <CheckBox Content="{Binding IncludeLabel}" IsChecked="{Binding Selected, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Description}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="2" Spacing="3">
+                                        <TextBlock Text="{Binding TargetNetworkLabel}" FontSize="11" Classes="ultra-muted" />
+                                        <ComboBox
+                                            ItemsSource="{Binding NetworkOptions}"
+                                            SelectedValueBinding="{CompiledBinding Id, DataType=models:ManagementNetwork}"
+                                            SelectedValue="{Binding NetworkId, Mode=TwoWay}"
+                                            MinWidth="180">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="models:ManagementNetwork">
+                                                    <TextBlock Text="{Binding Label}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Spacing="8">
+                        <CheckBox Content="{loc:Tr 'Also migrate player stats (if supported by source)'}" IsChecked="{Binding IncludeStats, Mode=TwoWay}" />
+                        <CheckBox Content="{loc:Tr 'Also migrate inventory snapshots (if supported by source)'}" IsChecked="{Binding IncludeInventories, Mode=TwoWay}" />
+                        <StackPanel Spacing="5" IsVisible="{Binding IncludeInventories}" MaxWidth="360" HorizontalAlignment="Left">
+                            <TextBlock Text="{loc:Tr 'Target server ID for inventory snapshots (optional)'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding TargetServerId, Mode=TwoWay}" Watermark="survival" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Button Content="{loc:Tr 'Generate preview'}" Click="OnPreview" Classes="ultra-primary" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{loc:Tr 'Import report'}" Classes="ultra-section-title" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Report ID'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding ReportIdInput, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="{loc:Tr 'Read report'}" Click="OnRead" VerticalAlignment="Bottom" Classes="ultra-secondary" />
+                    </Grid>
+
+                    <SelectableTextBlock x:Name="ReportSummaryBannerText" TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{loc:Tr 'Record state'}" FontSize="12" FontWeight="SemiBold" />
+                            <ComboBox
+                                ItemsSource="{Binding ReportFilters}"
+                                SelectedValueBinding="{CompiledBinding Id, DataType=models:IdentityOption}"
+                                SelectedValue="{Binding ReportFilter, Mode=TwoWay}"
+                                MinWidth="160">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:IdentityOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <Button Content="{loc:Tr 'Exclude all conflicts'}" Click="OnExcludeConflicts" VerticalAlignment="Bottom" Classes="ultra-secondary" />
+                        <Button Content="{loc:Tr 'Clear exclusions'}" Click="OnClearExclusions" VerticalAlignment="Bottom" Classes="ultra-secondary" />
+                    </StackPanel>
+
+                    <ListBox ItemsSource="{Binding Rows}" MaxHeight="460">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ImportReportRow">
+                                <Grid ColumnDefinitions="Auto,*,2*" ColumnSpacing="12" Margin="2,6">
+                                    <CheckBox Content="{Binding ExcludeLabel}" IsChecked="{Binding Excluded, Mode=TwoWay}" IsEnabled="{Binding CanExclude}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Player}" FontWeight="SemiBold" />
+                                        <Border Background="{DynamicResource UltraSuccessSoftBrush}" Padding="8,2" CornerRadius="999" HorizontalAlignment="Left" IsVisible="{Binding IsReady}">
+                                            <TextBlock Text="{Binding StateLabel}" Foreground="{DynamicResource UltraSuccessBrush}" FontSize="11" FontWeight="SemiBold" />
+                                        </Border>
+                                        <Border Background="{DynamicResource UltraWarningSoftBrush}" Padding="8,2" CornerRadius="999" HorizontalAlignment="Left" IsVisible="{Binding IsConflict}">
+                                            <TextBlock Text="{Binding StateLabel}" Foreground="{DynamicResource UltraWarningBrush}" FontSize="11" FontWeight="SemiBold" />
+                                        </Border>
+                                        <Border Background="{DynamicResource UltraRaisedBrush}" Padding="8,2" CornerRadius="999" HorizontalAlignment="Left" IsVisible="{Binding IsMuted}">
+                                            <TextBlock Text="{Binding StateLabel}" Classes="ultra-muted" FontSize="11" />
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Details}" TextWrapping="Wrap" Classes="ultra-muted" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Previous'}" Click="OnPrevious" Classes="ultra-secondary" />
+                        <TextBlock x:Name="PageBannerText" VerticalAlignment="Center" Classes="ultra-muted" />
+                        <Button Content="{loc:Tr 'Next'}" Click="OnNext" Classes="ultra-secondary" />
+                    </StackPanel>
+
+                    <TextBlock Text="{loc:Tr 'Changing sources, targets or exclusions requires a new preview. Expired previews cannot be committed.'}" Classes="ultra-muted" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Commit preview'}" Click="OnCommit" Classes="ultra-primary" />
+                        <Button Content="{loc:Tr 'Restore import'}" Click="OnRestore" Classes="ultra-danger" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

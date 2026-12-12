@@ -1,0 +1,143 @@
+<Application
+    x:Class="shitbotteam.ultra.desktop.App"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedThemeVariant="Light">
+    <Application.Styles>
+        <FluentTheme />
+        <Style Selector="Window">
+            <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI, Microsoft YaHei, PingFang SC, sans-serif" />
+            <Setter Property="Background" Value="{DynamicResource UltraBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource UltraForegroundBrush}" />
+        </Style>
+        <Style Selector="UserControl.ultra-root">
+            <Setter Property="Background" Value="{DynamicResource UltraBackgroundBrush}" />
+        </Style>
+        <Style Selector="StackPanel.ultra-page">
+            <Setter Property="Margin" Value="28" />
+            <Setter Property="Spacing" Value="18" />
+            <Setter Property="MaxWidth" Value="1440" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Border.ultra-card">
+            <Setter Property="Padding" Value="22" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource UltraSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Border.ultra-subcard">
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.ultra-page-title">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.ultra-section-title">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.ultra-card-title">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.ultra-muted">
+            <Setter Property="Foreground" Value="{DynamicResource UltraMutedBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="19" />
+        </Style>
+        <Style Selector="TextBlock.ultra-eyebrow">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LetterSpacing" Value="1.2" />
+            <Setter Property="Foreground" Value="{DynamicResource UltraMutedBrush}" />
+        </Style>
+        <Style Selector="Button.ultra-primary">
+            <Setter Property="Background" Value="{DynamicResource UltraAccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource UltraAccentInkBrush}" />
+            <Setter Property="Padding" Value="16,9" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.ultra-secondary">
+            <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource UltraForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="CornerRadius" Value="7" />
+        </Style>
+        <Style Selector="Button.ultra-danger">
+            <Setter Property="Background" Value="{DynamicResource UltraDangerSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource UltraDangerBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraDangerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="CornerRadius" Value="7" />
+        </Style>
+        <Style Selector="Button.ultra-shortcut">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="TextBox.ultra-mono">
+            <Setter Property="FontFamily" Value="Consolas, Cascadia Mono, Courier New, monospace" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </Application.Styles>
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="UltraForegroundBrush" Color="#141824" />
+                    <SolidColorBrush x:Key="UltraBackgroundBrush" Color="#F5F6FA" />
+                    <SolidColorBrush x:Key="UltraSurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#F0F2F8" />
+                    <SolidColorBrush x:Key="UltraBorderBrush" Color="#E2E6EF" />
+                    <SolidColorBrush x:Key="UltraMutedBrush" Color="#657085" />
+                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#595ED5" />
+                    <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#EEEEFC" />
+                    <SolidColorBrush x:Key="UltraSuccessBrush" Color="#177A59" />
+                    <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="#E7F6F0" />
+                    <SolidColorBrush x:Key="UltraWarningBrush" Color="#B25E09" />
+                    <SolidColorBrush x:Key="UltraWarningSoftBrush" Color="#FDF3E4" />
+                    <SolidColorBrush x:Key="UltraDangerBrush" Color="#C42B1C" />
+                    <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="#FCECEB" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="UltraForegroundBrush" Color="#F1F4FA" />
+                    <SolidColorBrush x:Key="UltraBackgroundBrush" Color="#12151E" />
+                    <SolidColorBrush x:Key="UltraSurfaceBrush" Color="#1C2130" />
+                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#252B3C" />
+                    <SolidColorBrush x:Key="UltraBorderBrush" Color="#30384C" />
+                    <SolidColorBrush x:Key="UltraMutedBrush" Color="#A7B2C8" />
+                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#7C80F2" />
+                    <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#2C2E4C" />
+                    <SolidColorBrush x:Key="UltraSuccessBrush" Color="#79D8AF" />
+                    <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="#1A342D" />
+                    <SolidColorBrush x:Key="UltraWarningBrush" Color="#F5B971" />
+                    <SolidColorBrush x:Key="UltraWarningSoftBrush" Color="#3A2B18" />
+                    <SolidColorBrush x:Key="UltraDangerBrush" Color="#FF8B80" />
+                    <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="#3C1F22" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
