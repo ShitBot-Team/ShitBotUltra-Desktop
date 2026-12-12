@@ -196,6 +196,7 @@ function Assert-CoreMachine([string] $Path, [string] $Architecture) {
 
 function Copy-CoreNotices([string] $Source, [string] $Destination) {
     $licenses = @(Get-ChildItem -LiteralPath $Source -File -Recurse | Where-Object {
+        $_.FullName -notmatch '[\\/](node_modules|\.git)[\\/]' -and
         $_.Name -match '^(?i:LICENSE(?:[-_.].*)?|NOTICE(?:[-_.].*)?|COPYING(?:\..*)?|THIRD_PARTY.*|PROVENANCE\.json|ADDITIONAL_TERMS\.md|ASSET-LICENSES\.md|SOURCE-INFO\.txt|go\.mod|go\.sum)$'
     })
     if (-not @($licenses | Where-Object { $_.Name -match '^(?i:LICENSE(?:[-_.].*)?|COPYING(?:\..*)?)$' }).Count) {

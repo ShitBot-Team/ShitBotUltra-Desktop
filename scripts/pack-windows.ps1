@@ -197,9 +197,9 @@ $temp = Join-Path ([IO.Path]::GetTempPath()) ('shitbotultra-package-' + [guid]::
 $publish = Join-Path $temp 'publish'
 $releaseAssets = Join-Path $temp 'release-assets'
 $prerequisites = if ($standalone) {
-    'Self-contained .NET 10 and Windows App SDK. Windows 10 build 19041 or newer; no separate .NET/Windows App Runtime installation is required.'
+    'Self-contained .NET 8 and Avalonia 11.3 Desktop UI (software rendering fallback below Windows 10 1809). Supports Windows Server 2012 / 2012 R2+ and Windows 7/8/10/11 without separate .NET installation.'
 } else {
-    'Framework-dependent. Install the matching-architecture .NET 10 runtime and Windows App Runtime required by Microsoft.WindowsAppSDK 2.7.0 before launching. Windows 10 build 19041 or newer.'
+    'Framework-dependent .NET 8 and Avalonia 11.3 Desktop UI. Install the matching-architecture .NET 8 Desktop Runtime before launching. Supports Windows Server 2012 / 2012 R2+ and Windows 7/8/10/11.'
 }
 
 try {
@@ -239,13 +239,12 @@ try {
         '--self-contained', $standalone.ToString().ToLowerInvariant(),
         ('-p:Platform=' + $platform), ('-p:Version=' + $Version),
         ('-p:DesktopDistribution=' + $Distribution),
-        ('-p:WindowsAppSDKSelfContained=' + $standalone.ToString().ToLowerInvariant()),
-        ('-p:EnableMsixTooling=' + $standalone.ToString().ToLowerInvariant()),
         ('-p:PublishSingleFile=' + $standalone.ToString().ToLowerInvariant()),
         ('-p:IncludeAllContentForSelfExtract=' + $standalone.ToString().ToLowerInvariant()),
         ('-p:IncludeNativeLibrariesForSelfExtract=' + $standalone.ToString().ToLowerInvariant()),
         ('-p:EnableCompressionInSingleFile=' + $standalone.ToString().ToLowerInvariant()),
-        '-p:PublishReadyToRun=false', '-p:PublishTrimmed=false', '-p:PublishAot=false',
+        ('-p:PublishTrimmed=' + $standalone.ToString().ToLowerInvariant()),
+        '-p:TrimMode=partial', '-p:PublishReadyToRun=false', '-p:PublishAot=false',
         ('-p:BundledReleaseAssetsPath=' + $releaseAssets), '-o', $publish
     )
     if ($Configuration -eq 'Release') { $publishArguments += @('-p:DebugType=None', '-p:DebugSymbols=false') }
