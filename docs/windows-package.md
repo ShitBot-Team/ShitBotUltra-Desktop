@@ -6,22 +6,22 @@ Desktop 通过 `scripts/pack-windows.ps1` 构建并产出 Windows 发布压缩�
 
 ## Compact 与 Standalone 对比
 
-| 分发模式 | 包含内容 | 目标环境要求 | 体积优化特点 |
+| 分发模式 | 包含内容 | 目标环境要求 | 体积实测（含 `sbu.exe`） |
 | --- | --- | --- | --- |
-| **`Compact`（默认推荐）** | 完整应用目录 + 内置 `sbu.exe` + 校验清单 ZIP | Windows 10 (19041)+；需系统已安装对应架构的 `.NET 10 Desktop Runtime` 与 `Windows App Runtime 2.7` | 精简掉未使用的 AI / ML / DirectML / ONNX 子包及无关语言包，实测 x64 压缩包约 **20.1 MiB** |
-| **`Standalone`** | 压缩单文件 `ShitBotUltra.Desktop.exe` + `bundle-manifest.json` | Windows 10 (19041)+；免装任何 .NET 或 Windows App Runtime | 自包含全部运行时并在启动时自动解包，同样移除 AI/ML/DirectML 冗余包并剥离 Core 调试符号，实测 x64 压缩包约 **72.7 MiB** |
+| **`Compact`** | 精简目录 + 内置 `sbu.exe` + 校验清单 ZIP | Windows Server 2012 / 2012 R2+、Windows 7/8/10/11；需预装对应架构 `.NET 8 Desktop Runtime` | 解压约 **48.16 MB**，Release ZIP 约 **18.85 MB**（`Debug` 打包 **19.23 MB**） |
+| **`Standalone`** | 压缩单文件 `ShitBotUltra.Desktop.exe` + `bundle-manifest.json` | Windows Server 2012 / 2012 R2+、Windows 7/8/10/11；**免装任何运行环境**（Win10 1809 以下自动软件渲染） | 单 EXE 约 **29.58 MB**，Release ZIP 约 **24.44 MB**（`Debug` 打包 **24.97 MB**） |
 
-> 两种版本都必须保留主程序名称 **`ShitBotUltra.Desktop.exe`**。WinUI 3 无包装（unpackaged）运行时依赖 EXE 同名 `.pri` 资源索引定位界面与图标，随意改名会导致启动无法找到 XAML 资源。
+> 两种版本都建议保留主程序名称 **`ShitBotUltra.Desktop.exe`**，以便自更新流程准确校验与替换。
 
 ---
 
-## 核心优化点
+## 核心体积与兼容性优化点
 
-为了尽量减小一体化发布体积同时确保 WinUI 3 XAML `{x:Bind}` 与反射稳定性：
-- **按需引用 Windows App SDK 模块**：项目仅引入 `Base`、`Foundation`、`InteractiveExperiences`、`WinUI`、`DWrite` 与 `Runtime`，跳过全量 meta-package 自带的 `AI` / `ML`（`onnxruntime.dll` + `DirectML.dll` 合计约 40 MB）/ `Widgets` / `Search` 子包。
-- **裁剪多余语言资源**：`<SatelliteResourceLanguages>` 限定仅随包携带 `en` / `en-US` / `zh-CN` / `zh-Hans`。
-- **剥离多余调试符号**：Release 默认禁用 `.pdb` 输出；内嵌 `sbu.exe` 启用 `-trimpath -ldflags "-s -w"` 去除无用符号表（Debug 打包也默认启用，需调试 Go 符号时可传 `-KeepCoreSymbols`）。
-- **最大化压缩**：在支持 `.NET 6+` 的打包环境（如 GitHub Actions `pwsh`）自动使用 `CompressionLevel.SmallestSize`。
+为了在开箱即用前提下最大化压缩一体化发布体积并兼容老版本 Windows Server：
+- **跨代兼容性设计（Server 2012+）**：锁定 `.NET 8` + `Avalonia 11.3.23`（Avalonia 12 已移除 Win7/Server 2012 支持）；`app.manifest` 声明 Win7 / Server 2012 / 2012 R2 / Win10+ 兼容 GUID；`Program.cs` 在低于 Win10 1809 时直接切换 `Win32RenderingMode.Software`，避免因缺少 WDDM / DirectX / WebView2 导致闪退。
+- **剔除非 Windows 后端与多余资源**：显式引用 `Avalonia` + `Avalonia.Win32` + `Avalonia.Skia` + `Avalonia.Themes.Fluent`，省略跨平台 Meta 包带来的 `Avalonia.X11` / `Avalonia.Native` / `Tmds.DBus.Protocol`；`<SatelliteResourceLanguages>` 限定仅携带 `en` / `en-US` / `zh-CN` / `zh-Hans`。
+- **IL 裁剪与无反射 JSON 源生成**：全部 HTTP / SSE / 配置 DTO 均通过 `[JsonSerializable]` 源生成上下文 `CoreJsonContext` 完成序列化/反序列化，XAML 全量启用 `AvaloniaUseCompiledBindingsByDefault`，使 `Standalone` 安全开启 `PublishTrimmed=true`（`TrimMode=partial`）与 `EnableCompressionInSingleFile=true`。
+- **内置精简版 Core 引擎**：Core 侧已用原生 CDP 客户端替换 `chromedp` 并用 `lib/pq` 替换 `pgx`，配合 `-trimpath -ldflags "-s -w"` 剥离调试符号；`ChromeHeadlessShell` 保留在**图片模板**页面内按需一键下载，不预先塞入安装包。
 
 ---
 
@@ -34,13 +34,13 @@ Desktop 通过 `scripts/pack-windows.ps1` 构建并产出 Windows 发布压缩�
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\pack-windows.ps1 `
   -Architecture x64 -Configuration Debug -Distribution Compact -CoreSource ..\ShitBotUltra
 
-# Debug + Standalone
+# Debug + Standalone（单文件全自包含）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\pack-windows.ps1 `
   -Architecture x64 -Configuration Debug -Distribution Standalone -CoreSource ..\ShitBotUltra
 
-# Release + Compact（从 ShitBotUltra 最新正式 Release 拉取并校验 Core）
+# Release + Standalone（从 ShitBotUltra 最新正式 Release 拉取并校验 Core）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\pack-windows.ps1 `
-  -Architecture x64 -Configuration Release -Distribution Compact -Version 1.0.0
+  -Architecture x64 -Configuration Release -Distribution Standalone -Version 1.0.0
 ```
 
 若本机离线调试或直接调用 `dotnet build`，也可使用 `-CoreSource`、`-CoreReleaseTag` 等 MSBuild 参数（详见 `ShitBotUltra.Desktop.csproj`）。
