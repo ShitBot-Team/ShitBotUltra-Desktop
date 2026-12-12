@@ -104,6 +104,10 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
         (" Refresh the host state before retrying.", " 请刷新宿主状态后再重试。"),
     ];
 
+    public string this[string key] => Text(key);
+
+    public IObservable<string> Observe(string key) => new TranslationObservable(this, key);
+
     public void SetPreference(string? preference)
     {
         _preference = NormalizePreference(preference);
@@ -112,7 +116,25 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
         _chinese = chinese;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Text)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsChinese)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item"));
         LanguageChanged?.Invoke();
+    }
+
+    private sealed class TranslationObservable(LocalizationService service, string key) : IObservable<string>
+    {
+        public IDisposable Subscribe(IObserver<string> observer)
+        {
+            observer.OnNext(service.Text(key));
+            void HandleLanguageChanged() => observer.OnNext(service.Text(key));
+            service.LanguageChanged += HandleLanguageChanged;
+            return new Subscription(service, HandleLanguageChanged);
+        }
+
+        private sealed class Subscription(LocalizationService service, Action handler) : IDisposable
+        {
+            public void Dispose() => service.LanguageChanged -= handler;
+        }
     }
 
     private static readonly Dictionary<string, string> Chinese = new(StringComparer.Ordinal)

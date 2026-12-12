@@ -14,13 +14,13 @@ public partial class SectionsViewModel : ObservableObject
 {
     public static readonly ConfigurationChoice[] SectionChoices =
     [
+        new("server_groups", "Server groups"),
         new("nodes", "Game servers"), new("connections", "Bot adapters"),
         new("routes", "Message routes"), new("commands", "Conversation commands"),
-        new("tasks", "Task configuration"), new("binding", "Binding rules"),
-        new("rendering", "Rendering settings")
+        new("tasks", "Task configuration"), new("database", "Database storage"),
+        new("binding", "Binding rules"), new("rendering", "Rendering settings")
     ];
-    private static readonly string[] Names = ["connections", "nodes", "routes", "commands", "tasks", "binding", "rendering"];
-    private static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
+    private static readonly string[] Names = ["connections", "server_groups", "nodes", "routes", "commands", "tasks", "database", "binding", "rendering"];
     private readonly CoreApiClient _api;
     private long _session = -1;
     private string _revision = "";
@@ -36,6 +36,7 @@ public partial class SectionsViewModel : ObservableObject
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanFillCreatedSecret))] private string createdSecret = "";
     [ObservableProperty] private string createdSecretValue = "";
     [ObservableProperty] private string conversationStatus = "Receive a message in the target conversation, then refresh discovery.";
+    [ObservableProperty] private string databaseProbeStatus = "";
     [ObservableProperty] private string statusMessage = "Connect to Core to load configuration.";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
     [ObservableProperty] private bool isSaving;
@@ -43,10 +44,12 @@ public partial class SectionsViewModel : ObservableObject
     public ObservableCollection<ObservedConversationChoice> Conversations { get; } = [];
     public bool CanEdit => !IsBusy;
     public bool HasDocument => _draft is not null;
-    public bool IsCollection => SelectedSection is not ("binding" or "rendering");
+    public bool IsCollection => SelectedSection is not ("database" or "binding" or "rendering");
     public bool IsSingleObject => HasDocument && !IsCollection;
+    public bool IsDatabaseSection => HasDocument && SelectedSection == "database";
+    public bool HasDatabaseProbeStatus => !string.IsNullOrWhiteSpace(DatabaseProbeStatus);
     public bool HasSelectedRecord => SelectedRecord is not null;
-    public bool SupportsSecrets => SelectedSection is "nodes" or "connections";
+    public bool SupportsSecrets => SelectedSection is "nodes" or "connections" or "database";
     public bool CanFillCreatedSecret => SupportsSecrets && CurrentRecord is not null && !string.IsNullOrEmpty(CreatedSecret) && !HasAdvancedDraft;
     public bool HasAdvancedDraft => _draft is not null && DisplayFormatters.NormalizeLineEndings(SectionsText) != _draftText;
     public bool IsDirty => _baseline is not null && (HasAdvancedDraft || !JsonNode.DeepEquals(_draft, _baseline));
@@ -61,10 +64,12 @@ public partial class SectionsViewModel : ObservableObject
         RefreshRecords();
         OnPropertyChanged(nameof(IsCollection));
         OnPropertyChanged(nameof(IsSingleObject));
+        OnPropertyChanged(nameof(IsDatabaseSection));
         OnPropertyChanged(nameof(SupportsSecrets));
         OnPropertyChanged(nameof(CanFillCreatedSecret));
         EditorChanged?.Invoke();
     }
+    partial void OnDatabaseProbeStatusChanged(string value) => OnPropertyChanged(nameof(HasDatabaseProbeStatus));
     partial void OnSelectedRecordChanged(ConfigurationRecordRow? value)
     {
         OnPropertyChanged(nameof(HasSelectedRecord));
@@ -108,18 +113,21 @@ public partial class SectionsViewModel : ObservableObject
             ?? throw new InvalidDataException("Core returned invalid configuration sections.");
         var sections = new JsonObject();
         foreach (var name in Names)
-            sections[name] = config[name]?.DeepClone() ?? (name is "binding" or "rendering" ? (JsonNode)new JsonObject() : new JsonArray());
+            sections[name] = config[name]?.DeepClone() ?? (name is "database" or "binding" or "rendering" ? (JsonNode)new JsonObject() : new JsonArray());
+        if (sections["database"] is JsonObject dbObj && dbObj["driver"] is null)
+            dbObj["driver"] = "sqlite";
         ValidateShape(sections);
         _baseline = (JsonObject)sections.DeepClone();
         _draft = sections;
         _persisted.Clear();
-        foreach (var name in Names.Where(n => n is not ("binding" or "rendering")))
+        foreach (var name in Names.Where(n => n is not ("database" or "binding" or "rendering")))
             _persisted[name] = sections[name]!.AsArray().OfType<JsonObject>()
                 .Select(item => item[name == "commands" ? "name" : "id"]?.ToString() ?? "").ToHashSet(StringComparer.Ordinal);
         SynchronizeSource();
         RefreshRecords(preferredKey);
         OnPropertyChanged(nameof(HasDocument));
         OnPropertyChanged(nameof(IsSingleObject));
+        OnPropertyChanged(nameof(IsDatabaseSection));
         EditorChanged?.Invoke();
     }
 
@@ -140,7 +148,7 @@ public partial class SectionsViewModel : ObservableObject
 
     private void SynchronizeSource()
     {
-        _draftText = DisplayFormatters.NormalizeLineEndings(_draft?.ToJsonString(Pretty));
+        _draftText = DisplayFormatters.NormalizeLineEndings(_draft?.ToJsonString(CoreJsonContext.PrettyDefault.Options));
         SectionsText = _draftText;
         OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(HasAdvancedDraft));
@@ -201,7 +209,7 @@ public partial class SectionsViewModel : ObservableObject
             RequireForm();
             if (!IsCollection) return;
             var data = CreateRecord(SelectedSection);
-            _draft![SelectedSection]!.AsArray().Add(data);
+            _draft![SelectedSection]!.AsArray().Add((JsonNode)data);
             var row = new ConfigurationRecordRow(data, false, SelectedSection == "commands" ? "name" : "id", SelectedSection);
             Records.Add(row); SelectedRecord = row;
             SynchronizeSource();
@@ -316,12 +324,12 @@ public partial class SectionsViewModel : ObservableObject
         JsonElement? result;
         try
         {
-            result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _session, new { name = candidate, value = secret });
+            result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _session, new SecretCreateRequest(candidate, secret));
         }
         catch (CoreApiException ex) when (ex.Code == "REVISION_CONFLICT" || ex.StatusCode == HttpStatusCode.Conflict)
         {
             var alt = $"{baseName[..Math.Min(40, baseName.Length)]}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}.token";
-            result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _session, new { name = alt, value = secret });
+            result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _session, new SecretCreateRequest(alt, secret));
         }
 
         if (result is null) throw new InvalidDataException("Core returned no credential.");
@@ -347,7 +355,7 @@ public partial class SectionsViewModel : ObservableObject
     public async Task CommitRecordModalAsync(string section, JsonObject modalRecord, ConfigurationRecordRow? existingRow, string rawSecret, bool generateRandom, bool saveNow)
     {
         RequireForm();
-        if (section is "binding" or "rendering") throw new InvalidOperationException("This section does not contain a record collection.");
+        if (section is "database" or "binding" or "rendering") throw new InvalidOperationException("This section does not contain a record collection.");
         var key = section == "commands" ? "name" : "id";
         var recordId = modalRecord[key]?.ToString()?.Trim() ?? "";
         if (recordId.Length == 0) throw new InvalidDataException("Record ID cannot be empty.");
@@ -362,7 +370,7 @@ public partial class SectionsViewModel : ObservableObject
             var array = _draft![section]!.AsArray();
             if (existingRow is null)
             {
-                array.Add(candidate);
+                array.Add((JsonNode)candidate);
             }
             else
             {
@@ -372,7 +380,7 @@ public partial class SectionsViewModel : ObservableObject
                     if (ReferenceEquals(array[i], existingRow.Data)) { idx = i; break; }
                 }
                 if (idx >= 0) array[idx] = candidate;
-                else array.Add(candidate);
+                else array.Add((JsonNode)candidate);
             }
             SynchronizeSource();
             var preferredKey = section == SelectedSection ? recordId : null;
@@ -397,6 +405,22 @@ public partial class SectionsViewModel : ObservableObject
         }
     }
 
+    public Task TestDatabaseAsync() => RunAsync(async () =>
+    {
+        RequireForm();
+        var db = _draft?["database"] as JsonObject ?? new JsonObject();
+        var drv = (db["driver"]?.ToString() ?? "sqlite").Trim();
+        var dsn = (db["dsn"]?.ToString() ?? "").Trim();
+        int.TryParse(db["max_open_conns"]?.ToString(), out var maxOpen);
+        int.TryParse(db["max_idle_conns"]?.ToString(), out var maxIdle);
+        var res = await _api.TestDatabaseConnectionAsync(new DatabaseConfigPayload(drv, dsn, maxOpen, maxIdle));
+        var zh = LocalizationService.Current.IsChinese;
+        DatabaseProbeStatus = zh
+            ? $"数据库连接成功：{res.Driver.ToUpperInvariant()} · 延迟 {res.LatencyMs} ms"
+            : $"Database reachable: {res.Driver.ToUpperInvariant()} · {res.LatencyMs} ms";
+        StatusMessage = DatabaseProbeStatus;
+    });
+
     public Task CreateSecretAsync(string value) => RunAsync(async () =>
     {
         var name = SecretName;
@@ -404,10 +428,11 @@ public partial class SectionsViewModel : ObservableObject
             || ReservedWindowsNameRegex().IsMatch(name.Split('.')[0]))
             throw new InvalidDataException("Choose a portable credential name without a reserved device name or trailing dot.");
         var secret = value.Trim();
-        if (secret.Length > 0 && (Encoding.UTF8.GetByteCount(secret) is < 32 or > 4096 || secret.IndexOfAny(['\r', '\n', '\0']) >= 0))
-            throw new InvalidDataException("Credential content must contain 32-4096 UTF-8 bytes and no line breaks.");
+        var minBytes = name.EndsWith(".dsn", StringComparison.OrdinalIgnoreCase) || SelectedSection == "database" ? 8 : 32;
+        if (secret.Length > 0 && (Encoding.UTF8.GetByteCount(secret) < minBytes || Encoding.UTF8.GetByteCount(secret) > 4096 || secret.IndexOfAny(['\r', '\n', '\0']) >= 0))
+            throw new InvalidDataException($"Credential content must contain {minBytes}-4096 UTF-8 bytes and no line breaks.");
         var result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _api.ConnectionVersion,
-            new { name, value = secret }) ?? throw new InvalidDataException("Core returned no credential.");
+            new SecretCreateRequest(name, secret)) ?? throw new InvalidDataException("Core returned no credential.");
         CreatedSecret = result.GetProperty("reference").GetString() ?? "";
         CreatedSecretValue = result.GetProperty("value").GetString() ?? "";
         StatusMessage = "Credential created. Copy its reference to the connection form; the value is hidden by default.";
@@ -421,7 +446,8 @@ public partial class SectionsViewModel : ObservableObject
         {
             RequireForm();
             if (!SupportsSecrets || CurrentRecord is null || string.IsNullOrEmpty(CreatedSecret)) return;
-            WritePath(CurrentRecord, "token", JsonValue.Create(CreatedSecret));
+            var targetField = SelectedSection == "database" ? "dsn" : "token";
+            WritePath(CurrentRecord, targetField, JsonValue.Create(CreatedSecret));
             SelectedRecord?.RefreshLabel();
             SynchronizeSource();
             EditorChanged?.Invoke();

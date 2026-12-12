@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
@@ -9,7 +8,6 @@ namespace shitbotteam.ultra.desktop.ViewModels;
 
 public partial class TemplatesViewModel
 {
-    private static readonly JsonSerializerOptions BrowserJsonOptions = new(JsonSerializerDefaults.Web);
     private BrowserState? _lastBrowserState;
     private readonly List<BrowserVersionItem> _rawBrowserVersions = [];
 
@@ -23,8 +21,8 @@ public partial class TemplatesViewModel
     ];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CustomBrowserSourceVisibility))]
-    [NotifyPropertyChangedFor(nameof(VersionPickerVisibility))]
+    [NotifyPropertyChangedFor(nameof(IsCustomBrowserSource))]
+    [NotifyPropertyChangedFor(nameof(ShowBrowserVersionPicker))]
     private string browserSource = "npmmirror";
 
     [ObservableProperty] private string selectedBrowserVersion = "";
@@ -33,14 +31,13 @@ public partial class TemplatesViewModel
     [ObservableProperty] private string browserPathInput = "";
     [ObservableProperty] private string browserStatusSummary = "Connect to Core to inspect headless browser status.";
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ManagedBrowserVisibility))]
+    [NotifyPropertyChangedFor(nameof(HasManagedBrowser))]
     private string managedBrowserSummary = "";
     [ObservableProperty] private string browserTaskText = "";
     [ObservableProperty] private double browserProgress;
     [ObservableProperty] private bool isBrowserProgressIndeterminate;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BrowserProgressVisibility))]
     [NotifyPropertyChangedFor(nameof(CanStartBrowserDownload))]
     [NotifyPropertyChangedFor(nameof(CanCancelBrowserDownload))]
     [NotifyPropertyChangedFor(nameof(CanUninstallBrowser))]
@@ -56,10 +53,9 @@ public partial class TemplatesViewModel
     [NotifyPropertyChangedFor(nameof(CanUninstallBrowser))]
     private bool isBrowserInstalled;
 
-    public Visibility CustomBrowserSourceVisibility => BrowserSource == "custom" ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility VersionPickerVisibility => BrowserSource == "custom" ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility BrowserProgressVisibility => IsBrowserDownloading ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility ManagedBrowserVisibility => string.IsNullOrWhiteSpace(ManagedBrowserSummary) ? Visibility.Collapsed : Visibility.Visible;
+    public bool IsCustomBrowserSource => BrowserSource == "custom";
+    public bool ShowBrowserVersionPicker => BrowserSource != "custom";
+    public bool HasManagedBrowser => !string.IsNullOrWhiteSpace(ManagedBrowserSummary);
     public bool CanStartBrowserDownload => !IsBrowserBusy && !IsBrowserDownloading;
     public bool CanCancelBrowserDownload => IsBrowserDownloading;
     public bool CanProbeBrowser => !IsBrowserBusy;
@@ -87,7 +83,7 @@ public partial class TemplatesViewModel
         BrowserState? state;
         try
         {
-            state = JsonSerializer.Deserialize<BrowserState>(value.Data, BrowserJsonOptions);
+            state = JsonSerializer.Deserialize(value.Data, CoreJsonContext.Default.BrowserState);
         }
         catch (JsonException)
         {

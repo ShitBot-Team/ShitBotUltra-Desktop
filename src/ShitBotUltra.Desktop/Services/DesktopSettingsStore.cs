@@ -5,11 +5,6 @@ namespace shitbotteam.ultra.desktop.Services;
 
 public sealed class DesktopSettingsStore
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true
-    };
-
     private readonly string _settingsPath = Path.Combine(
         DesktopPaths.ExecutableDirectory,
         "desktop.settings.json");
@@ -31,9 +26,9 @@ public sealed class DesktopSettingsStore
                 bufferSize: 4096,
                 useAsync: true);
 
-            var settings = await JsonSerializer.DeserializeAsync<DesktopSettings>(
+            var settings = await JsonSerializer.DeserializeAsync(
                 stream,
-                JsonOptions,
+                CoreJsonContext.PrettyDefault.DesktopSettings,
                 cancellationToken) ?? new DesktopSettings();
 
             return settings with
@@ -46,7 +41,8 @@ public sealed class DesktopSettingsStore
                     : settings.CliExecutablePath,
                 CliArguments = string.IsNullOrWhiteSpace(settings.CliArguments)
                     ? DesktopSettings.DefaultCliArguments
-                    : settings.CliArguments
+                    : settings.CliArguments,
+                HiddenTelemetryNodes = settings.HiddenTelemetryNodes ?? []
             };
         }
         catch (JsonException exception)
@@ -71,7 +67,7 @@ public sealed class DesktopSettingsStore
                 bufferSize: 4096,
                 options: FileOptions.Asynchronous | FileOptions.WriteThrough))
             {
-                await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, cancellationToken);
+                await JsonSerializer.SerializeAsync(stream, settings, CoreJsonContext.PrettyDefault.DesktopSettings, cancellationToken);
                 await stream.FlushAsync(cancellationToken);
                 stream.Flush(flushToDisk: true);
             }

@@ -1,7 +1,186 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace shitbotteam.ultra.desktop.Models;
+
+public sealed record CoreHostMetrics
+{
+    [JsonPropertyName("measured_at")]
+    public DateTimeOffset MeasuredAt { get; init; }
+
+    [JsonPropertyName("uptime_seconds")]
+    public long UptimeSeconds { get; init; }
+
+    [JsonPropertyName("os")]
+    public string Os { get; init; } = string.Empty;
+
+    [JsonPropertyName("arch")]
+    public string Arch { get; init; } = string.Empty;
+
+    [JsonPropertyName("num_cpu")]
+    public int NumCpu { get; init; }
+
+    [JsonPropertyName("cpu_percent")]
+    public double? CpuPercent { get; init; }
+
+    [JsonPropertyName("memory_rss_bytes")]
+    public ulong MemoryRssBytes { get; init; }
+
+    [JsonPropertyName("heap_alloc_bytes")]
+    public ulong HeapAllocBytes { get; init; }
+
+    [JsonPropertyName("heap_sys_bytes")]
+    public ulong HeapSysBytes { get; init; }
+
+    [JsonPropertyName("sys_bytes")]
+    public ulong SysBytes { get; init; }
+
+    [JsonPropertyName("goroutines")]
+    public int Goroutines { get; init; }
+
+    [JsonPropertyName("database_driver")]
+    public string DatabaseDriver { get; init; } = "sqlite";
+}
+
+public sealed record ServerPerformanceMetrics
+{
+    [JsonPropertyName("measured_at")]
+    public DateTimeOffset MeasuredAt { get; init; }
+
+    [JsonPropertyName("tps")]
+    public double? Tps { get; init; }
+
+    [JsonPropertyName("tps_5m")]
+    public double? Tps5Minutes { get; init; }
+
+    [JsonPropertyName("tps_15m")]
+    public double? Tps15Minutes { get; init; }
+
+    [JsonPropertyName("mspt")]
+    public double? Mspt { get; init; }
+
+    [JsonPropertyName("online_players")]
+    public int OnlinePlayers { get; init; }
+
+    [JsonPropertyName("max_players")]
+    public int MaxPlayers { get; init; }
+
+    [JsonPropertyName("used_memory_bytes")]
+    public long UsedMemoryBytes { get; init; }
+
+    [JsonPropertyName("max_memory_bytes")]
+    public long MaxMemoryBytes { get; init; }
+
+    [JsonPropertyName("cpu_percent")]
+    public double? CpuPercent { get; init; }
+
+    [JsonPropertyName("system_used_memory_bytes")]
+    public long SystemUsedMemoryBytes { get; init; }
+
+    [JsonPropertyName("system_total_memory_bytes")]
+    public long SystemTotalMemoryBytes { get; init; }
+}
+
+public sealed record NodeStatusInfo
+{
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = string.Empty;
+
+    [JsonPropertyName("network_id")]
+    public string NetworkId { get; init; } = string.Empty;
+
+    [JsonPropertyName("server_id")]
+    public string ServerId { get; init; } = string.Empty;
+
+    [JsonPropertyName("connected")]
+    public bool Connected { get; init; }
+
+    [JsonPropertyName("boot_id")]
+    public string BootId { get; init; } = string.Empty;
+
+    [JsonPropertyName("platform")]
+    public string Platform { get; init; } = string.Empty;
+
+    [JsonPropertyName("capabilities")]
+    public string[] Capabilities { get; init; } = [];
+
+    [JsonPropertyName("allowed_actions")]
+    public string[] AllowedActions { get; init; } = [];
+
+    [JsonPropertyName("since")]
+    public string Since { get; init; } = string.Empty;
+
+    [JsonPropertyName("telemetry")]
+    public ServerPerformanceMetrics? Telemetry { get; init; }
+}
+
+public sealed record NodeTelemetryRow(
+    string Id,
+    string DisplayName,
+    string NetworkId,
+    bool Connected,
+    string Platform,
+    string StateLabel,
+    string PlayersText,
+    string MemoryText,
+    string CpuText,
+    string TpsText,
+    string MsptText,
+    double MemoryPercent,
+    double CpuPercentValue,
+    bool HasMemoryBar,
+    bool HasCpuBar,
+    string HideTooltip)
+{
+    public bool IsOffline => !Connected;
+    public static NodeTelemetryRow From(NodeStatusInfo node)
+    {
+        var zh = Services.LocalizationService.Current.IsChinese;
+        var title = !string.IsNullOrWhiteSpace(node.ServerId) && !string.Equals(node.ServerId, node.Id, StringComparison.Ordinal)
+            ? $"{node.ServerId} ({node.Id})"
+            : node.Id;
+        var perf = node.Telemetry;
+        var state = Services.DisplayFormatters.ConnectionStateLabel(node.Connected ? "online" : "offline");
+        var players = perf is null ? (node.Connected ? "—" : "0 / 0") : $"{perf.OnlinePlayers} / {perf.MaxPlayers}";
+        var memText = "—";
+        var memPct = 0d;
+        var hasMem = false;
+        if (perf is { MaxMemoryBytes: > 0 })
+        {
+            hasMem = true;
+            memPct = Math.Clamp(100d * perf.UsedMemoryBytes / perf.MaxMemoryBytes, 0, 100);
+            memText = $"{Services.DisplayFormatters.FormatByteSize(perf.UsedMemoryBytes)} / {Services.DisplayFormatters.FormatByteSize(perf.MaxMemoryBytes)} ({memPct:0.#}%)";
+        }
+        else if (perf is { UsedMemoryBytes: > 0 })
+        {
+            memText = Services.DisplayFormatters.FormatByteSize(perf.UsedMemoryBytes);
+        }
+
+        var cpuPct = perf?.CpuPercent ?? 0d;
+        var hasCpu = perf?.CpuPercent is not null;
+        var cpuText = perf?.CpuPercent is { } c ? $"{c:0.#}%" : "—";
+        var tpsText = perf?.Tps is { } t ? $"{t:0.##}" : "—";
+        var msptText = perf?.Mspt is { } m ? $"{m:0.##} ms" : "—";
+        return new NodeTelemetryRow(
+            node.Id,
+            title,
+            node.NetworkId,
+            node.Connected,
+            string.IsNullOrWhiteSpace(node.Platform) ? "Minecraft" : node.Platform,
+            state,
+            players,
+            memText,
+            cpuText,
+            tpsText,
+            msptText,
+            memPct,
+            Math.Clamp(cpuPct, 0, 100),
+            hasMem,
+            hasCpu,
+            zh ? "在概览中隐藏此服务器" : "Hide this server in Overview");
+    }
+}
 
 public sealed record CoreStatus
 {
@@ -46,6 +225,9 @@ public sealed record CoreStatus
 
     [JsonPropertyName("public_listener")]
     public bool PublicListener { get; init; }
+
+    [JsonPropertyName("host_metrics")]
+    public CoreHostMetrics? HostMetrics { get; init; }
 }
 
 public sealed record PlayerCounts
@@ -77,6 +259,12 @@ public sealed record DashboardSnapshot
     [JsonPropertyName("networks")]
     public List<JsonElement> Networks { get; init; } = [];
 
+    [JsonPropertyName("host_metrics")]
+    public CoreHostMetrics? HostMetrics { get; init; }
+
+    [JsonPropertyName("node_statuses")]
+    public List<NodeStatusInfo> NodeStatuses { get; init; } = [];
+
     [JsonPropertyName("nodes")]
     public int Nodes { get; init; }
 
@@ -107,8 +295,6 @@ public sealed record CoreConnectionsSnapshot
     [JsonPropertyName("adapters")]
     public List<JsonElement> Adapters { get; init; } = [];
 }
-
-
 
 public sealed record CoreConfigurationDocument
 {
@@ -149,6 +335,284 @@ public sealed record CoreEvent(
     string Data,
     DateTimeOffset ReceivedAt);
 
+public sealed record GroupBindingPolicy
+{
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; init; }
+
+    [JsonPropertyName("code_ttl_seconds")]
+    public int CodeTtlSeconds { get; init; }
+
+    [JsonPropertyName("max_attempts")]
+    public int MaxAttempts { get; init; }
+
+    [JsonPropertyName("attempt_window_seconds")]
+    public int AttemptWindowSeconds { get; init; }
+
+    [JsonPropertyName("max_players_per_identity")]
+    public int MaxPlayersPerIdentity { get; init; }
+
+    [JsonPropertyName("kick_on_unbind")]
+    public bool KickOnUnbind { get; init; }
+}
+
+public sealed record ServerGroupDetail
+{
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = string.Empty;
+
+    [JsonPropertyName("identity_mode")]
+    public string IdentityMode { get; init; } = "offline";
+
+    [JsonPropertyName("whitelist_enabled")]
+    public bool WhitelistEnabled { get; init; }
+
+    [JsonPropertyName("binding")]
+    public GroupBindingPolicy Binding { get; init; } = new();
+
+    [JsonPropertyName("notes")]
+    public string Notes { get; init; } = string.Empty;
+
+    [JsonPropertyName("counts")]
+    public PlayerCounts Counts { get; init; } = new();
+
+    [JsonPropertyName("nodes")]
+    public List<NodeStatusInfo> Nodes { get; init; } = [];
+
+    [JsonPropertyName("routes")]
+    public List<JsonElement> Routes { get; init; } = [];
+
+    [JsonPropertyName("commands")]
+    public List<JsonElement> Commands { get; init; } = [];
+
+    [JsonPropertyName("blacklist_count")]
+    public int BlacklistCount { get; init; }
+
+    public string Label => string.IsNullOrWhiteSpace(Name) || Name == Id ? Id : $"{Name} ({Id})";
+    public string SummaryLine
+    {
+        get
+        {
+            var zh = Services.LocalizationService.Current.IsChinese;
+            var mode = Services.DisplayFormatters.IdentityModeLabel(IdentityMode);
+            var wl = zh ? (WhitelistEnabled ? "白名单开启" : "白名单关闭") : (WhitelistEnabled ? "Whitelist ON" : "Whitelist OFF");
+            return zh
+                ? $"{mode} · {wl} · 节点 {Nodes.Count} · 路由 {Routes.Count} · 命令 {Commands.Count} · 黑名单 {BlacklistCount}"
+                : $"{mode} · {wl} · {Nodes.Count} nodes · {Routes.Count} routes · {Commands.Count} cmds · {BlacklistCount} blocked";
+        }
+    }
+}
+
+public sealed record ServerGroupsResponse
+{
+    [JsonPropertyName("items")]
+    public List<ServerGroupDetail> Items { get; init; } = [];
+}
+
+public sealed record BlacklistEntry
+{
+    [JsonPropertyName("network_id")]
+    public string NetworkId { get; init; } = string.Empty;
+
+    [JsonPropertyName("player_name")]
+    public string PlayerName { get; init; } = string.Empty;
+
+    [JsonPropertyName("player_uuid")]
+    public string PlayerUuid { get; init; } = string.Empty;
+
+    [JsonPropertyName("reason")]
+    public string Reason { get; init; } = string.Empty;
+
+    [JsonPropertyName("created_at")]
+    public long CreatedAt { get; init; }
+
+    public string CreatedDisplay => CreatedAt > 0
+        ? Services.DisplayFormatters.FormatTimestamp(DateTimeOffset.FromUnixTimeSeconds(CreatedAt))
+        : "—";
+    public string ReasonDisplay => string.IsNullOrWhiteSpace(Reason) ? "—" : Reason;
+}
+
+public sealed record BlacklistResponse
+{
+    [JsonPropertyName("items")]
+    public List<BlacklistEntry> Items { get; init; } = [];
+}
+
+public sealed record BlacklistAddRequest(
+    [property: JsonPropertyName("player_name")] string PlayerName,
+    [property: JsonPropertyName("player_uuid")] string PlayerUuid,
+    [property: JsonPropertyName("reason")] string Reason,
+    [property: JsonPropertyName("kick")] bool Kick);
+
+public sealed record CommandDiagnostic
+{
+    [JsonPropertyName("command")]
+    public string Command { get; init; } = string.Empty;
+
+    [JsonPropertyName("node_id")]
+    public string NodeId { get; init; } = string.Empty;
+
+    [JsonPropertyName("group_id")]
+    public string GroupId { get; init; } = string.Empty;
+
+    [JsonPropertyName("route_ids")]
+    public string[] RouteIds { get; init; } = [];
+
+    [JsonPropertyName("healthy")]
+    public bool Healthy { get; init; }
+
+    [JsonPropertyName("issues")]
+    public string[] Issues { get; init; } = [];
+
+    public bool HasIssues => !Healthy;
+    public string StateLabel => Services.LocalizationService.Current.Text(Healthy ? "Healthy" : "Attention");
+    public string DetailDisplay => Issues.Length == 0
+        ? (Services.LocalizationService.Current.IsChinese ? $"节点 {NodeId} · 配置正常" : $"Node {NodeId} · OK")
+        : $"{NodeId} · {string.Join("; ", Issues)}";
+}
+
+public sealed record CommandDiagnosticsResponse
+{
+    [JsonPropertyName("items")]
+    public List<CommandDiagnostic> Items { get; init; } = [];
+}
+
+public sealed record CommandSimulationRequest(
+    [property: JsonPropertyName("command")] string Command,
+    [property: JsonPropertyName("node_id")] string NodeId,
+    [property: JsonPropertyName("route_id")] string RouteId,
+    [property: JsonPropertyName("user_id")] string UserId,
+    [property: JsonPropertyName("role")] string Role,
+    [property: JsonPropertyName("args")] string[] Args);
+
+public sealed record CommandSimulationResult
+{
+    [JsonPropertyName("matched")]
+    public bool Matched { get; init; }
+
+    [JsonPropertyName("allowed")]
+    public bool Allowed { get; init; }
+
+    [JsonPropertyName("reason")]
+    public string Reason { get; init; } = string.Empty;
+
+    [JsonPropertyName("command")]
+    public string Command { get; init; } = string.Empty;
+
+    [JsonPropertyName("rendered")]
+    public string Rendered { get; init; } = string.Empty;
+
+    [JsonPropertyName("cooldown_remaining_seconds")]
+    public int CooldownRemainingSeconds { get; init; }
+
+    [JsonPropertyName("player_name")]
+    public string PlayerName { get; init; } = string.Empty;
+
+    [JsonPropertyName("route_id")]
+    public string RouteId { get; init; } = string.Empty;
+
+    [JsonPropertyName("prefix")]
+    public string Prefix { get; init; } = string.Empty;
+}
+
+public sealed record DatabaseStatus
+{
+    [JsonPropertyName("driver")]
+    public string Driver { get; init; } = "sqlite";
+
+    [JsonPropertyName("connected")]
+    public bool Connected { get; init; }
+
+    [JsonPropertyName("latency_ms")]
+    public long LatencyMs { get; init; }
+
+    [JsonPropertyName("max_open")]
+    public int MaxOpen { get; init; }
+
+    [JsonPropertyName("max_idle")]
+    public int MaxIdle { get; init; }
+
+    [JsonPropertyName("has_secret")]
+    public bool HasSecret { get; init; }
+
+    [JsonPropertyName("error")]
+    public string Error { get; init; } = string.Empty;
+}
+
+public sealed record DatabaseConfigPayload(
+    [property: JsonPropertyName("driver")] string Driver,
+    [property: JsonPropertyName("dsn")] string Dsn,
+    [property: JsonPropertyName("max_open_conns")] int MaxOpenConns,
+    [property: JsonPropertyName("max_idle_conns")] int MaxIdleConns);
+
+public sealed record DatabaseTestResult
+{
+    [JsonPropertyName("ok")]
+    public bool Ok { get; init; }
+
+    [JsonPropertyName("driver")]
+    public string Driver { get; init; } = string.Empty;
+
+    [JsonPropertyName("latency_ms")]
+    public long LatencyMs { get; init; }
+}
+
+// Reflection-free request DTOs for Trim/AOT serialization
+public sealed record EmptyObjectRequest;
+public sealed record ConfigurationValidationResult([property: JsonPropertyName("valid")] bool Valid);
+public sealed record ConfigurationTextRequest([property: JsonPropertyName("text")] string Text);
+public sealed record WebUiRequest([property: JsonPropertyName("enabled")] bool Enabled);
+public sealed record AdminTokenChangeRequest([property: JsonPropertyName("new_token")] string NewToken, [property: JsonPropertyName("generate")] bool Generate);
+public sealed record AdminTokenChangeResult([property: JsonPropertyName("updated")] bool Updated, [property: JsonPropertyName("token")] string Token);
+public sealed record BrowserProbeRequest([property: JsonPropertyName("browser_path")] string BrowserPath);
+public sealed record SecretCreateRequest([property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("value")] string Value);
+public sealed record TaskExecuteRequest([property: JsonPropertyName("request_id")] string RequestId, [property: JsonPropertyName("revision")] string Revision);
+public sealed record PluginEnableRequest([property: JsonPropertyName("version_revision")] string VersionRevision, [property: JsonPropertyName("grant")] JsonElement Grant, [property: JsonPropertyName("configuration")] JsonElement Configuration);
+public sealed record PluginGrantPayload(
+    [property: JsonPropertyName("capabilities")] string[] Capabilities,
+    [property: JsonPropertyName("networks")] string[] Networks,
+    [property: JsonPropertyName("nodes")] string[] Nodes,
+    [property: JsonPropertyName("routes")] string[] Routes);
+public sealed record TemplateSaveFilesRequest([property: JsonPropertyName("base_revision")] string BaseRevision, [property: JsonPropertyName("files")] Dictionary<string, string?> Files);
+public sealed record TemplateSaveDefaultsRequest([property: JsonPropertyName("theme")] JsonElement Theme, [property: JsonPropertyName("css")] string Css, [property: JsonPropertyName("locale")] string Locale);
+public sealed record TemplatePublishRequest([property: JsonPropertyName("version_revision")] string VersionRevision);
+public sealed record TemplateRenderRequest(
+    [property: JsonPropertyName("template_id")] string TemplateId,
+    [property: JsonPropertyName("revision")] string Revision,
+    [property: JsonPropertyName("data")] JsonElement Data,
+    [property: JsonPropertyName("ignore_defaults")] bool IgnoreDefaults,
+    [property: JsonPropertyName("theme")] JsonElement Theme,
+    [property: JsonPropertyName("css")] string Css,
+    [property: JsonPropertyName("locale")] string Locale);
+public sealed record UpdateInstallRequest([property: JsonPropertyName("version")] string Version, [property: JsonPropertyName("sha256")] string Sha256);
+public sealed record ActionExecuteEnvelope([property: JsonPropertyName("type")] string Type, [property: JsonPropertyName("payload")] JsonElement Payload);
+public sealed record ActionPlayerRef([property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("uuid")] string Uuid, [property: JsonPropertyName("identity_mode")] string IdentityMode);
+public sealed record ActionTextPayload([property: JsonPropertyName("text")] string Text, [property: JsonPropertyName("origin_id")] string OriginId);
+public sealed record ActionCommandPayload([property: JsonPropertyName("command")] string Command, [property: JsonPropertyName("actor_id")] string ActorId);
+public sealed record ActionKickPayload([property: JsonPropertyName("player")] ActionPlayerRef Player, [property: JsonPropertyName("reason")] string Reason);
+public sealed record ActionPlayerPayload([property: JsonPropertyName("player")] ActionPlayerRef Player);
+public sealed record BindingOwnerRef([property: JsonPropertyName("platform")] string Platform, [property: JsonPropertyName("scope")] string Scope, [property: JsonPropertyName("id")] string Id);
+public sealed record AddBindingRequest(
+    [property: JsonPropertyName("network_id")] string NetworkId,
+    [property: JsonPropertyName("player")] ActionPlayerRef Player,
+    [property: JsonPropertyName("owner"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BindingOwnerRef? Owner);
+public sealed record BindingsExportPayload([property: JsonPropertyName("network_id")] string? NetworkId, [property: JsonPropertyName("items")] BindingListRow[] Items);
+public sealed record PlayersExportPayload([property: JsonPropertyName("network_id")] string? NetworkId, [property: JsonPropertyName("items")] PlayerListRow[] Items);
+public sealed record DesktopUpdatePlan(
+    [property: JsonPropertyName("schema_version")] int SchemaVersion,
+    [property: JsonPropertyName("nonce")] string Nonce,
+    [property: JsonPropertyName("parent_pid")] int ParentPid,
+    [property: JsonPropertyName("parent_start_utc_ticks")] long ParentStartUtcTicks,
+    [property: JsonPropertyName("install_root")] string InstallRoot,
+    [property: JsonPropertyName("payload_root")] string PayloadRoot,
+    [property: JsonPropertyName("stage_root")] string StageRoot,
+    [property: JsonPropertyName("entrypoint")] string Entrypoint,
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("files")] IReadOnlyList<DesktopPayloadFile> Files);
+
 public sealed record ConnectionRow(
     string Category,
     string Name,
@@ -161,11 +625,10 @@ public sealed record ConnectionRow(
     bool IsOnline = false,
     bool IsWarning = false)
 {
-    public Microsoft.UI.Xaml.Visibility OnlineVisibility => IsOnline ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility WarningVisibility => !IsOnline && IsWarning ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility OfflineVisibility => !IsOnline && !IsWarning ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility ErrorVisibility => !string.IsNullOrWhiteSpace(LastError) ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility CapabilitiesVisibility => !string.IsNullOrWhiteSpace(CapabilitiesText) ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public bool ShowWarning => !IsOnline && IsWarning;
+    public bool IsOffline => !IsOnline && !IsWarning;
+    public bool HasError => !string.IsNullOrWhiteSpace(LastError);
+    public bool HasCapabilities => !string.IsNullOrWhiteSpace(CapabilitiesText);
 
     public static ConnectionRow FromNode(JsonElement node)
     {
@@ -275,11 +738,9 @@ public sealed record CoreEventRow(
     bool IsWarning,
     DateTimeOffset ReceivedAt)
 {
-    private static readonly JsonSerializerOptions PrettyJsonOptions = new() { WriteIndented = true };
-    public Microsoft.UI.Xaml.Visibility WarningVisibility => IsWarning ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility NormalVisibility => IsWarning ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
-    public Microsoft.UI.Xaml.Visibility SummaryVisibility => string.IsNullOrWhiteSpace(Summary) ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
-    public Microsoft.UI.Xaml.Visibility RawVisibility => string.IsNullOrWhiteSpace(RawData) ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
+    public bool IsNormal => !IsWarning;
+    public bool HasSummary => !string.IsNullOrWhiteSpace(Summary);
+    public bool HasRaw => !string.IsNullOrWhiteSpace(RawData);
 
     public static CoreEventRow From(CoreEvent value)
     {
@@ -300,7 +761,7 @@ public sealed record CoreEventRow(
         try
         {
             using var doc = JsonDocument.Parse(data);
-            var pretty = JsonSerializer.Serialize(doc.RootElement, PrettyJsonOptions);
+            var pretty = JsonSerializer.Serialize(doc.RootElement, CoreJsonContext.PrettyDefault.JsonElement);
             return pretty.Length > 4096 ? string.Concat(pretty[..4093], "...") : pretty;
         }
         catch (JsonException)

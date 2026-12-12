@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using shitbotteam.ultra.desktop.Models;
 
 namespace shitbotteam.ultra.desktop.Services;
 
@@ -99,7 +100,7 @@ public static class CoreCredentialReader
     private static string Scalar(string value)
     {
         if (value.StartsWith('"'))
-            return JsonSerializer.Deserialize<string>(value) ?? throw ComplexCredential();
+            return JsonSerializer.Deserialize(value, CoreJsonContext.Default.String) ?? throw ComplexCredential();
         if (value.StartsWith('\''))
         {
             if (!value.EndsWith('\'') || value.Length < 2) throw ComplexCredential();

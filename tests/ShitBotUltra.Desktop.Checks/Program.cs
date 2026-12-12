@@ -89,6 +89,26 @@ static void CheckContractsAndFormatters()
     var browserState = JsonSerializer.Deserialize<BrowserState>(browserJson);
     Assert(browserState is not null && browserState.RuntimeEnabled && browserState.Managed.Installed, "Expected BrowserState deserialized");
     Assert(DisplayFormatters.EventTitle("browser.download.changed") == "无头浏览器任务状态更新", "Expected browser event title localization");
+    Assert(DisplayFormatters.EventTitle("blacklist.changed") == "黑名单已更新", "Expected blacklist event title localization");
+
+    var telemetryDashJson = """
+    {
+      "generated_at": "2026-12-12T06:00:00Z",
+      "counts": { "players": 5, "online": 2, "bound": 3, "whitelist_only": 1, "unlisted": 1 },
+      "host_metrics": { "cpu_percent": 12.5, "num_cpu": 4, "memory_rss_bytes": 52428800, "heap_alloc_bytes": 10485760, "sys_bytes": 33554432, "goroutines": 32, "os": "windows", "arch": "amd64", "database_driver": "sqlite" },
+      "node_statuses": [
+        { "id": "survival", "network_id": "main", "server_id": "survival", "connected": true, "platform": "paper", "telemetry": { "online_players": 2, "max_players": 20, "used_memory_bytes": 536870912, "max_memory_bytes": 1073741824, "cpu_percent": 18.2, "tps": 20.0, "mspt": 11.4 } }
+      ]
+    }
+    """;
+    var dash = JsonSerializer.Deserialize(telemetryDashJson, CoreJsonContext.Default.DashboardSnapshot);
+    Assert(dash?.HostMetrics?.DatabaseDriver == "sqlite", "Expected CoreHostMetrics deserialized via source gen");
+    Assert(dash is not null && dash.NodeStatuses.Count == 1 && dash.NodeStatuses[0].Telemetry?.CpuPercent == 18.2, "Expected NodeTelemetry deserialized");
+    var row = NodeTelemetryRow.From(dash!.NodeStatuses[0]);
+    Assert(row.TpsText == "20" && row.CpuText == "18.2%", $"Unexpected NodeTelemetryRow formatting: {row}");
+    Assert(shitbotteam.ultra.desktop.ViewModels.SectionsViewModel.SectionChoices.Any(c => c.Value == "server_groups")
+        && shitbotteam.ultra.desktop.ViewModels.SectionsViewModel.SectionChoices.Any(c => c.Value == "database"),
+        "Expected server_groups and database sections registered");
     Console.WriteLine("[PASS] CheckContractsAndFormatters");
 }
 

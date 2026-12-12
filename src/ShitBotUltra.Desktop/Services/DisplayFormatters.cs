@@ -193,6 +193,7 @@ internal static partial class DisplayFormatters
         "adapter.error" => LocalizationService.Current.Text("Bot connection error"),
         "config.saved" => LocalizationService.Current.Text("Configuration saved"),
         "bindings.changed" => LocalizationService.Current.Text("Bindings updated"),
+        "blacklist.changed" => LocalizationService.Current.Text("Blacklist updated"),
         "players.changed" => LocalizationService.Current.Text("Player state updated"),
         "delivery.failed" => LocalizationService.Current.Text("Message delivery unconfirmed"),
         "kick.unconfirmed" => LocalizationService.Current.Text("Player kick unconfirmed"),

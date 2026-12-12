@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RestoreSources Condition="'$(OfflineNuGetOnly)' == 'true'">$(UserProfile)\.nuget\packages</RestoreSources>
@@ -12,19 +12,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Core\CoreCredentialReader.cs" Link="Sources\Services\Core\CoreCredentialReader.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Models\*.cs" Link="Sources\Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\*.cs" Link="Sources\Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Core\*.cs" Link="Sources\Services\Core\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\*.cs" Link="Sources\Services\Localization\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Updates\*.cs" Link="Sources\Services\Updates\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Platform\IUiDispatcher.cs" Link="Sources\Services\Platform\IUiDispatcher.cs" />
     <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Platform\WindowsConsoleControl.cs" Link="Sources\Services\Platform\WindowsConsoleControl.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationService.cs" Link="Sources\Services\Localization\LocalizationService.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Pages.cs" Link="Sources\Services\Localization\LocalizationCatalog.Pages.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Messages.cs" Link="Sources\Services\Localization\LocalizationCatalog.Messages.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Design.cs" Link="Sources\Services\Localization\LocalizationCatalog.Design.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Lifecycle.cs" Link="Sources\Services\Localization\LocalizationCatalog.Lifecycle.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Sections.cs" Link="Sources\Services\Localization\LocalizationCatalog.Sections.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Workflows.cs" Link="Sources\Services\Localization\LocalizationCatalog.Workflows.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\Localization\LocalizationCatalog.Updates.cs" Link="Sources\Services\Localization\LocalizationCatalog.Updates.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Services\DisplayFormatters.cs" Link="Sources\Services\DisplayFormatters.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Models\CoreContracts.cs" Link="Sources\Models\CoreContracts.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Models\BrowserContracts.cs" Link="Sources\Models\BrowserContracts.cs" />
-    <Compile Include="..\..\src\ShitBotUltra.Desktop\Models\ConfigurationEditors.cs" Link="Sources\Models\ConfigurationEditors.cs" />
+    <Compile Include="..\..\src\ShitBotUltra.Desktop\ViewModels\*.cs" Link="Sources\ViewModels\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

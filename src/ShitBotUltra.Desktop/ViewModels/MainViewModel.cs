@@ -22,6 +22,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     private bool _initialized;
     private bool _exiting;
     private bool _disposed;
+    private DesktopSettings _settings = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VersionText))]
@@ -30,12 +31,18 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [NotifyPropertyChangedFor(nameof(InstanceIdText))]
     [NotifyPropertyChangedFor(nameof(ManagementUrlText))]
     [NotifyPropertyChangedFor(nameof(IsConnected))]
-    [NotifyPropertyChangedFor(nameof(ConnectedVisibility))]
-    [NotifyPropertyChangedFor(nameof(DisconnectedVisibility))]
+    [NotifyPropertyChangedFor(nameof(IsDisconnected))]
     [NotifyPropertyChangedFor(nameof(CanToggleWebUi))]
     [NotifyPropertyChangedFor(nameof(CanOpenWebUi))]
     [NotifyPropertyChangedFor(nameof(NeedsPublicTokenChange))]
-    [NotifyPropertyChangedFor(nameof(NeedsPublicTokenChangeVisibility))]
+    [NotifyPropertyChangedFor(nameof(HostMetrics))]
+    [NotifyPropertyChangedFor(nameof(HasHostMetrics))]
+    [NotifyPropertyChangedFor(nameof(HostCpuText))]
+    [NotifyPropertyChangedFor(nameof(HostMemoryText))]
+    [NotifyPropertyChangedFor(nameof(HostHeapText))]
+    [NotifyPropertyChangedFor(nameof(HostGoroutinesText))]
+    [NotifyPropertyChangedFor(nameof(HostPlatformText))]
+    [NotifyPropertyChangedFor(nameof(HostDatabaseText))]
     [NotifyPropertyChangedFor(nameof(ConnectionModeText))]
     [NotifyPropertyChangedFor(nameof(NodeSummary))]
     [NotifyPropertyChangedFor(nameof(AdapterSummary))]
@@ -56,6 +63,14 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [NotifyPropertyChangedFor(nameof(AdapterMetricValue))]
     [NotifyPropertyChangedFor(nameof(AdapterMetricDetail))]
     [NotifyPropertyChangedFor(nameof(RoutesAndCommandsSummary))]
+    [NotifyPropertyChangedFor(nameof(HostMetrics))]
+    [NotifyPropertyChangedFor(nameof(HasHostMetrics))]
+    [NotifyPropertyChangedFor(nameof(HostCpuText))]
+    [NotifyPropertyChangedFor(nameof(HostMemoryText))]
+    [NotifyPropertyChangedFor(nameof(HostHeapText))]
+    [NotifyPropertyChangedFor(nameof(HostGoroutinesText))]
+    [NotifyPropertyChangedFor(nameof(HostPlatformText))]
+    [NotifyPropertyChangedFor(nameof(HostDatabaseText))]
     private DashboardSnapshot? dashboard;
 
     [ObservableProperty] private string connectionState = "Not connected";
@@ -79,21 +94,37 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     public ObservableCollection<ConnectionRow> NodeRows { get; } = [];
     public ObservableCollection<ConnectionRow> AdapterRows { get; } = [];
     public ObservableCollection<DashboardNetworkRow> NetworkRows { get; } = [];
+    public ObservableCollection<NodeTelemetryRow> VisibleServerTelemetryRows { get; } = [];
+    public ObservableCollection<string> HiddenTelemetryNodeIds { get; } = [];
     public bool IsConnected => Status is not null && _apiClient.IsAuthenticated;
-    public Microsoft.UI.Xaml.Visibility ConnectedVisibility => IsConnected ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility DisconnectedVisibility => IsConnected ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
+    public bool IsDisconnected => !IsConnected;
     public bool IsNotBusy => !IsBusy;
     public bool NeedsCoreShutdownOnExit => !_disposed && (_processManager.IsManagedProcessRunning || _activeOperation is { IsCompleted: false });
     public bool CanToggleWebUi => IsConnected && !IsWebUiBusy;
     public bool CanOpenWebUi => IsConnected && !IsWebUiBusy;
     public bool NeedsPublicTokenChange => IsConnected && Status?.DefaultAdminToken == true && Status?.PublicListener == true;
-    public Microsoft.UI.Xaml.Visibility NeedsPublicTokenChangeVisibility => NeedsPublicTokenChange ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility HasNetworksVisibility => NetworkRows.Count > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility NoNetworksVisibility => NetworkRows.Count == 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility HasNodesVisibility => NodeRows.Count > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility NoNodesVisibility => NodeRows.Count == 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility HasAdaptersVisibility => AdapterRows.Count > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-    public Microsoft.UI.Xaml.Visibility NoAdaptersVisibility => AdapterRows.Count == 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public bool HasNetworks => NetworkRows.Count > 0;
+    public bool NoNetworks => NetworkRows.Count == 0;
+    public bool HasNodes => NodeRows.Count > 0;
+    public bool NoNodes => NodeRows.Count == 0;
+    public bool HasAdapters => AdapterRows.Count > 0;
+    public bool NoAdapters => AdapterRows.Count == 0;
+    public bool HasVisibleServerTelemetry => VisibleServerTelemetryRows.Count > 0;
+    public bool NoVisibleServerTelemetry => VisibleServerTelemetryRows.Count == 0;
+    public bool HasHiddenTelemetryNodes => HiddenTelemetryNodeIds.Count > 0;
+    public bool ShowHostTelemetry => _settings.ShowHostTelemetry;
+    public bool ShowServerTelemetry => _settings.ShowServerTelemetry;
+    public bool TelemetryAutoRefresh => _settings.TelemetryAutoRefresh;
+    public CoreHostMetrics? HostMetrics => Dashboard?.HostMetrics ?? Status?.HostMetrics;
+    public bool HasHostMetrics => HostMetrics is not null;
+    public string HostCpuText => HostMetrics?.CpuPercent is { } cpu ? $"{cpu:0.#}% ({HostMetrics.NumCpu}C)" : (HostMetrics is not null ? $"— ({HostMetrics.NumCpu}C)" : "—");
+    public string HostMemoryText => HostMetrics is not null && HostMetrics.MemoryRssBytes > 0 ? DisplayFormatters.FormatByteSize((long)HostMetrics.MemoryRssBytes) : "—";
+    public string HostHeapText => HostMetrics is not null ? $"{DisplayFormatters.FormatByteSize((long)HostMetrics.HeapAllocBytes)} / {DisplayFormatters.FormatByteSize((long)HostMetrics.SysBytes)}" : "—";
+    public string HostGoroutinesText => HostMetrics is not null ? HostMetrics.Goroutines.ToString() : "—";
+    public string HostPlatformText => HostMetrics is not null ? $"{HostMetrics.Os}/{HostMetrics.Arch}" : "—";
+    public string HostDatabaseText => HostMetrics is not null ? HostMetrics.DatabaseDriver.ToUpperInvariant() : "—";
+    public bool HasWebUiMessage => !string.IsNullOrWhiteSpace(WebUiMessage);
+    public bool HasErrorMessage => !string.IsNullOrWhiteSpace(ErrorMessage);
     public string ConnectionModeText => IsManagedProcess
         ? "Core started by this Desktop session."
         : IsConnected ? "Attached Core. Its process remains under its own host's control."
@@ -154,16 +185,17 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         _initialized = true;
         return RunOperationAsync(async token =>
         {
-            var settings = await _settingsStore.LoadAsync(token);
+            _settings = await _settingsStore.LoadAsync(token);
+            NotifyTelemetrySettingsChanged();
             _logService.Info("Desktop", "Desktop session initialized.");
-            if (settings.StartCoreOnLaunch)
+            if (_settings.StartCoreOnLaunch)
             {
-                await StartAndConnectAsync(settings, token);
+                await StartAndConnectAsync(_settings, token);
                 return;
             }
             // Opting out of process startup does not require a second login for
             // an already running instance belonging to this configuration directory.
-            var requested = CoreEndpoint.Parse(settings.CoreEndpoint);
+            var requested = CoreEndpoint.Parse(_settings.CoreEndpoint);
             var local = requested.IsLoopback
                 ? await CoreInstanceDiscovery.TryReadAsync(CorePaths.GetDefaultConfigDirectory(), cancellationToken: token)
                 : null;
@@ -321,10 +353,58 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         Status = coreStatus;
         Dashboard = snapshot;
         ReplaceNetworks(snapshot);
+        ReplaceTelemetry(snapshot);
         ReplaceConnections(connections);
         WebUiEnabled = coreStatus.WebUiEnabled;
         ConnectionState = $"Connected to Core {DisplayFormatters.FormatVersion(coreStatus.Version)}";
     }
+
+    public async Task SilentTelemetryTickAsync()
+    {
+        if (_disposed || _exiting || IsBusy || !IsConnected || !TelemetryAutoRefresh) return;
+        try
+        {
+            var snapshot = await _apiClient.GetDashboardAsync(_lifetime.Token);
+            if (snapshot is not null && !_disposed && _apiClient.IsAuthenticated)
+            {
+                Dashboard = snapshot;
+                ReplaceNetworks(snapshot);
+                ReplaceTelemetry(snapshot);
+            }
+        }
+        catch
+        {
+            // Keep existing dashboard snapshot when a periodic tick fails transiently.
+        }
+    }
+
+    public Task SetHostTelemetryVisibleAsync(bool visible) => UpdateTelemetryPrefsAsync(s => s with { ShowHostTelemetry = visible });
+    public Task SetServerTelemetryVisibleAsync(bool visible) => UpdateTelemetryPrefsAsync(s => s with { ShowServerTelemetry = visible });
+    public Task SetTelemetryAutoRefreshAsync(bool enabled) => UpdateTelemetryPrefsAsync(s => s with { TelemetryAutoRefresh = enabled });
+    public Task HideTelemetryNodeAsync(string nodeId) => UpdateTelemetryPrefsAsync(s =>
+        s with { HiddenTelemetryNodes = s.HiddenTelemetryNodes.Append(nodeId).Distinct(StringComparer.Ordinal).ToArray() });
+    public Task UnhideTelemetryNodeAsync(string nodeId) => UpdateTelemetryPrefsAsync(s =>
+        s with { HiddenTelemetryNodes = s.HiddenTelemetryNodes.Where(id => !string.Equals(id, nodeId, StringComparison.Ordinal)).ToArray() });
+    public Task ResetHiddenTelemetryNodesAsync() => UpdateTelemetryPrefsAsync(s => s with { HiddenTelemetryNodes = [] });
+
+    private async Task UpdateTelemetryPrefsAsync(Func<DesktopSettings, DesktopSettings> mutate)
+    {
+        var current = await _settingsStore.LoadAsync(_lifetime.Token);
+        _settings = mutate(current);
+        await _settingsStore.SaveAsync(_settings, _lifetime.Token);
+        NotifyTelemetrySettingsChanged();
+        ReplaceTelemetry(Dashboard);
+    }
+
+    private void NotifyTelemetrySettingsChanged()
+    {
+        OnPropertyChanged(nameof(ShowHostTelemetry));
+        OnPropertyChanged(nameof(ShowServerTelemetry));
+        OnPropertyChanged(nameof(TelemetryAutoRefresh));
+    }
+
+    partial void OnWebUiMessageChanged(string value) => OnPropertyChanged(nameof(HasWebUiMessage));
+    partial void OnErrorMessageChanged(string value) => OnPropertyChanged(nameof(HasErrorMessage));
 
     private Task RunOperationAsync(Func<CancellationToken, Task> action, bool propagate = false,
         CancellationToken cancellationToken = default)
@@ -391,21 +471,46 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         NodeRows.Clear();
         AdapterRows.Clear();
         NetworkRows.Clear();
-        OnPropertyChanged(nameof(HasNetworksVisibility));
-        OnPropertyChanged(nameof(NoNetworksVisibility));
-        OnPropertyChanged(nameof(HasNodesVisibility));
-        OnPropertyChanged(nameof(NoNodesVisibility));
-        OnPropertyChanged(nameof(HasAdaptersVisibility));
-        OnPropertyChanged(nameof(NoAdaptersVisibility));
+        VisibleServerTelemetryRows.Clear();
+        HiddenTelemetryNodeIds.Clear();
+        OnPropertyChanged(nameof(HasNetworks));
+        OnPropertyChanged(nameof(NoNetworks));
+        OnPropertyChanged(nameof(HasNodes));
+        OnPropertyChanged(nameof(NoNodes));
+        OnPropertyChanged(nameof(HasAdapters));
+        OnPropertyChanged(nameof(NoAdapters));
+        OnPropertyChanged(nameof(HasVisibleServerTelemetry));
+        OnPropertyChanged(nameof(NoVisibleServerTelemetry));
+        OnPropertyChanged(nameof(HasHiddenTelemetryNodes));
         OnPropertyChanged(nameof(IsConnected));
-        OnPropertyChanged(nameof(ConnectedVisibility));
-        OnPropertyChanged(nameof(DisconnectedVisibility));
+        OnPropertyChanged(nameof(IsDisconnected));
         OnPropertyChanged(nameof(CanToggleWebUi));
         OnPropertyChanged(nameof(CanOpenWebUi));
         OnPropertyChanged(nameof(NeedsPublicTokenChange));
-        OnPropertyChanged(nameof(NeedsPublicTokenChangeVisibility));
         OnPropertyChanged(nameof(ConnectionModeText));
         OnPropertyChanged(nameof(ManagementUrlText));
+    }
+
+    private void ReplaceTelemetry(DashboardSnapshot? snapshot)
+    {
+        VisibleServerTelemetryRows.Clear();
+        HiddenTelemetryNodeIds.Clear();
+        var hiddenSet = new HashSet<string>(_settings.HiddenTelemetryNodes ?? [], StringComparer.Ordinal);
+        if (snapshot is not null)
+        {
+            foreach (var node in snapshot.NodeStatuses)
+            {
+                if (hiddenSet.Contains(node.Id))
+                {
+                    HiddenTelemetryNodeIds.Add(node.Id);
+                    continue;
+                }
+                VisibleServerTelemetryRows.Add(NodeTelemetryRow.From(node));
+            }
+        }
+        OnPropertyChanged(nameof(HasVisibleServerTelemetry));
+        OnPropertyChanged(nameof(NoVisibleServerTelemetry));
+        OnPropertyChanged(nameof(HasHiddenTelemetryNodes));
     }
 
     private void ReplaceNetworks(DashboardSnapshot? snapshot)
@@ -431,8 +536,8 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
                 NetworkRows.Add(new DashboardNetworkRow(id, mode, nodes, connected, players, online, bound, whitelistOnly));
             }
         }
-        OnPropertyChanged(nameof(HasNetworksVisibility));
-        OnPropertyChanged(nameof(NoNetworksVisibility));
+        OnPropertyChanged(nameof(HasNetworks));
+        OnPropertyChanged(nameof(NoNetworks));
     }
 
     private void ReplaceConnections(CoreConnectionsSnapshot snapshot)
@@ -453,10 +558,10 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             ConnectionRows.Add(row);
             AdapterRows.Add(row);
         }
-        OnPropertyChanged(nameof(HasNodesVisibility));
-        OnPropertyChanged(nameof(NoNodesVisibility));
-        OnPropertyChanged(nameof(HasAdaptersVisibility));
-        OnPropertyChanged(nameof(NoAdaptersVisibility));
+        OnPropertyChanged(nameof(HasNodes));
+        OnPropertyChanged(nameof(NoNodes));
+        OnPropertyChanged(nameof(HasAdapters));
+        OnPropertyChanged(nameof(NoAdapters));
     }
 
     private void OnLanguageChanged()
@@ -465,6 +570,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         {
             if (_disposed) return;
             ReplaceNetworks(Dashboard);
+            ReplaceTelemetry(Dashboard);
             if (_lastConnections is not null) ReplaceConnections(_lastConnections);
             OnPropertyChanged(nameof(CoreStateText));
             OnPropertyChanged(nameof(UptimeText));

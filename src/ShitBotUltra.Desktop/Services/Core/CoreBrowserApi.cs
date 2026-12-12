@@ -20,10 +20,10 @@ public sealed partial class CoreApiClient
         SendJsonAsync<BrowserState>(HttpMethod.Post, "api/v1/rendering/browser/download", body, null, cancellationToken, expectedSession);
 
     public Task<BrowserState> CancelBrowserDownloadAsync(long expectedSession, CancellationToken cancellationToken = default) =>
-        SendJsonAsync<BrowserState>(HttpMethod.Post, "api/v1/rendering/browser/cancel", new { }, null, cancellationToken, expectedSession);
+        SendJsonAsync<BrowserState>(HttpMethod.Post, "api/v1/rendering/browser/cancel", new EmptyObjectRequest(), null, cancellationToken, expectedSession);
 
     public Task<BrowserProbeResult> ProbeBrowserAsync(string browserPath, long expectedSession, CancellationToken cancellationToken = default) =>
-        SendJsonAsync<BrowserProbeResult>(HttpMethod.Post, "api/v1/rendering/browser/probe", new { browser_path = browserPath }, null, cancellationToken, expectedSession);
+        SendJsonAsync<BrowserProbeResult>(HttpMethod.Post, "api/v1/rendering/browser/probe", new BrowserProbeRequest(browserPath), null, cancellationToken, expectedSession);
 
     public async Task<System.Text.Json.JsonElement?> ApplyBrowserAsync(
         string browserPath, string browserVersion, string revision, long expectedSession, CancellationToken cancellationToken = default)

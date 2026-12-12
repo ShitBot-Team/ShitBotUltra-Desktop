@@ -9,7 +9,6 @@ public abstract partial class ManagementViewModel : ObservableObject
 {
     protected readonly CoreApiClient Api;
     protected long Session = -1;
-    protected static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
     [ObservableProperty] private string statusMessage = "Connect to Core to load this page.";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
     public bool CanEdit => !IsBusy;
@@ -39,8 +38,8 @@ public abstract partial class ManagementViewModel : ObservableObject
     }
     protected static string StringValue(JsonElement value, string key) => value.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.String ? field.GetString() ?? "" : "";
     protected static string Query(string value) => Uri.EscapeDataString(value);
-    protected static string Json(JsonElement value) => JsonSerializer.Serialize(value, Pretty);
-    protected static object ParseObject(string text)
+    protected static string Json(JsonElement value) => JsonSerializer.Serialize(value, CoreJsonContext.PrettyDefault.JsonElement);
+    protected static JsonElement ParseObject(string text)
     {
         using var document = JsonDocument.Parse(text);
         if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Parameters must be a JSON object.");

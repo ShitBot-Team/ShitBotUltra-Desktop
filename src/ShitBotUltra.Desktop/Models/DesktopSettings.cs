@@ -17,6 +17,15 @@ public sealed record DesktopSettings
 
     // Old settings files omit this field and follow the Windows UI language.
     public string Language { get; init; } = "system";
+
+    // Dashboard resource telemetry module visibility & per-server hiding.
+    public bool ShowHostTelemetry { get; init; } = true;
+
+    public bool ShowServerTelemetry { get; init; } = true;
+
+    public bool TelemetryAutoRefresh { get; init; } = true;
+
+    public string[] HiddenTelemetryNodes { get; init; } = [];
 }
 
 public static class DesktopPaths

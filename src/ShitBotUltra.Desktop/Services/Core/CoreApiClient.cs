@@ -11,10 +11,7 @@ namespace shitbotteam.ultra.desktop.Services;
 
 public sealed partial class CoreApiClient
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        PropertyNameCaseInsensitive = false
-    };
+    private static readonly JsonSerializerOptions JsonOptions = CoreJsonContext.Default.Options;
 
     private readonly HttpClient _httpClient;
     private readonly object _connectionLock = new();
@@ -196,8 +193,8 @@ public sealed partial class CoreApiClient
         using var response = await SendAsync(HttpMethod.Get, "api/v1/config", null, null, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
 
-        var document = await response.Content.ReadFromJsonAsync<CoreConfigurationDocument>(
-            JsonOptions,
+        var document = await response.Content.ReadFromJsonAsync(
+            CoreJsonContext.Default.CoreConfigurationDocument,
             cancellationToken) ?? throw new InvalidDataException("Core returned an empty configuration document.");
         var etag = response.Headers.ETag?.ToString() ?? $"\"{document.Revision}\"";
         return new ConfigurationSnapshot(document, etag);
@@ -385,7 +382,7 @@ public sealed partial class CoreApiClient
         var version = expectedSession ?? ConnectionVersion;
         using var response = await SendAsync(method, path, body, ifMatch, cancellationToken, version);
         await EnsureSuccessAsync(response, cancellationToken);
-        var result = await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken)
+        var result = (T?)await response.Content.ReadFromJsonAsync(typeof(T), CoreJsonContext.Default, cancellationToken)
             ?? throw new InvalidDataException($"Core returned an empty response for {path}.");
         if (version != ConnectionVersion)
             throw new OperationCanceledException("The Core connection changed while reading the response.");
@@ -446,7 +443,9 @@ public sealed partial class CoreApiClient
 
         if (body is not null)
         {
-            request.Content = JsonContent.Create(body, options: JsonOptions);
+            var typeInfo = CoreJsonContext.Default.GetTypeInfo(body.GetType())
+                ?? throw new InvalidOperationException($"Missing CoreJsonContext registration for {body.GetType().FullName}.");
+            request.Content = JsonContent.Create(body, typeInfo);
         }
 
         return request;
@@ -459,13 +458,13 @@ public sealed partial class CoreApiClient
             return;
         }
 
-        await response.Content.LoadIntoBufferAsync(64 * 1024, cancellationToken);
+        await LoadIntoBufferBoundedAsync(response.Content, 64 * 1024, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         var code = "HTTP_ERROR";
         var message = response.ReasonPhrase ?? "Core request failed.";
         try
         {
-            var envelope = JsonSerializer.Deserialize<CoreErrorEnvelope>(body, JsonOptions);
+            var envelope = JsonSerializer.Deserialize(body, CoreJsonContext.Default.CoreErrorEnvelope);
             if (envelope?.Error is not null)
             {
                 if (!string.IsNullOrWhiteSpace(envelope.Error.Code)) code = envelope.Error.Code;
@@ -483,20 +482,33 @@ public sealed partial class CoreApiClient
         throw new CoreApiException(response.StatusCode, code, message);
     }
 
-    private sealed record ConfigurationValidationResult(
-        [property: JsonPropertyName("valid")] bool Valid);
+    internal static Task LoadIntoBufferBoundedAsync(HttpContent content, long maxBufferSize, CancellationToken cancellationToken) =>
+        content.LoadIntoBufferAsync(maxBufferSize).WaitAsync(cancellationToken);
 
-    private sealed record ConfigurationTextRequest(
-        [property: JsonPropertyName("text")] string Text);
+    public Task<ServerGroupsResponse> GetGroupsAsync(CancellationToken cancellationToken = default) =>
+        SendJsonAsync<ServerGroupsResponse>(HttpMethod.Get, "api/v1/groups", null, null, cancellationToken);
 
-    private sealed record WebUiRequest(
-        [property: JsonPropertyName("enabled")] bool Enabled);
+    public Task<BlacklistResponse> ListBlacklistAsync(string groupId, int limit = 100, int offset = 0, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<BlacklistResponse>(HttpMethod.Get, $"api/v1/groups/{ManagementSegment(groupId)}/blacklist?limit={limit}&offset={offset}", null, null, cancellationToken);
 
-    private sealed record AdminTokenChangeRequest(
-        [property: JsonPropertyName("new_token")] string NewToken,
-        [property: JsonPropertyName("generate")] bool Generate);
+    public Task<BlacklistEntry> AddBlacklistAsync(string groupId, BlacklistAddRequest body, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<BlacklistEntry>(HttpMethod.Post, $"api/v1/groups/{ManagementSegment(groupId)}/blacklist", body, null, cancellationToken);
 
-    private sealed record AdminTokenChangeResult(
-        [property: JsonPropertyName("updated")] bool Updated,
-        [property: JsonPropertyName("token")] string Token);
+    public async Task RemoveBlacklistAsync(string groupId, string playerName, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendAsync(HttpMethod.Delete, $"api/v1/groups/{ManagementSegment(groupId)}/blacklist/{ManagementSegment(playerName)}", null, null, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public Task<CommandDiagnosticsResponse> DiagnoseGroupCommandsAsync(string groupId, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<CommandDiagnosticsResponse>(HttpMethod.Get, $"api/v1/groups/{ManagementSegment(groupId)}/commands/diagnose", null, null, cancellationToken);
+
+    public Task<CommandSimulationResult> SimulateGroupCommandAsync(string groupId, CommandSimulationRequest body, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<CommandSimulationResult>(HttpMethod.Post, $"api/v1/groups/{ManagementSegment(groupId)}/commands/simulate", body, null, cancellationToken);
+
+    public Task<DatabaseStatus> GetDatabaseStatusAsync(CancellationToken cancellationToken = default) =>
+        SendJsonAsync<DatabaseStatus>(HttpMethod.Get, "api/v1/database", null, null, cancellationToken);
+
+    public Task<DatabaseTestResult> TestDatabaseConnectionAsync(DatabaseConfigPayload body, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<DatabaseTestResult>(HttpMethod.Post, "api/v1/database/test", body, null, cancellationToken);
 }

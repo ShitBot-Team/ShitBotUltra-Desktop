@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using System.Security.Cryptography;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Microsoft.UI.Xaml;
+using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
 namespace shitbotteam.ultra.desktop.ViewModels;
@@ -11,21 +11,19 @@ public sealed record ScheduledTaskRow(string Id, string Name, bool Enabled, bool
 {
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? Id : Name;
     public string StateLabel => LocalizationService.Current.Text(Running ? "Running" : Enabled ? "Enabled" : "Disabled");
-    public Visibility EnabledVisibility => !Running && Enabled ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility RunningVisibility => Running ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility DisabledVisibility => !Running && !Enabled ? Visibility.Visible : Visibility.Collapsed;
+    public bool IsIdleEnabled => !Running && Enabled;
+    public bool IsIdleDisabled => !Running && !Enabled;
 }
 public sealed record TaskRunRow(string Id, string Task, string Status, string Detail)
 {
     public string StatusLabel => DisplayFormatters.TaskStatusLabel(Status);
-    public Visibility SuccessVisibility => Status == "succeeded" ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility DangerVisibility => Status is "failed" or "unknown" ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility NeutralVisibility => Status is not ("succeeded" or "failed" or "unknown") ? Visibility.Visible : Visibility.Collapsed;
+    public bool IsSuccess => Status == "succeeded";
+    public bool IsDanger => Status is "failed" or "unknown";
+    public bool IsNeutral => !IsSuccess && !IsDanger;
 }
 
 public partial class TasksViewModel : ObservableObject
 {
-    private static readonly JsonSerializerOptions PrettyJsonOptions = new() { WriteIndented = true };
     private readonly CoreApiClient _api;
     private long _session = -1;
     private string _revision = "";
@@ -34,7 +32,7 @@ public partial class TasksViewModel : ObservableObject
     private string _unknownRun = "";
     private string _acknowledgedUnknown = "";
     [ObservableProperty] private string selectedId = "";
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PendingCardVisibility))] private string pendingId = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasPendingCard))] private string pendingId = "";
     [ObservableProperty] private string schedulerStatus = "Connect to Core and refresh the task snapshot.";
     [ObservableProperty] private string runDetails = "";
     [ObservableProperty] private string statusMessage = "Task configuration can be edited in Configuration sections.";
@@ -44,7 +42,7 @@ public partial class TasksViewModel : ObservableObject
     public bool HasSnapshot => _session == _api.ConnectionVersion && !string.IsNullOrWhiteSpace(_revision) && _api.IsAuthenticated;
     public bool HasUncertainResult => !string.IsNullOrEmpty(PendingId)
         || !string.IsNullOrEmpty(_unknownRun) && _unknownRun != _acknowledgedUnknown;
-    public Visibility PendingCardVisibility => HasUncertainResult ? Visibility.Visible : Visibility.Collapsed;
+    public bool HasPendingCard => HasUncertainResult;
     public ObservableCollection<ScheduledTaskRow> Tasks { get; } = [];
     public ObservableCollection<TaskRunRow> Runs { get; } = [];
     public TasksViewModel(CoreApiClient api) => _api = api;
@@ -114,25 +112,25 @@ public partial class TasksViewModel : ObservableObject
             if (rows.GetArrayLength() > 0 && rows[0].GetProperty("status").GetString() == "unknown")
             {
                 _unknownRun = rows[0].GetProperty("id").GetString() ?? "";
-                OnPropertyChanged(nameof(PendingCardVisibility));
+                OnPropertyChanged(nameof(HasPendingCard));
                 if (_unknownRun != _acknowledgedUnknown)
                     throw new InvalidOperationException("The latest result is unknown. Verify the target and acknowledge it before executing again. Run ID: " + _unknownRun);
             }
             PendingId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
-            OnPropertyChanged(nameof(PendingCardVisibility));
+            OnPropertyChanged(nameof(HasPendingCard));
             _pendingEndpoint = _api.ConfiguredEndpoint;
             try
             {
                 var result = await _api.ManagementRequestAsync(HttpMethod.Post,
                     "api/v1/tasks/" + CoreApiClient.ManagementSegment(item.Id) + "/run", _session,
-                    new { request_id = PendingId, revision = _revision }) ?? throw new InvalidDataException("Core returned no task run.");
+                    new TaskExecuteRequest(PendingId, _revision)) ?? throw new InvalidDataException("Core returned no task run.");
                 ShowRun(result);
                 StatusMessage = "Request accepted. Query its ID until the final result is known.";
             }
             catch (CoreApiException ex) when (ex.Code is "INVALID_INPUT" or "FORBIDDEN" or "NOT_FOUND" or "REVISION_CONFLICT" or "BUSY" or "RATE_LIMITED")
             {
                 PendingId = ""; _pendingEndpoint = null;
-                OnPropertyChanged(nameof(PendingCardVisibility));
+                OnPropertyChanged(nameof(HasPendingCard));
                 throw;
             }
         }
@@ -157,16 +155,16 @@ public partial class TasksViewModel : ObservableObject
             _acknowledgedUnknown = PendingId;
             PendingId = ""; _pendingEndpoint = null;
         }
-        OnPropertyChanged(nameof(PendingCardVisibility));
+        OnPropertyChanged(nameof(HasPendingCard));
         StatusMessage = "The user confirmed checking the previous outcome. A new request can be made explicitly.";
     }
     private void ShowRun(JsonElement run)
     {
-        RunDetails = JsonSerializer.Serialize(run, PrettyJsonOptions);
+        RunDetails = JsonSerializer.Serialize(run, CoreJsonContext.PrettyDefault.JsonElement);
         var state = run.GetProperty("status").GetString() ?? "";
         if (state == "unknown") _unknownRun = run.GetProperty("id").GetString() ?? "";
         if (state is "succeeded" or "failed" or "skipped" or "canceled") { PendingId = ""; _pendingEndpoint = null; }
-        OnPropertyChanged(nameof(PendingCardVisibility));
+        OnPropertyChanged(nameof(HasPendingCard));
     }
     private void RequireSnapshot()
     {

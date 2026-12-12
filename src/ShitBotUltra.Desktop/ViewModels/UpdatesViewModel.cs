@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
@@ -26,13 +25,13 @@ public partial class UpdatesViewModel : ObservableObject
     [ObservableProperty] private string releaseDetails = "No release information loaded.";
     [ObservableProperty] private string releaseNotes = "";
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasHostTechVisibility))]
+    [NotifyPropertyChangedFor(nameof(HasHostTech))]
     private string hostTechnicalDetails = "";
     [ObservableProperty] private string message = "";
     [ObservableProperty] private string desktopMessage = "Check the latest Desktop release for this installation.";
     [ObservableProperty] private string desktopReleaseDetails = "No Desktop release has been checked.";
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDesktopTechVisibility))]
+    [NotifyPropertyChangedFor(nameof(HasDesktopTech))]
     private string desktopTechnicalDetails = "";
     [ObservableProperty] private string desktopReleaseNotes = "";
     [ObservableProperty] private string desktopStage = "";
@@ -40,8 +39,8 @@ public partial class UpdatesViewModel : ObservableObject
     [ObservableProperty] private bool desktopProgressIndeterminate;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
     public bool CanEdit => !IsBusy;
-    public Visibility HasDesktopTechVisibility => string.IsNullOrWhiteSpace(DesktopTechnicalDetails) ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility HasHostTechVisibility => string.IsNullOrWhiteSpace(HostTechnicalDetails) ? Visibility.Collapsed : Visibility.Visible;
+    public bool HasDesktopTech => !string.IsNullOrWhiteSpace(DesktopTechnicalDetails);
+    public bool HasHostTech => !string.IsNullOrWhiteSpace(HostTechnicalDetails);
     public string DesktopVersion => LocalizationService.Current.IsChinese
         ? $"桌面端当前版本：{_desktopUpdates.CurrentVersion}"
         : $"Desktop version: {_desktopUpdates.CurrentVersion}";
@@ -199,7 +198,7 @@ public partial class UpdatesViewModel : ObservableObject
             || _sha256.Length != 64 || !_sha256.All(char.IsAsciiHexDigit))
             throw new InvalidOperationException("The host has no installable release with a valid SHA-256. Refresh and check again.");
         var state = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/updates/install", _session,
-            new { version = _version, sha256 = _sha256 })
+            new UpdateInstallRequest(_version, _sha256))
             ?? throw new InvalidDataException("Core returned no update state.");
         Apply(state);
         Message = "Host update request accepted. A handoff does not confirm installation; refresh or reconnect to check the result.";

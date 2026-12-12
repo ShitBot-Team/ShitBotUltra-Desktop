@@ -39,6 +39,10 @@ public sealed class ConfigurationRecordRow(JsonObject data, bool persisted, stri
         {
             switch (section)
             {
+                case "server_groups":
+                    var grpName = Data["name"]?.ToString() ?? "";
+                    var grpMode = DisplayFormatters.IdentityModeLabel(Data["identity_mode"]?.ToString());
+                    return string.Join(" · ", new[] { grpName, grpMode }.Where(s => !string.IsNullOrEmpty(s)));
                 case "nodes":
                     var network = Data["network_id"]?.ToString() ?? "";
                     var server = Data["server_id"]?.ToString() ?? "";
@@ -52,7 +56,8 @@ public sealed class ConfigurationRecordRow(JsonObject data, bool persisted, stri
                     var conn = Data["connection_id"]?.ToString() ?? "";
                     var kind = DisplayFormatters.ConversationKindLabel(Data["conversation"]?["kind"]?.ToString());
                     var convId = Data["conversation"]?["id"]?.ToString() ?? "";
-                    return string.Join(" · ", new[] { conn, kind, convId }.Where(s => !string.IsNullOrEmpty(s)));
+                    var pfx = Data["command_prefix"]?.ToString() ?? "";
+                    return string.Join(" · ", new[] { conn, kind, convId, string.IsNullOrEmpty(pfx) ? "" : $"[{pfx}]" }.Where(s => !string.IsNullOrEmpty(s)));
                 case "commands":
                     return string.Join(" · ", new[] { Data["node_id"]?.ToString() ?? "", Data["template"]?.ToString() ?? "" }.Where(s => !string.IsNullOrEmpty(s)));
                 case "tasks":
@@ -77,13 +82,15 @@ public sealed class ConfigurationRecordRow(JsonObject data, bool persisted, stri
             }
             if (section == "nodes" && bool.TryParse(Data["session_authority"]?.ToString(), out var auth) && auth)
                 return LocalizationService.Current.Text("Session authority");
+            if (section == "server_groups" && Data["whitelist_enabled"] is not null)
+            {
+                var wl = bool.TryParse(Data["whitelist_enabled"]?.ToString(), out var flag) && flag;
+                return LocalizationService.Current.Text(wl ? "Whitelist ON" : "Whitelist OFF");
+            }
             return string.Empty;
         }
     }
     public bool HasStateBadge => !string.IsNullOrEmpty(StateBadge);
-    public Microsoft.UI.Xaml.Visibility StateBadgeVisibility => HasStateBadge
-        ? Microsoft.UI.Xaml.Visibility.Visible
-        : Microsoft.UI.Xaml.Visibility.Collapsed;
     public string EditLabel => LocalizationService.Current.Text("Edit");
     public string Label => string.IsNullOrEmpty(Subtitle) ? Title : $"{Title} · {Subtitle}";
     public void RefreshLabel()
@@ -92,7 +99,6 @@ public sealed class ConfigurationRecordRow(JsonObject data, bool persisted, stri
         OnPropertyChanged(nameof(Subtitle));
         OnPropertyChanged(nameof(StateBadge));
         OnPropertyChanged(nameof(HasStateBadge));
-        OnPropertyChanged(nameof(StateBadgeVisibility));
         OnPropertyChanged(nameof(EditLabel));
         OnPropertyChanged(nameof(Label));
     }

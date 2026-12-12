@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
@@ -16,8 +15,8 @@ public partial class EventsViewModel : ObservableObject
     private readonly List<CoreEvent> _rawEvents = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ConnectedVisibility))]
-    [NotifyPropertyChangedFor(nameof(DisconnectedVisibility))]
+    [NotifyPropertyChangedFor(nameof(IsConnected))]
+    [NotifyPropertyChangedFor(nameof(IsDisconnected))]
     private string streamState = "Disconnected";
 
     [ObservableProperty]
@@ -27,16 +26,16 @@ public partial class EventsViewModel : ObservableObject
     private bool hideConnectionSnapshots;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedEventVisibility))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedEvent))]
     [NotifyPropertyChangedFor(nameof(SelectedEventTitle))]
     [NotifyPropertyChangedFor(nameof(SelectedEventTime))]
     [NotifyPropertyChangedFor(nameof(SelectedEventType))]
     [NotifyPropertyChangedFor(nameof(SelectedEventRaw))]
     private CoreEventRow? selectedEvent;
 
-    public Visibility ConnectedVisibility => string.Equals(StreamState, "Connected", StringComparison.Ordinal) ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility DisconnectedVisibility => string.Equals(StreamState, "Connected", StringComparison.Ordinal) ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility SelectedEventVisibility => SelectedEvent is not null ? Visibility.Visible : Visibility.Collapsed;
+    public bool IsConnected => string.Equals(StreamState, "Connected", StringComparison.Ordinal);
+    public bool IsDisconnected => !IsConnected;
+    public bool HasSelectedEvent => SelectedEvent is not null;
     public string SelectedEventTitle => SelectedEvent?.Title ?? string.Empty;
     public string SelectedEventTime => SelectedEvent?.TimeDisplay ?? string.Empty;
     public string SelectedEventType => SelectedEvent?.Type ?? string.Empty;

@@ -3,7 +3,6 @@ using shitbotteam.ultra.desktop.Models;
 using System.ComponentModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Services;
 
 namespace shitbotteam.ultra.desktop.ViewModels;
@@ -34,9 +33,9 @@ public partial class ImportReportRow : ObservableObject
         "excluded" => LocalizationService.Current.Text("Excluded"),
         _ => LocalizationService.Current.Text(State)
     };
-    public Visibility ReadyVisibility => State == "add" ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility ConflictVisibility => State == "conflict" ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility MutedVisibility => State is not ("add" or "conflict") ? Visibility.Visible : Visibility.Collapsed;
+    public bool IsReady => State == "add";
+    public bool IsConflict => State == "conflict";
+    public bool IsMuted => State is not ("add" or "conflict");
     public bool CanExclude { get; init; } = true;
     public string Reason { get; init; } = "";
     public string Details { get; init; } = "";
@@ -73,7 +72,7 @@ public partial class ImportsViewModel : ObservableObject
     ];
     partial void OnReportFilterChanged(string value) { _page = 0; ShowPage(); }
     public bool IsDirty => HasSelectedSources && (!_committed || _previewFingerprint != CurrentFingerprint());
-    private string CurrentFingerprint() { try { return JsonSerializer.Serialize(BuildRequest()); } catch (InvalidOperationException) { return ""; } }
+    private string CurrentFingerprint() { try { return JsonSerializer.Serialize(BuildRequest(), CoreJsonContext.Default.ImportPreviewRequest); } catch (InvalidOperationException) { return ""; } }
     private IReadOnlyList<IdentityOption> NetworkOptions() => _networks.Select(item => new IdentityOption(item.Id, item.Id + " · " + DisplayFormatters.IdentityModeLabel(item.IdentityMode))).ToArray();
     private int _page;
     private const int PageSize = 100;
@@ -81,7 +80,7 @@ public partial class ImportsViewModel : ObservableObject
     [ObservableProperty] private string selectedSourceId = "";
     [ObservableProperty] private string reportIdInput = "";
     [ObservableProperty] private bool includeStats;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowTargetServerVisibility))] private bool includeInventories;
+    [ObservableProperty] private bool includeInventories;
     [ObservableProperty] private string targetServerId = "";
     [ObservableProperty] private string networksText = "";
     [ObservableProperty] private string reportSummary = "No report loaded.";
@@ -89,7 +88,6 @@ public partial class ImportsViewModel : ObservableObject
     [ObservableProperty] private string statusMessage = "Connect to Core and load its staged sources and networks.";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
     [ObservableProperty] private bool isSaving;
-    public Visibility ShowTargetServerVisibility => IncludeInventories ? Visibility.Visible : Visibility.Collapsed;
     public bool CanEdit => !IsBusy;
     public ObservableCollection<ImportSourceRow> Sources { get; } = [];
     public ObservableCollection<ImportReportRow> Rows { get; } = [];
@@ -184,7 +182,7 @@ public partial class ImportsViewModel : ObservableObject
     {
         RequireSources();
         var request = BuildRequest();
-        var fingerprint = JsonSerializer.Serialize(request);
+        var fingerprint = JsonSerializer.Serialize(request, CoreJsonContext.Default.ImportPreviewRequest);
         var result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/imports/previews", _sourceSession, request)
             ?? throw new InvalidDataException("Core returned no preview.");
         _reportSession = _sourceSession;
@@ -214,7 +212,7 @@ public partial class ImportsViewModel : ObservableObject
         RequireSources(); RequireReport();
         if (_expiresAt is null || _expiresAt <= DateTimeOffset.UtcNow)
             throw new InvalidOperationException("The preview expired. Generate a fresh preview before committing.");
-        if (!_ready || _committed || _previewFingerprint.Length == 0 || _previewFingerprint != JsonSerializer.Serialize(BuildRequest()))
+        if (!_ready || _committed || _previewFingerprint.Length == 0 || _previewFingerprint != JsonSerializer.Serialize(BuildRequest(), CoreJsonContext.Default.ImportPreviewRequest))
             throw new InvalidOperationException("The preview is not ready or its sources, networks or exclusions changed. Generate a fresh preview.");
         var value = await _api.ManagementRequestAsync(HttpMethod.Post,
             "api/v1/imports/" + CoreApiClient.ManagementSegment(_reportId) + "/commit", _reportSession)

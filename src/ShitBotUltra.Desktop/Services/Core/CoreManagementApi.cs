@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using shitbotteam.ultra.desktop.Models;
 
 namespace shitbotteam.ultra.desktop.Services;
 
@@ -50,12 +51,12 @@ public sealed partial class CoreApiClient
             }
 
             using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-            await response.Content.LoadIntoBufferAsync(64L * 1024 * 1024, timeout.Token);
+            await LoadIntoBufferBoundedAsync(response.Content, 64L * 1024 * 1024, timeout.Token);
             await EnsureSuccessAsync(response, timeout.Token);
             if (ConnectionVersion != expectedSession)
                 throw new InvalidOperationException("The connection changed while the request was in progress. Refresh the previous Core to confirm its state.");
             if (response.StatusCode == HttpStatusCode.NoContent) return null;
-            var result = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions, timeout.Token);
+            var result = await response.Content.ReadFromJsonAsync(CoreJsonContext.Default.JsonElement, timeout.Token);
             if (ConnectionVersion != expectedSession)
                 throw new OperationCanceledException("The Core connection changed while reading the response.");
             return result;

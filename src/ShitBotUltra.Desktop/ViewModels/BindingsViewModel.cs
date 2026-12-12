@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
@@ -29,7 +28,6 @@ public partial class BindingsViewModel : ManagementViewModel
     public ObservableCollection<IdentityOption> ScopedApplications { get; } = [];
     [ObservableProperty] private string selectedAppId = "";
     public bool UsesScopedIdentity => OwnerKind is "official" or "channel" or "discord";
-    public Visibility OfficialHintVisibility => UsesScopedIdentity ? Visibility.Visible : Visibility.Collapsed;
     public string PlayerUuidHeader => SelectedNetwork?.IdentityMode == "offline"
         ? LocalizationService.Current.Text("Player UUID (optional)")
         : LocalizationService.Current.Text("Player UUID");
@@ -59,7 +57,6 @@ public partial class BindingsViewModel : ManagementViewModel
         SelectedAppId = matchingApp is null ? "" : matchingApp.Id[(matchingApp.Id.IndexOf(':') + 1)..];
         OwnerScope = value == "numeric" ? "global" : value is "official" or "channel" or "discord" ? SelectedAppId : "";
         OnPropertyChanged(nameof(UsesScopedIdentity));
-        OnPropertyChanged(nameof(OfficialHintVisibility));
         OnPropertyChanged(nameof(HasOwner)); OnPropertyChanged(nameof(CanEditPlatform)); OnPropertyChanged(nameof(CanEditScope));
     }
     partial void OnSelectedNetworkChanged(ManagementNetwork? value)
@@ -152,18 +149,15 @@ public partial class BindingsViewModel : ManagementViewModel
             if (PlayerName.Length == 0 || PlayerName.Trim() != PlayerName) throw new InvalidDataException("Enter the exact player name without leading or trailing spaces.");
             if ((PlayerUuid.Length != 0 && !Guid.TryParse(PlayerUuid, out _)) || (network.IdentityMode != "offline" && PlayerUuid.Length == 0))
                 throw new InvalidDataException("Online and forwarded identities require a valid player UUID.");
-            var body = new Dictionary<string, object>
-            {
-                ["network_id"] = network.Id,
-                ["player"] = new { name = PlayerName, uuid = PlayerUuid, identity_mode = network.IdentityMode }
-            };
+            BindingOwnerRef? ownerRef = null;
             if (HasOwner)
             {
                 if (new[] { OwnerPlatform, OwnerScope, OwnerId }.Any(value => value.Length == 0 || value.Trim() != value || value.Any(char.IsControl)))
                     throw new InvalidDataException("A bound account needs a platform, scope and opaque ID.");
                 if (OwnerKind == "numeric" && !OwnerId.All(char.IsAsciiDigit)) throw new InvalidDataException("OneBot accounts use numeric QQ IDs.");
-                body["owner"] = new { platform = OwnerPlatform, scope = OwnerScope, id = OwnerId };
+                ownerRef = new BindingOwnerRef(OwnerPlatform, OwnerScope, OwnerId);
             }
+            var body = new AddBindingRequest(network.Id, new ActionPlayerRef(PlayerName, PlayerUuid, network.IdentityMode), ownerRef);
             await Api.ManagementRequestAsync(HttpMethod.Post, "api/v1/bindings", Session, body);
             ResetDraft(); _offset = 0; await LoadCoreAsync(); StatusMessage = "Binding or whitelist record added.";
         }
@@ -184,5 +178,5 @@ public partial class BindingsViewModel : ManagementViewModel
     });
     public void ClearDraft() { PlayerName = ""; PlayerUuid = ""; OwnerId = ""; }
     public void ResetDraft() { OwnerKind = "whitelist"; ClearDraft(); }
-    public string ExportBindings() { RequireCurrent(); return JsonSerializer.Serialize(new { network_id = SelectedNetwork?.Id, items = Bindings.ToArray() }, Pretty); }
+    public string ExportBindings() { RequireCurrent(); return JsonSerializer.Serialize(new BindingsExportPayload(SelectedNetwork?.Id, Bindings.ToArray()), CoreJsonContext.PrettyDefault.BindingsExportPayload); }
 }

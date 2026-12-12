@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
@@ -13,8 +12,8 @@ public sealed record TemplateRow(string Id, string Published)
     public string PublishedLabel => Published.Length == 0
         ? LocalizationService.Current.Text("Not published")
         : LocalizationService.Current.Text("Published");
-    public Visibility PublishedVisibility => Published.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility UnpublishedVisibility => Published.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    public bool IsPublished => Published.Length != 0;
+    public bool IsUnpublished => Published.Length == 0;
 }
 
 public sealed record TemplateVersionOption(string Revision, string Label);
@@ -29,12 +28,11 @@ public partial class TemplatesViewModel : ObservableObject
     private string _savedStyle = "";
     private string _fileVersion = "";
     private readonly Dictionary<string, JsonElement> _manifests = new(StringComparer.Ordinal);
-    private static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
 
     [ObservableProperty] private string selectedId = "";
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TemplateHeading))]
-    [NotifyPropertyChangedFor(nameof(HasTemplateVisibility))]
+    [NotifyPropertyChangedFor(nameof(HasTemplate))]
     private string currentId = "";
     [ObservableProperty] private string versionRevision = "";
     [ObservableProperty] private string filePath = "";
@@ -62,8 +60,8 @@ public partial class TemplatesViewModel : ObservableObject
         new("core.performance", LocalizationService.Current.Text("Server performance (core.performance)"))
     ];
     public bool CanEdit => !IsBusy;
-    public Visibility HasTemplateVisibility => string.IsNullOrEmpty(CurrentId) ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility OverviewVisibility => string.IsNullOrWhiteSpace(TemplateOverview) ? Visibility.Collapsed : Visibility.Visible;
+    public bool HasTemplate => !string.IsNullOrEmpty(CurrentId);
+    public bool HasOverview => !string.IsNullOrWhiteSpace(TemplateOverview);
     public string TemplateHeading
     {
         get
@@ -85,7 +83,7 @@ public partial class TemplatesViewModel : ObservableObject
     public event Action? PreviewInvalidated;
     public void InvalidatePreview() { HasPreview = false; PreviewInvalidated?.Invoke(); }
     partial void OnCurrentIdChanged(string value) => InvalidatePreview();
-    partial void OnTemplateOverviewChanged(string value) => OnPropertyChanged(nameof(OverviewVisibility));
+    partial void OnTemplateOverviewChanged(string value) => OnPropertyChanged(nameof(HasOverview));
     partial void OnVersionRevisionChanged(string value)
     {
         OnPropertyChanged(nameof(TemplateHeading));
@@ -113,13 +111,13 @@ public partial class TemplatesViewModel : ObservableObject
     partial void OnRenderDataChanged(string value) => InvalidatePreview();
     public bool FileDirty => !string.IsNullOrEmpty(CurrentId) && FileDraft() != _savedFile;
     public bool IsDirty => FileDirty || (!string.IsNullOrEmpty(CurrentId) && StyleDraft() != _savedStyle);
-    private string FileDraft() => JsonSerializer.Serialize(new[] { FilePath, DisplayFormatters.NormalizeLineEndings(FileText) });
+    private string FileDraft() => JsonSerializer.Serialize(new[] { FilePath, DisplayFormatters.NormalizeLineEndings(FileText) }, CoreJsonContext.Default.StringArray);
     private string StyleDraft() => JsonSerializer.Serialize(new[]
     {
         DisplayFormatters.NormalizeLineEndings(Theme),
         DisplayFormatters.NormalizeLineEndings(Css),
         Locale
-    });
+    }, CoreJsonContext.Default.StringArray);
     public TemplatesViewModel(CoreApiClient api, CoreEventStreamService? eventStream = null, IUiDispatcher? dispatcher = null)
     {
         _api = api;
@@ -185,7 +183,7 @@ public partial class TemplatesViewModel : ObservableObject
         Css = defaults.TryGetProperty("css", out var cssValue) ? cssValue.GetString() ?? "" : "";
         Locale = defaults.TryGetProperty("locale", out var localeValue) ? localeValue.GetString() ?? "zh-CN" : "zh-CN";
         Theme = defaults.TryGetProperty("theme", out var themeValue) && themeValue.ValueKind == JsonValueKind.Object
-            ? JsonSerializer.Serialize(themeValue, Pretty) : "{}";
+            ? JsonSerializer.Serialize(themeValue, CoreJsonContext.PrettyDefault.JsonElement) : "{}";
         FilePath = ""; FileText = ""; _savedFile = FileDraft(); _savedStyle = StyleDraft();
         _fileVersion = VersionRevision;
         await LoadFilesCoreAsync();
@@ -224,7 +222,7 @@ public partial class TemplatesViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(FilePath)) throw new InvalidOperationException("Enter a template file path first.");
         if (_fileVersion != VersionRevision) throw new InvalidOperationException("Load the selected version files before editing its draft.");
         var files = new Dictionary<string, string?> { [FilePath] = delete ? null : DisplayFormatters.NormalizeLineEndings(FileText) };
-        var body = new { base_revision = VersionRevision, files };
+        var body = new TemplateSaveFilesRequest(VersionRevision, files);
         var result = await _api.ManagementRequestAsync(HttpMethod.Put, Path(CurrentId) + "/draft", _session, body, _revision)
             ?? throw new InvalidDataException("Core returned no template details.");
         ApplyMetadata(result);
@@ -242,7 +240,7 @@ public partial class TemplatesViewModel : ObservableObject
         RequireCurrent();
         using var themeDocument = JsonDocument.Parse(Theme);
         if (themeDocument.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Theme must be a JSON object.");
-        var body = new { theme = themeDocument.RootElement.Clone(), css = DisplayFormatters.NormalizeLineEndings(Css), locale = Locale };
+        var body = new TemplateSaveDefaultsRequest(themeDocument.RootElement.Clone(), DisplayFormatters.NormalizeLineEndings(Css), Locale);
         var result = await _api.ManagementRequestAsync(HttpMethod.Put, Path(CurrentId) + "/defaults", _session, body, _revision)
             ?? throw new InvalidDataException("Core returned no template details.");
         ApplyMetadata(result); _savedStyle = StyleDraft();
@@ -253,7 +251,7 @@ public partial class TemplatesViewModel : ObservableObject
     {
         RequireCurrent();
         if (!restore && FileDirty) throw new InvalidOperationException("Save the file draft before publishing a content version.");
-        object? body = restore ? null : new { version_revision = VersionRevision };
+        object? body = restore ? null : new TemplatePublishRequest(VersionRevision);
         var result = await _api.ManagementRequestAsync(HttpMethod.Post,
             Path(CurrentId) + (restore ? "/restore" : "/publish"), _session, body, _revision)
             ?? throw new InvalidDataException("Core returned no template details.");
@@ -267,7 +265,7 @@ public partial class TemplatesViewModel : ObservableObject
         using var input = JsonDocument.Parse(ProviderRequest);
         var result = await _api.ManagementRequestAsync(HttpMethod.Post,
             "api/v1/rendering/providers/" + CoreApiClient.ManagementSegment(ProviderName), _session, input.RootElement.Clone());
-        RenderData = result is null ? "{}" : JsonSerializer.Serialize(result.Value, Pretty);
+        RenderData = result is null ? "{}" : JsonSerializer.Serialize(result.Value, CoreJsonContext.PrettyDefault.JsonElement);
         StatusMessage = "Provider data loaded into the preview input.";
     });
 
@@ -283,8 +281,8 @@ public partial class TemplatesViewModel : ObservableObject
             using var themeDocument = JsonDocument.Parse(Theme);
             if (themeDocument.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Theme must be a JSON object.");
             var result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/renders", _session,
-                new { template_id = CurrentId, revision = VersionRevision, data = input.RootElement.Clone(),
-                    ignore_defaults = true, theme = themeDocument.RootElement.Clone(), css = DisplayFormatters.NormalizeLineEndings(Css), locale = Locale })
+                new TemplateRenderRequest(CurrentId, VersionRevision, input.RootElement.Clone(),
+                    true, themeDocument.RootElement.Clone(), DisplayFormatters.NormalizeLineEndings(Css), Locale))
                 ?? throw new InvalidDataException("Core returned no render resource.");
             image = await _api.ReadRenderImageAsync(result.GetProperty("resource_id").GetString() ?? "", _session);
             HasPreview = true;
@@ -311,7 +309,7 @@ public partial class TemplatesViewModel : ObservableObject
         }
         VersionRevision = selectedVersion ?? "";
         UpdateOverview();
-        Metadata = JsonSerializer.Serialize(value, Pretty);
+        Metadata = JsonSerializer.Serialize(value, CoreJsonContext.PrettyDefault.JsonElement);
     }
 
     private void UpdateOverview()

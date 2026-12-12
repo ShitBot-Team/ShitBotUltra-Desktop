@@ -18,7 +18,6 @@ public sealed class DesktopUpdateService : IDisposable
     private const string ManifestName = "bundle-manifest.json";
     private const int MaximumFiles = 8192;
     private const long MaximumExpandedBytes = 1024L * 1024 * 1024;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private static readonly HashSet<string> DataRoots = new(StringComparer.OrdinalIgnoreCase)
     {
         "config", "data", "secrets", "logs", "run", "backups", "updates", "plugins", "plugin-data", "templates", "imports", "renders",
@@ -147,16 +146,11 @@ public sealed class DesktopUpdateService : IDisposable
             cancelPath = Path.Combine(staged.Directory, "cancel-install");
             if (File.Exists(cancelPath)) File.Delete(cancelPath);
             using var current = Process.GetCurrentProcess();
-            var plan = new
-            {
-                schema_version = 1, nonce,
-                parent_pid = Environment.ProcessId,
-                parent_start_utc_ticks = current.StartTime.ToUniversalTime().Ticks,
-                install_root = installed.Directory, payload_root = staged.PayloadDirectory,
-                stage_root = staged.Directory, entrypoint = EntryPoint,
-                version = staged.Release.Version, files = staged.Files
-            };
-            await File.WriteAllTextAsync(planPath, JsonSerializer.Serialize(plan, Json), new UTF8Encoding(false), cancellationToken);
+            var plan = new DesktopUpdatePlan(
+                1, nonce, Environment.ProcessId, current.StartTime.ToUniversalTime().Ticks,
+                installed.Directory, staged.PayloadDirectory, staged.Directory,
+                EntryPoint, staged.Release.Version, staged.Files);
+            await File.WriteAllTextAsync(planPath, JsonSerializer.Serialize(plan, CoreJsonContext.PrettyDefault.DesktopUpdatePlan), new UTF8Encoding(false), cancellationToken);
             await File.WriteAllTextAsync(script, InstallerScript, new UTF8Encoding(false), cancellationToken);
             var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
             var start = new ProcessStartInfo { FileName = powershell, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = staged.Directory };

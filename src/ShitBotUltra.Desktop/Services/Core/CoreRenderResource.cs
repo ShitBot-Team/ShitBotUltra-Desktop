@@ -23,7 +23,7 @@ public sealed partial class CoreApiClient
         using (request)
         using (var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token))
         {
-            await response.Content.LoadIntoBufferAsync(16L * 1024 * 1024, timeout.Token);
+            await LoadIntoBufferBoundedAsync(response.Content, 16L * 1024 * 1024, timeout.Token);
             await EnsureSuccessAsync(response, timeout.Token);
             if (response.Content.Headers.ContentType?.MediaType is not ("image/png" or "image/jpeg"))
                 throw new InvalidDataException("Core returned an unsupported image type.");

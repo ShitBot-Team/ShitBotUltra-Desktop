@@ -24,11 +24,19 @@ public partial class SectionsViewModel
 
     private static void ValidateShape(JsonObject value)
     {
-        if (value.Count != Names.Length || Names.Any(name => !value.ContainsKey(name)))
-            throw new InvalidDataException("Keep the seven original section names; Core saves only the sections you change.");
+        foreach (var prop in value)
+        {
+            if (!Names.Contains(prop.Key))
+                throw new InvalidDataException("Keep the supported configuration section names; Core saves only the sections you change.");
+        }
         foreach (var name in Names)
         {
-            if (name is "binding" or "rendering")
+            if (!value.ContainsKey(name))
+            {
+                if (name is "server_groups" or "database") continue;
+                throw new InvalidDataException($"Missing required section: {name}.");
+            }
+            if (name is "database" or "binding" or "rendering")
             {
                 if (value[name] is not JsonObject) throw new InvalidDataException(name + " must be a JSON object.");
             }
@@ -108,6 +116,23 @@ public partial class SectionsViewModel
         var firstConnection = Items("connections").FirstOrDefault();
         return section switch
         {
+            "server_groups" => new JsonObject
+            {
+                ["id"] = NextId("server_groups", "group"),
+                ["name"] = "",
+                ["identity_mode"] = "offline",
+                ["whitelist_enabled"] = true,
+                ["binding"] = new JsonObject
+                {
+                    ["enabled"] = true,
+                    ["code_ttl_seconds"] = 300,
+                    ["max_attempts"] = 5,
+                    ["attempt_window_seconds"] = 600,
+                    ["max_players_per_identity"] = 3,
+                    ["kick_on_unbind"] = true
+                },
+                ["notes"] = ""
+            },
             "nodes" => new JsonObject
             {
                 ["id"] = NextId("nodes", "node"),
@@ -277,6 +302,18 @@ public partial class SectionsViewModel
             Hint: "Saved IDs stay stable. Use the advanced editor to rename related references together.");
         switch (section)
         {
+            case "server_groups":
+                return [id, T("name", "Display name", placeholder: "Survival Group"),
+                    new("identity_mode", "Player identity mode", ConfigurationFieldKind.Choice, Choices: [
+                        new("online", "Online verification"), new("forwarded", "Proxy forwarded"), new("offline", "Offline mode")]),
+                    B("whitelist_enabled", "Enable whitelist for this group"),
+                    B("binding.enabled", "Enable bindings"),
+                    B("binding.kick_on_unbind", "Kick player on unbind"),
+                    I("binding.code_ttl_seconds", "Code lifetime (seconds)", "300"),
+                    I("binding.max_attempts", "Maximum attempts", "5"),
+                    I("binding.attempt_window_seconds", "Attempt window (seconds)", "600"),
+                    I("binding.max_players_per_identity", "Maximum players per identity", "3"),
+                    T("notes", "Group notes")];
             case "nodes":
                 return [id, T("network_id", "Game network ID", placeholder: "main"), T("server_id", "Server ID", placeholder: "survival"),
                     T("token", "Node credential reference", "Use file:NAME or env:NAME; create the credential below.", "file:node-survival.token"),
@@ -352,16 +389,26 @@ public partial class SectionsViewModel
                     new("unbind_on_leave", "Unbind on member departure", ConfigurationFieldKind.Boolean,
                         discordRoute ? "Discord routes do not support channel-scoped member departure signals." : "Official QQ has no supported per-conversation member departure signal.",
                         ReadOnly: (officialRoute || discordRoute) && record["unbind_on_leave"]?.ToString() != "true"),
-                    T("bot_prefix", "Bot to game prefix", placeholder: "[QQ] "), T("game_prefix", "Game to bot prefix", placeholder: "[MC] ")];
+                    T("bot_prefix", "Bot to game prefix", placeholder: "[QQ] "), T("game_prefix", "Game to bot prefix", placeholder: "[MC] "),
+                    T("command_prefix", "Command prefix (multi-group routing)", "Optional prefix so one chat can connect multiple server groups cleanly.", placeholder: "s1 ")];
             case "commands":
-                return [id, new("node_id", "Target node", ConfigurationFieldKind.Choice, Choices: Items("nodes")
+                return [id, T("group_id", "Server group ID (optional)", "Optional target group override; defaults to the node network_id."),
+                    new("node_id", "Target node", ConfigurationFieldKind.Choice, Choices: Items("nodes")
                     .Where(item => item["actions"] is JsonArray actions && actions.Any(a => a?.ToString() == "command.execute"))
                     .Select(item => new ConfigurationChoice(item["id"]?.ToString() ?? "", $"{item["server_id"]} ({item["network_id"]}) · {item["id"]}")).ToArray()),
+                    new("route_ids", "Allowed route IDs (optional)", ConfigurationFieldKind.Choices, "Leave empty to allow on any command-enabled route reaching this node.",
+                        Choices: Items("routes").Select(r => new ConfigurationChoice(r["id"]?.ToString() ?? "", $"{r["id"]} ({r["connection_id"]})")).ToArray()),
                     T("template", "Game command template", "Use {0}, {1} for validated arguments and {player} only when binding is required. Do not add a leading slash.", "say {player}: {0}"),
                     new("arguments", "Argument patterns (one per line)", ConfigurationFieldKind.StringList, "Core validates each argument using Go regular expressions."),
                     new("roles", "Allowed roles", ConfigurationFieldKind.Choices, "Built-in adapters normalize administrators to moderator. No selected role means all users.",
                         Choices: [new("owner", "Group owner"), new("moderator", "Administrator"), new("member", "Member")]),
                     B("require_binding", "Require exactly one bound player"), I("cooldown_seconds", "Cooldown (seconds)", "10")];
+            case "database":
+                return [new("driver", "Database driver", ConfigurationFieldKind.Choice, "Switch engines and restart Core to apply.", Choices: [
+                        new("sqlite", "SQLite (built-in)"), new("mysql", "MySQL"), new("postgres", "PostgreSQL")]),
+                    T("dsn", "Database DSN / file: reference", "Required for MySQL/PostgreSQL (e.g. file:database.dsn or env:SBU_DB_DSN). Leave empty for default SQLite.", "file:database.dsn"),
+                    I("max_open_conns", "Max open connections", "16"),
+                    I("max_idle_conns", "Max idle connections", "4")];
             case "tasks":
                 var daily = record["schedule"]?["kind"]?.ToString() == "daily";
                 var botMessage = record["action"]?["kind"]?.ToString() == "bot.message";

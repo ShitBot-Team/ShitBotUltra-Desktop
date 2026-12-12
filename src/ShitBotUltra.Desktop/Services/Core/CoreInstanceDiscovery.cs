@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using shitbotteam.ultra.desktop.Models;
 
 namespace shitbotteam.ultra.desktop.Services;
 
@@ -30,8 +31,8 @@ public static class CoreInstanceDiscovery
             if (file.Length is <= 0 or > 16 * 1024 || file.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
             await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous);
-            var value = await JsonSerializer.DeserializeAsync<CoreInstanceInfo>(stream,
-                cancellationToken: cancellationToken);
+            var value = await JsonSerializer.DeserializeAsync(stream, CoreJsonContext.Default.CoreInstanceInfo,
+                cancellationToken);
             if (value is null || value.ProcessId <= 0 ||
                 string.IsNullOrWhiteSpace(value.InstanceId) || value.InstanceId.Length > 128 ||
                 value.InstanceId.Any(char.IsControl) || value.StartedAt == default ||

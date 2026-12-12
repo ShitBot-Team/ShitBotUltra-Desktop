@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
@@ -24,7 +23,7 @@ public partial class ActionsViewModel : ManagementViewModel
     [ObservableProperty] private string playerUuid = "";
     [ObservableProperty] private string reason = "Administrator action";
     [ObservableProperty] private string parameters = "{}";
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasResultVisibility))] private string result = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasResult))] [NotifyPropertyChangedFor(nameof(NoResult))] private string result = "";
     [ObservableProperty] private string resultSummary = "";
     [ObservableProperty] private bool isExecuting;
     public ObservableCollection<ActionNode> Nodes { get; } = [];
@@ -38,13 +37,9 @@ public partial class ActionsViewModel : ManagementViewModel
     public bool UsesPlayer => SelectedAction?.Id is "player.kick" or "inventory.read";
     public bool UsesReason => SelectedAction?.Id == "player.kick";
     public bool UsesParameters => SelectedAction?.Id is "permission.check" or "placeholder.resolve";
-    public Visibility HasResultVisibility => !string.IsNullOrEmpty(Result) ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility NoResultVisibility => string.IsNullOrEmpty(Result) ? Visibility.Visible : Visibility.Collapsed;
+    public bool HasResult => !string.IsNullOrEmpty(Result);
+    public bool NoResult => string.IsNullOrEmpty(Result);
     public ActionsViewModel(CoreApiClient api) : base(api) { }
-    partial void OnResultChanged(string value)
-    {
-        OnPropertyChanged(nameof(NoResultVisibility));
-    }
     partial void OnSelectedNodeChanged(ActionNode? value)
     {
         SelectedAction = null; Actions.Clear(); OnlinePlayers.Clear(); SelectedOnlinePlayer = null; Result = ""; ResultSummary = "";
@@ -116,24 +111,30 @@ public partial class ActionsViewModel : ManagementViewModel
         {
             var node = SelectedNode ?? throw new InvalidOperationException("Choose an online node first.");
             var action = SelectedAction ?? throw new InvalidOperationException("Choose an allowed action first.");
-            object body;
+            JsonElement payload;
             if (action.Id is "chat.send" or "command.execute")
             {
                 var cleanText = DisplayFormatters.NormalizeLineEndings(Text);
                 if (string.IsNullOrWhiteSpace(cleanText)) throw new InvalidDataException("Enter a game message or console command.");
-                body = action.Id == "chat.send" ? new { text = cleanText, origin_id = "desktop:" + Guid.NewGuid().ToString("N") } : (object)new { command = cleanText, actor_id = "admin:desktop" };
+                payload = action.Id == "chat.send"
+                    ? JsonSerializer.SerializeToElement(new ActionTextPayload(cleanText, "desktop:" + Guid.NewGuid().ToString("N")), CoreJsonContext.Default.ActionTextPayload)
+                    : JsonSerializer.SerializeToElement(new ActionCommandPayload(cleanText, "admin:desktop"), CoreJsonContext.Default.ActionCommandPayload);
             }
             else if (action.Id is "player.kick" or "inventory.read")
             {
                 if (PlayerName.Length == 0 || PlayerName.Trim() != PlayerName) throw new InvalidDataException("Enter the exact player name without leading or trailing spaces.");
                 if ((PlayerUuid.Length != 0 && !Guid.TryParse(PlayerUuid, out _)) || (node.IdentityMode != "offline" && PlayerUuid.Length == 0))
                     throw new InvalidDataException("Online and forwarded identities require a valid player UUID.");
-                var player = new { name = PlayerName, uuid = PlayerUuid, identity_mode = node.IdentityMode };
-                body = action.Id == "player.kick" ? new { player, reason = Reason } : (object)new { player };
+                var player = new ActionPlayerRef(PlayerName, PlayerUuid, node.IdentityMode);
+                payload = action.Id == "player.kick"
+                    ? JsonSerializer.SerializeToElement(new ActionKickPayload(player, Reason), CoreJsonContext.Default.ActionKickPayload)
+                    : JsonSerializer.SerializeToElement(new ActionPlayerPayload(player), CoreJsonContext.Default.ActionPlayerPayload);
             }
-            else body = action.Id == "tps.read" ? new { } : ParseObject(Parameters);
+            else payload = action.Id == "tps.read"
+                ? JsonSerializer.SerializeToElement(new EmptyObjectRequest(), CoreJsonContext.Default.EmptyObjectRequest)
+                : ParseObject(Parameters);
             var value = await Api.ManagementRequestAsync(HttpMethod.Post,
-                "api/v1/nodes/" + CoreApiClient.ManagementSegment(node.Id) + "/actions", Session, new { type = action.Id, payload = body });
+                "api/v1/nodes/" + CoreApiClient.ManagementSegment(node.Id) + "/actions", Session, new ActionExecuteEnvelope(action.Id, payload));
             Result = value is null ? "{}" : Json(value.Value);
             ResultSummary = FormatActionResult(action.Id, value);
             StatusMessage = "The node returned a result. Failed or unknown actions are never retried automatically.";

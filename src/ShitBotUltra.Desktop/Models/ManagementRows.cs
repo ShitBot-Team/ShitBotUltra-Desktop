@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Services;
 
 namespace shitbotteam.ultra.desktop.Models;
@@ -13,26 +12,24 @@ public sealed record PlayerListRow(string Name, string Uuid, bool Online, string
 {
     public string Avatar => string.IsNullOrWhiteSpace(Name) ? "?" : Name[..1].ToUpperInvariant();
     public string State => LocalizationService.Current.Text(Online ? "Online" : "Offline");
-    public Visibility OnlineVisibility => Online ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility OfflineVisibility => Online ? Visibility.Collapsed : Visibility.Visible;
+    public bool IsOffline => !Online;
     public string Played => DisplayFormatters.FormatDuration(TotalSeconds);
     public string LastSeenDisplay => DisplayFormatters.FormatTimestamp(LastSeen);
     public string ServerDisplay => string.IsNullOrWhiteSpace(ServerName) ? (string.IsNullOrWhiteSpace(NodeId) ? "—" : NodeId) : ServerName;
 }
 public sealed record InventoryItemRow(string SlotLabel, string DisplayName, string CountText, bool IsEmpty)
 {
-    public Visibility CountVisibility => !IsEmpty && !string.IsNullOrEmpty(CountText) ? Visibility.Visible : Visibility.Collapsed;
+    public bool HasCount => !IsEmpty && !string.IsNullOrEmpty(CountText);
 }
 public sealed record BindingListRow(string NetworkId, string Name, string Uuid, string OwnerPlatform, string OwnerScope, string OwnerId, string CreatedAt)
 {
     public string Avatar => string.IsNullOrWhiteSpace(Name) ? "?" : Name[..1].ToUpperInvariant();
     public bool IsBound => OwnerId.Length != 0;
+    public bool IsWhitelistOnly => !IsBound;
     public string KindLabel => LocalizationService.Current.Text(IsBound ? "Bound" : "Whitelist only");
-    public Visibility BoundVisibility => IsBound ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility WhitelistVisibility => IsBound ? Visibility.Collapsed : Visibility.Visible;
     public string Owner => DisplayFormatters.FormatOwner(OwnerPlatform, OwnerScope, OwnerId);
     public string ScopeHint => IsBound && OwnerScope.Length != 0 && OwnerScope != "global" ? $"AppID: {OwnerScope}" : "";
-    public Visibility ScopeVisibility => string.IsNullOrEmpty(ScopeHint) ? Visibility.Collapsed : Visibility.Visible;
+    public bool HasScopeHint => !string.IsNullOrEmpty(ScopeHint);
     public string CreatedDisplay => DisplayFormatters.FormatTimestamp(CreatedAt);
 }
 public sealed record IdentityOption(string Id, string Text)
@@ -65,8 +62,7 @@ public sealed record DashboardNetworkRow(
     public string BoundDisplay => LocalizationService.Current.IsChinese ? $"已绑定 {Bound} · 白名单 {WhitelistOnly}" : $"Bound {Bound} · Whitelist {WhitelistOnly}";
     public string NodesDisplay => $"{ConnectedNodes} / {Nodes}";
     public bool AllNodesOnline => Nodes > 0 && ConnectedNodes == Nodes;
-    public Visibility HealthyVisibility => AllNodesOnline ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility WarningVisibility => AllNodesOnline ? Visibility.Collapsed : Visibility.Visible;
+    public bool ShowWarning => !AllNodesOnline;
 }
 public partial class GrantChoice : ObservableObject
 {

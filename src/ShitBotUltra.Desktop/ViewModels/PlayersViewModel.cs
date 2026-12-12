@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Microsoft.UI.Xaml;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 
@@ -16,12 +15,13 @@ public partial class PlayersViewModel : ManagementViewModel
     [ObservableProperty] private string inventory = "";
     [ObservableProperty] private string inventorySummary = "";
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasInventoryVisibility))]
-    [NotifyPropertyChangedFor(nameof(NoInventoryVisibility))]
+    [NotifyPropertyChangedFor(nameof(NoInventory))]
+    [NotifyPropertyChangedFor(nameof(ShowInventoryItems))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyInventory))]
     private bool hasInventory;
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasInventoryItemsVisibility))]
-    [NotifyPropertyChangedFor(nameof(EmptyInventoryVisibility))]
+    [NotifyPropertyChangedFor(nameof(ShowInventoryItems))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyInventory))]
     private bool hasInventoryItems;
     [ObservableProperty] private bool onlineOnly = true;
     [ObservableProperty] private string filter = "";
@@ -29,10 +29,9 @@ public partial class PlayersViewModel : ManagementViewModel
     private readonly List<PlayerListRow> _players = [];
     private int _offset;
     public bool IsDirty => false;
-    public Visibility HasInventoryVisibility => HasInventory ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility NoInventoryVisibility => HasInventory ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility HasInventoryItemsVisibility => HasInventory && HasInventoryItems ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility EmptyInventoryVisibility => HasInventory && !HasInventoryItems ? Visibility.Visible : Visibility.Collapsed;
+    public bool NoInventory => !HasInventory;
+    public bool ShowInventoryItems => HasInventory && HasInventoryItems;
+    public bool ShowEmptyInventory => HasInventory && !HasInventoryItems;
     public ObservableCollection<ManagementNetwork> Networks { get; } = [];
     public ObservableCollection<PlayerListRow> Players { get; } = [];
     public ObservableCollection<string> Servers { get; } = [];
@@ -156,6 +155,6 @@ public partial class PlayersViewModel : ManagementViewModel
             ? $"玩家：{playerName} · 服务器：{InventoryServer} · 采集时间：{captured} · 共 {InventoryItems.Count} 项物品"
             : $"Player: {playerName} · Server: {InventoryServer} · Captured: {captured} · {InventoryItems.Count} items";
     }
-    public string ExportPlayers() { RequireCurrent(); return JsonSerializer.Serialize(new { network_id = SelectedNetwork?.Id, items = Players.ToArray() }, Pretty); }
+    public string ExportPlayers() { RequireCurrent(); return JsonSerializer.Serialize(new PlayersExportPayload(SelectedNetwork?.Id, Players.ToArray()), CoreJsonContext.PrettyDefault.PlayersExportPayload); }
     public string ExportInventory() { RequireCurrent(); if (Inventory.Length == 0) throw new InvalidOperationException("Read an inventory snapshot first."); return Inventory; }
 }
