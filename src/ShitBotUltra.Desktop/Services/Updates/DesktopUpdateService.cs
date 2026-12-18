@@ -26,6 +26,9 @@ public sealed class DesktopUpdateService : IDisposable
     private readonly GitHubReleaseClient _releases = new();
     private readonly SemaphoreSlim _operation = new(1, 1);
     private readonly string _cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ShitBotUltra", "desktop-updates");
+    private readonly string _defaultPendingWhatsChangedPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ShitBotUltra", "whats-changed-pending.json");
+    internal string? PendingWhatsChangedPathOverride { get; set; }
+    private string PendingWhatsChangedPath => PendingWhatsChangedPathOverride ?? _defaultPendingWhatsChangedPath;
 
     // The UI confirms unsaved edits and gracefully stops only its owned Core.
     // These callbacks retain the calling UI synchronization context.
@@ -86,7 +89,92 @@ public sealed class DesktopUpdateService : IDisposable
         var latest = ParseVersion(candidate.Version);
         if (latest.Prerelease)
             throw new InvalidDataException("The stable Desktop release must use a stable semantic version.");
-        return candidate with { IsNewer = CompareVersions(latest, ParseVersion(installed.Version)) > 0 };
+        var isNewer = CompareVersions(latest, ParseVersion(installed.Version)) > 0;
+        IReadOnlyList<ReleaseChangelogEntry> changelog = [];
+        if (isNewer)
+        {
+            try
+            {
+                changelog = await _releases.FetchChangelogRangeAsync(
+                    GitHubReleaseClient.DesktopRepository,
+                    installed.Version,
+                    candidate.Version,
+                    cancellationToken);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or OperationCanceledException or JsonException)
+            {
+                if (cancellationToken.IsCancellationRequested) throw;
+            }
+            if (changelog.Count == 0 && (!string.IsNullOrWhiteSpace(candidate.Notes) || !string.IsNullOrWhiteSpace(candidate.Version)))
+            {
+                changelog = [new ReleaseChangelogEntry(
+                    candidate.Version,
+                    candidate.Version,
+                    candidate.ReleaseUrl.AbsoluteUri,
+                    candidate.Notes,
+                    null)];
+            }
+        }
+        return candidate with { IsNewer = isNewer, Changelog = changelog };
+    }
+
+    public Task<IReadOnlyList<ReleaseChangelogEntry>> FetchChangelogRangeAsync(
+        string? fromExclusive,
+        string? toInclusive,
+        CancellationToken cancellationToken = default) =>
+        _releases.FetchChangelogRangeAsync(
+            GitHubReleaseClient.DesktopRepository,
+            fromExclusive,
+            toInclusive,
+            cancellationToken);
+
+    public async Task SavePendingWhatsChangedAsync(PendingWhatsChanged pending, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pending);
+        var path = PendingWhatsChangedPath;
+        var dir = Path.GetDirectoryName(path)!;
+        Directory.CreateDirectory(dir);
+        var temp = string.Concat(path, ".", Guid.NewGuid().ToString("N"), ".tmp");
+        try
+        {
+            var json = JsonSerializer.Serialize(pending, CoreJsonContext.PrettyDefault.PendingWhatsChanged);
+            await File.WriteAllTextAsync(temp, json, new UTF8Encoding(false), cancellationToken);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    public async Task<PendingWhatsChanged?> TryReadPendingWhatsChangedAsync(CancellationToken cancellationToken = default)
+    {
+        var path = PendingWhatsChangedPath;
+        if (!File.Exists(path)) return null;
+        try
+        {
+            var info = new FileInfo(path);
+            if (info.Length is <= 0 or > 4 * 1024 * 1024 || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                return null;
+            var json = await File.ReadAllTextAsync(path, new UTF8Encoding(false, true), cancellationToken);
+            return JsonSerializer.Deserialize(json, CoreJsonContext.PrettyDefault.PendingWhatsChanged);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    public void ClearPendingWhatsChanged()
+    {
+        try
+        {
+            var path = PendingWhatsChangedPath;
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     public async Task<DesktopStagedUpdate> StageAsync(
@@ -168,6 +256,10 @@ public sealed class DesktopUpdateService : IDisposable
                     if (new FileInfo(readyPath).Length > 4096) throw new InvalidDataException("The update helper acknowledgement is invalid.");
                     using var ready = JsonDocument.Parse(await File.ReadAllBytesAsync(readyPath, cancellationToken));
                     if (Text(ready.RootElement, "nonce") != nonce) throw new InvalidDataException("The update helper acknowledgement does not match this request.");
+                    var changelog = staged.Release.Changelog is { Count: > 0 } existing
+                        ? existing
+                        : [new ReleaseChangelogEntry(staged.Release.Version, staged.Release.Version, staged.Release.ReleaseUrl.AbsoluteUri, staged.Release.Notes, null)];
+                    await SavePendingWhatsChangedAsync(new PendingWhatsChanged(installed.Version, staged.Release.Version, changelog), cancellationToken);
                     exit.Invoke();
                     handedOff = true;
                     return true;
@@ -385,19 +477,35 @@ public sealed class DesktopUpdateService : IDisposable
         catch (UnauthorizedAccessException) { }
     }
 
-    private static (Version Number, bool Prerelease) ParseVersion(string value)
+    public static bool TryParseVersion(string? value, out (Version Number, bool Prerelease) parsed)
     {
+        parsed = default;
+        if (string.IsNullOrWhiteSpace(value)) return false;
         var normalized = value.Trim().TrimStart('v', 'V');
         var match = Regex.Match(normalized, "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:\\.(0|[1-9][0-9]*))?(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$", RegexOptions.CultureInvariant);
-        if (!match.Success) throw new InvalidDataException("Desktop releases and bundles must use comparable semantic versions.");
+        if (!match.Success) return false;
         var numbers = new int[4];
         for (var i = 0; i < 4; i++)
             if (match.Groups[i + 1].Success && !int.TryParse(match.Groups[i + 1].Value, out numbers[i]))
-                throw new InvalidDataException("The Desktop version is outside its supported range.");
-        return (new Version(numbers[0], numbers[1], numbers[2], numbers[3]), match.Groups[5].Success);
+                return false;
+        parsed = (new Version(numbers[0], numbers[1], numbers[2], numbers[3]), match.Groups[5].Success);
+        return true;
     }
 
-    private static int CompareVersions((Version Number, bool Prerelease) left, (Version Number, bool Prerelease) right)
+    public static int? CompareVersionStrings(string? left, string? right)
+    {
+        if (!TryParseVersion(left, out var l) || !TryParseVersion(right, out var r)) return null;
+        return CompareVersions(l, r);
+    }
+
+    private static (Version Number, bool Prerelease) ParseVersion(string value)
+    {
+        if (!TryParseVersion(value, out var parsed))
+            throw new InvalidDataException("Desktop releases and bundles must use comparable semantic versions.");
+        return parsed;
+    }
+
+    public static int CompareVersions((Version Number, bool Prerelease) left, (Version Number, bool Prerelease) right)
     {
         var numeric = left.Number.CompareTo(right.Number);
         return numeric != 0 ? numeric : left.Prerelease == right.Prerelease ? 0 : left.Prerelease ? -1 : 1;

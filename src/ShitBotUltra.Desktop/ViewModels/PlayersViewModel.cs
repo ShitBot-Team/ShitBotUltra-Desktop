@@ -26,22 +26,34 @@ public partial class PlayersViewModel : ManagementViewModel
     [ObservableProperty] private bool onlineOnly = true;
     [ObservableProperty] private string filter = "";
     [ObservableProperty] private string pageText = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoPasswordResetRecords))]
+    private bool hasPasswordResetRecords;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoRecoveryEmails))]
+    private bool hasRecoveryEmails;
     private readonly List<PlayerListRow> _players = [];
     private int _offset;
     public bool IsDirty => false;
     public bool NoInventory => !HasInventory;
     public bool ShowInventoryItems => HasInventory && HasInventoryItems;
     public bool ShowEmptyInventory => HasInventory && !HasInventoryItems;
+    public bool NoPasswordResetRecords => !HasPasswordResetRecords;
+    public bool NoRecoveryEmails => !HasRecoveryEmails;
     public ObservableCollection<ManagementNetwork> Networks { get; } = [];
     public ObservableCollection<PlayerListRow> Players { get; } = [];
     public ObservableCollection<string> Servers { get; } = [];
     public ObservableCollection<InventoryItemRow> InventoryItems { get; } = [];
+    public ObservableCollection<PasswordResetRecordRow> PasswordResetRecords { get; } = [];
+    public ObservableCollection<PlayerRecoveryEmailRow> RecoveryEmails { get; } = [];
     public PlayersViewModel(CoreApiClient api) : base(api) { }
     partial void OnFilterChanged(string value) => FilterRows();
     partial void OnSelectedNetworkChanged(ManagementNetwork? value)
     {
         Players.Clear(); _players.Clear(); _offset = 0;
         SelectedPlayer = null; InventoryName = ""; ClearInventoryView(); InventoryServer = "";
+        PasswordResetRecords.Clear(); RecoveryEmails.Clear();
+        HasPasswordResetRecords = false; HasRecoveryEmails = false;
         Servers.Clear();
         if (value is not null) foreach (var id in value.Nodes.Select(node => node.ServerId).Distinct()) Servers.Add(id);
         if (Servers.Count == 1) InventoryServer = Servers[0];
@@ -93,7 +105,120 @@ public partial class PlayersViewModel : ManagementViewModel
                 nodeId, serverName, item.GetProperty("total_seconds").GetInt64(), StringValue(item, "last_seen_at")));
         }
         FilterRows(); PageText = $"Page {_offset / 100 + 1} · {_players.Count} rows (100 per page)";
+        await LoadPasswordResetStateCoreAsync(throwOnUnsupported: false);
         StatusMessage = "Player snapshot loaded. Filters and exports apply to this page only.";
+    }
+
+    public Task RefreshPasswordResetsAsync() => RunAsync(async () =>
+    {
+        RequireCurrent();
+        await LoadPasswordResetStateCoreAsync(throwOnUnsupported: true);
+        StatusMessage = "Password reset audit log and recovery emails refreshed.";
+    });
+
+    public string? FindRecoveryEmailForPlayer(string? playerName)
+    {
+        if (string.IsNullOrWhiteSpace(playerName)) return null;
+        var trimmed = playerName.Trim();
+        return RecoveryEmails.FirstOrDefault(item => string.Equals(item.PlayerName, trimmed, StringComparison.OrdinalIgnoreCase))?.Email;
+    }
+
+    public async Task<PasswordResetOutcome> TriggerPasswordResetAsync(
+        string playerName,
+        string? nodeId,
+        string? newPassword,
+        string deliveryMode,
+        bool? requireForceChange,
+        string? reason,
+        bool changeOnly = false)
+    {
+        RequireCurrent();
+        if (SelectedNetwork is null)
+            throw new InvalidOperationException("Choose a network first.");
+        var trimmedPlayer = playerName.Trim();
+        if (string.IsNullOrEmpty(trimmedPlayer))
+            throw new InvalidOperationException("Enter the exact player name without leading or trailing spaces.");
+        if (IsBusy)
+            throw new InvalidOperationException("A Core operation is already in progress.");
+
+        IsBusy = true;
+        try
+        {
+            var outcome = await Api.TriggerPasswordResetAsync(new PasswordResetTriggerRequest
+            {
+                NetworkId = SelectedNetwork.Id,
+                NodeId = string.IsNullOrWhiteSpace(nodeId) ? null : nodeId.Trim(),
+                PlayerName = trimmedPlayer,
+                NewPassword = string.IsNullOrWhiteSpace(newPassword) ? null : newPassword,
+                DeliveryMode = string.IsNullOrWhiteSpace(deliveryMode) ? "admin" : deliveryMode.Trim(),
+                RequireForceChange = requireForceChange,
+                Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
+                ChangeOnly = changeOnly
+            });
+            await LoadPasswordResetStateCoreAsync(throwOnUnsupported: false);
+            StatusMessage = LocalizationService.Current.IsChinese
+                ? $"已为玩家 {outcome.PlayerName} 完成密码重置。"
+                : $"Password reset completed for {outcome.PlayerName}.";
+            return outcome;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task SetRecoveryEmailAsync(string playerName, string email)
+    {
+        RequireCurrent();
+        if (SelectedNetwork is null)
+            throw new InvalidOperationException("Choose a network first.");
+        var trimmedPlayer = playerName.Trim();
+        var trimmedEmail = email.Trim();
+        if (string.IsNullOrEmpty(trimmedPlayer))
+            throw new InvalidOperationException("Enter the exact player name without leading or trailing spaces.");
+        if (string.IsNullOrEmpty(trimmedEmail))
+            throw new InvalidOperationException("Enter a valid recovery email address.");
+        if (IsBusy)
+            throw new InvalidOperationException("A Core operation is already in progress.");
+
+        IsBusy = true;
+        try
+        {
+            await Api.SetPasswordResetEmailAsync(new SetPlayerRecoveryEmailRequest(SelectedNetwork.Id, trimmedPlayer, trimmedEmail));
+            await LoadPasswordResetStateCoreAsync(throwOnUnsupported: false);
+            StatusMessage = LocalizationService.Current.IsChinese
+                ? $"已保存玩家 {trimmedPlayer} 的找回邮箱。"
+                : $"Recovery email saved for {trimmedPlayer}.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task LoadPasswordResetStateCoreAsync(bool throwOnUnsupported)
+    {
+        PasswordResetRecords.Clear();
+        RecoveryEmails.Clear();
+        HasPasswordResetRecords = false;
+        HasRecoveryEmails = false;
+        if (SelectedNetwork is null) return;
+
+        try
+        {
+            var resets = await Api.ListPasswordResetsAsync(SelectedNetwork.Id, null, 50, 0);
+            foreach (var item in resets.Items)
+                PasswordResetRecords.Add(PasswordResetRecordRow.From(item));
+            HasPasswordResetRecords = PasswordResetRecords.Count > 0;
+
+            var emails = await Api.ListPasswordResetEmailsAsync(SelectedNetwork.Id, 100, 0);
+            foreach (var item in emails.Items)
+                RecoveryEmails.Add(PlayerRecoveryEmailRow.From(item));
+            HasRecoveryEmails = RecoveryEmails.Count > 0;
+        }
+        catch (CoreApiException ex) when (!throwOnUnsupported && ex.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.ServiceUnavailable)
+        {
+        }
     }
     private void FilterRows()
     {

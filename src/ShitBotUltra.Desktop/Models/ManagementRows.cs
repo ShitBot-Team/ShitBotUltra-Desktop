@@ -71,3 +71,56 @@ public partial class GrantChoice : ObservableObject
     public string NetworkId { get; init; } = "";
     [ObservableProperty] private bool selected;
 }
+
+public sealed record PasswordResetRecordRow(
+    string Id,
+    string PlayerName,
+    string NetworkId,
+    string NodeId,
+    string DeliveryMode,
+    string Status,
+    bool IsSuccess,
+    bool RequireForceChange,
+    string DetailText,
+    string TimeDisplay)
+{
+    public bool IsFailed => !IsSuccess;
+    public string StatusLabel => LocalizationService.Current.Text(IsSuccess ? "Succeeded" : "Failed");
+    public string ForceChangeLabel => LocalizationService.Current.Text(RequireForceChange ? "Force change" : "No force change");
+    public string SummaryLine => string.Join(" · ", new[]
+    {
+        string.IsNullOrWhiteSpace(NodeId) ? NetworkId : $"{NetworkId}/{NodeId}",
+        DisplayFormatters.PasswordDeliveryModeLabel(DeliveryMode),
+        ForceChangeLabel,
+        TimeDisplay
+    }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    public bool HasDetail => !string.IsNullOrWhiteSpace(DetailText);
+
+    public static PasswordResetRecordRow From(PasswordResetRecord record)
+    {
+        var ok = string.Equals(record.Status, "success", StringComparison.OrdinalIgnoreCase);
+        var detail = string.Join(" · ", new[] { record.ErrorCode, record.Message }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        var time = record.CompletedAt != default ? record.CompletedAt : record.CreatedAt;
+        return new PasswordResetRecordRow(
+            record.Id,
+            record.PlayerName,
+            record.NetworkId,
+            record.NodeId,
+            record.DeliveryMode,
+            record.Status,
+            ok,
+            record.RequireForceChange,
+            detail,
+            DisplayFormatters.FormatTimestamp(time, includeSeconds: true));
+    }
+}
+
+public sealed record PlayerRecoveryEmailRow(
+    string NetworkId,
+    string PlayerName,
+    string Email,
+    string UpdatedDisplay)
+{
+    public static PlayerRecoveryEmailRow From(PlayerRecoveryEmail item) =>
+        new(item.NetworkId, item.PlayerName, item.Email, DisplayFormatters.FormatTimestamp(item.UpdatedAt));
+}

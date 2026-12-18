@@ -3,7 +3,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Microsoft.Extensions.DependencyInjection;
+using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 using shitbotteam.ultra.desktop.ViewModels;
 using shitbotteam.ultra.desktop.Views.Pages;
@@ -33,6 +36,89 @@ public partial class App : Application
             desktop.MainWindow = window;
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    public void ApplyGlassAppearance(double blurRadius, double surfaceOpacity, bool acrylicBackingActive = false)
+    {
+        var opacity = double.IsFinite(surfaceOpacity)
+            ? Math.Clamp(surfaceOpacity, DesktopSettings.MinGlassSurfaceOpacity, DesktopSettings.MaxGlassSurfaceOpacity)
+            : DesktopSettings.DefaultGlassSurfaceOpacity;
+        var blur = double.IsFinite(blurRadius)
+            ? Math.Clamp(blurRadius, DesktopSettings.MinGlassBlurRadius, DesktopSettings.MaxGlassBlurRadius)
+            : DesktopSettings.DefaultGlassBlurRadius;
+        _ = blur;
+
+        foreach (var pair in Resources.ThemeDictionaries)
+        {
+            if (pair.Value is not ResourceDictionary dict) continue;
+            var isDark = Equals(pair.Key, ThemeVariant.Dark)
+                || string.Equals(pair.Key?.ToString(), "Dark", StringComparison.OrdinalIgnoreCase);
+            UpdateThemeGlassBrushes(dict, isDark, opacity, acrylicBackingActive);
+        }
+    }
+
+    private static void UpdateThemeGlassBrushes(
+        ResourceDictionary dict,
+        bool isDark,
+        double opacity,
+        bool acrylicBackingActive)
+    {
+        var surfaceTopAlpha = ToAlpha(opacity);
+        var surfaceBottomAlpha = ToAlpha(Math.Max(0.40, opacity - 0.04));
+        var raisedAlpha = ToAlpha(Math.Max(0.38, opacity - 0.08));
+        var controlAlpha = ToAlpha(Math.Min(0.97, opacity + 0.08));
+        var sidebarTopAlpha = ToAlpha(Math.Max(0.42, opacity - 0.02));
+        var sidebarBottomAlpha = ToAlpha(Math.Max(0.40, opacity - 0.06));
+        var bgAlpha = acrylicBackingActive
+            ? ToAlpha(Math.Clamp(opacity + (isDark ? 0.08 : 0.05), 0.56, 0.93))
+            : (byte)255;
+
+        if (!isDark)
+        {
+            SetGradientAlphas(dict, "UltraBackgroundBrush",
+                Color.FromArgb(bgAlpha, 236, 242, 252),
+                Color.FromArgb(bgAlpha, 245, 248, 253),
+                Color.FromArgb(bgAlpha, 234, 243, 248));
+            SetGradientAlphas(dict, "UltraSurfaceBrush",
+                Color.FromArgb(surfaceTopAlpha, 255, 255, 255),
+                Color.FromArgb(surfaceBottomAlpha, 246, 252, 255));
+            SetSolidColor(dict, "UltraRaisedBrush", Color.FromArgb(raisedAlpha, 243, 250, 255));
+            SetSolidColor(dict, "UltraGlassControlBrush", Color.FromArgb(controlAlpha, 255, 255, 255));
+            SetGradientAlphas(dict, "UltraSidebarBrush",
+                Color.FromArgb(sidebarTopAlpha, 255, 255, 255),
+                Color.FromArgb(sidebarBottomAlpha, 244, 248, 254));
+        }
+        else
+        {
+            SetGradientAlphas(dict, "UltraBackgroundBrush",
+                Color.FromArgb(bgAlpha, 9, 13, 22),
+                Color.FromArgb(bgAlpha, 15, 23, 41),
+                Color.FromArgb(bgAlpha, 11, 19, 34));
+            SetGradientAlphas(dict, "UltraSurfaceBrush",
+                Color.FromArgb(surfaceTopAlpha, 23, 32, 53),
+                Color.FromArgb(surfaceBottomAlpha, 17, 24, 42));
+            SetSolidColor(dict, "UltraRaisedBrush", Color.FromArgb(raisedAlpha, 31, 43, 68));
+            SetSolidColor(dict, "UltraGlassControlBrush", Color.FromArgb(controlAlpha, 36, 49, 77));
+            SetGradientAlphas(dict, "UltraSidebarBrush",
+                Color.FromArgb(sidebarTopAlpha, 23, 32, 53),
+                Color.FromArgb(sidebarBottomAlpha, 16, 23, 40));
+        }
+    }
+
+    private static byte ToAlpha(double opacity) =>
+        (byte)Math.Clamp((int)Math.Round(opacity * 255d), 95, 250);
+
+    private static void SetSolidColor(ResourceDictionary dict, string key, Color color)
+    {
+        if (dict.TryGetValue(key, out var value) && value is SolidColorBrush brush)
+            brush.Color = color;
+    }
+
+    private static void SetGradientAlphas(ResourceDictionary dict, string key, params Color[] colors)
+    {
+        if (!dict.TryGetValue(key, out var value) || value is not LinearGradientBrush brush) return;
+        for (var i = 0; i < colors.Length && i < brush.GradientStops.Count; i++)
+            brush.GradientStops[i].Color = colors[i];
     }
 
     private static IServiceProvider ConfigureServices()

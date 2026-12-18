@@ -158,6 +158,48 @@
                                     TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
+
+                        <!-- Password Reset SMTP Credential & Connectivity Test (shown only for 'password_reset' section) -->
+                        <Border IsVisible="{Binding IsPasswordResetSection}" Classes="ultra-subcard">
+                            <StackPanel Spacing="12">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{loc:Tr 'SMTP credential &amp; connection test'}" FontWeight="SemiBold" FontSize="13" />
+                                    <TextBlock
+                                        Text="{loc:Tr 'Save an 8+ character SMTP password / QQ authorization code into secrets/ and test SMTP login or send a test email.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="12" />
+                                </StackPanel>
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <TextBox
+                                        Text="{Binding SmtpSecretInput, Mode=TwoWay}"
+                                        PasswordChar="●"
+                                        Watermark="{loc:Tr 'SMTP auth code / password (8+ chars, e.g. 16-char QQ SMTP code)'}" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Content="{loc:Tr 'Save SMTP secret'}"
+                                        Click="OnSaveSmtpSecret"
+                                        Classes="ultra-secondary" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <TextBox
+                                        Text="{Binding SmtpTestRecipient, Mode=TwoWay}"
+                                        Watermark="{loc:Tr 'Test recipient email (optional, blank tests SMTP auth only)'}" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Content="{loc:Tr 'Test SMTP'}"
+                                        Click="OnTestSmtp"
+                                        Classes="ultra-primary" />
+                                </Grid>
+
+                                <SelectableTextBlock
+                                    IsVisible="{Binding HasSmtpProbeStatus}"
+                                    Text="{Binding SmtpProbeStatus}"
+                                    FontSize="12"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
 

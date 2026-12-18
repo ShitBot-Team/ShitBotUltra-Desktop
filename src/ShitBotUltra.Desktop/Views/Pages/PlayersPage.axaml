@@ -54,6 +54,8 @@
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="{loc:Tr 'Refresh'}" Click="OnRefresh" Classes="ultra-secondary" />
                         <Button Content="{loc:Tr 'Export current page'}" Click="OnExport" Classes="ultra-secondary" />
+                        <Button Content="{loc:Tr 'Reset password'}" Click="OnResetPassword" Classes="ultra-primary" />
+                        <Button Content="{loc:Tr 'Set recovery email'}" Click="OnSetRecoveryEmail" Classes="ultra-secondary" />
                     </StackPanel>
 
                     <ListBox
@@ -182,6 +184,96 @@
                         Text="{loc:Tr 'Choose a player above and click Read snapshot to inspect saved items.'}"
                         Classes="ultra-muted"
                         IsVisible="{Binding NoInventory}" />
+                </StackPanel>
+            </Border>
+
+            <!-- EasyBot-style Password Reset Audit & Recovery Emails Card -->
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Tr 'Password reset &amp; recovery emails'}" Classes="ultra-section-title" />
+                            <TextBlock
+                                Text="{loc:Tr 'Reset player passwords via plugin bridge or command template, bind recovery emails, and inspect recent reset audit records.'}"
+                                Classes="ultra-muted" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Content="{loc:Tr 'Refresh'}" Click="OnRefreshPasswordResets" Classes="ultra-secondary" />
+                            <Button Content="{loc:Tr 'Reset password'}" Click="OnResetPassword" Classes="ultra-primary" />
+                            <Button Content="{loc:Tr 'Set recovery email'}" Click="OnSetRecoveryEmail" Classes="ultra-secondary" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="1.35*,*" ColumnSpacing="14">
+                        <!-- Recent Audit Records -->
+                        <Border Classes="ultra-subcard">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="{loc:Tr 'Recent password reset audit log'}" FontWeight="SemiBold" FontSize="13" />
+                                <ListBox
+                                    ItemsSource="{Binding PasswordResetRecords}"
+                                    IsVisible="{Binding HasPasswordResetRecords}"
+                                    MaxHeight="280">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:PasswordResetRecordRow">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="4,4">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Text="{Binding PlayerName}" FontWeight="SemiBold" FontSize="13" />
+                                                    <TextBlock Text="{Binding SummaryLine}" Classes="ultra-muted" FontSize="11" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding DetailText}" Classes="ultra-muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding HasDetail}" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <Border Background="{DynamicResource UltraSuccessSoftBrush}" CornerRadius="6" Padding="8,3" IsVisible="{Binding IsSuccess}">
+                                                        <TextBlock Text="{Binding StatusLabel}" Foreground="{DynamicResource UltraSuccessBrush}" FontSize="11" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <Border Background="{DynamicResource UltraDangerSoftBrush}" CornerRadius="6" Padding="8,3" IsVisible="{Binding IsFailed}">
+                                                        <TextBlock Text="{Binding StatusLabel}" Foreground="{DynamicResource UltraDangerBrush}" FontSize="11" FontWeight="SemiBold" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock
+                                    Text="{loc:Tr 'No password reset records yet for this network.'}"
+                                    Classes="ultra-muted"
+                                    IsVisible="{Binding NoPasswordResetRecords}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Bound Recovery Emails -->
+                        <Border Grid.Column="1" Classes="ultra-subcard">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="{loc:Tr 'Player recovery emails'}" FontWeight="SemiBold" FontSize="13" />
+                                <ListBox
+                                    ItemsSource="{Binding RecoveryEmails}"
+                                    IsVisible="{Binding HasRecoveryEmails}"
+                                    MaxHeight="280">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:PlayerRecoveryEmailRow">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="4,4">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Text="{Binding PlayerName}" FontWeight="SemiBold" FontSize="13" />
+                                                    <TextBlock Text="{Binding Email}" Classes="ultra-mono" FontSize="12" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding UpdatedDisplay}" Classes="ultra-muted" FontSize="11" />
+                                                </StackPanel>
+                                                <Button
+                                                    Grid.Column="1"
+                                                    Content="{loc:Tr 'Edit'}"
+                                                    Tag="{Binding}"
+                                                    Click="OnEditRecoveryEmailRow"
+                                                    Classes="ultra-secondary"
+                                                    VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock
+                                    Text="{loc:Tr 'No player recovery emails have been set for this network.'}"
+                                    Classes="ultra-muted"
+                                    IsVisible="{Binding NoRecoveryEmails}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </StackPanel>
             </Border>
         </StackPanel>

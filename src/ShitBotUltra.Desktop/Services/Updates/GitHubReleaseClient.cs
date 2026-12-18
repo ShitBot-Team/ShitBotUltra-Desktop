@@ -12,7 +12,9 @@ namespace shitbotteam.ultra.desktop.Services;
 public sealed class GitHubReleaseClient : IDisposable
 {
     public const long MaximumPackageBytes = 512L * 1024 * 1024;
-    private const string Repository = "ShitBot-Team/ShitBotUltra-Desktop";
+    public const string DesktopRepository = "ShitBot-Team/ShitBotUltra-Desktop";
+    private const string Repository = DesktopRepository;
+    private static readonly Regex RepositoryRegex = new("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", RegexOptions.CultureInvariant);
     private readonly HttpClient _http = new(new HttpClientHandler
     {
         AllowAutoRedirect = false, UseCookies = false,
@@ -73,6 +75,77 @@ public sealed class GitHubReleaseClient : IDisposable
         }
         var releaseUrl = new Uri($"https://github.com/{Repository}/releases/tag/{Uri.EscapeDataString(version)}");
         return new(version, Text(release, "body"), releaseUrl, runtimeIdentifier, distribution, new(name, size, download, sha256));
+    }
+
+    public async Task<IReadOnlyList<ReleaseChangelogEntry>> FetchChangelogRangeAsync(
+        string repository,
+        string? fromExclusive,
+        string? toInclusive,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(repository) || !RepositoryRegex.IsMatch(repository.Trim()))
+            throw new ArgumentException("Invalid GitHub repository identifier.", nameof(repository));
+        var normalizedRepo = repository.Trim();
+
+        (Version Number, bool Prerelease) fromVersion = default;
+        (Version Number, bool Prerelease) toVersion = default;
+        var hasFrom = !string.IsNullOrWhiteSpace(fromExclusive)
+            && DesktopUpdateService.TryParseVersion(fromExclusive, out fromVersion);
+        var hasTo = !string.IsNullOrWhiteSpace(toInclusive)
+            && DesktopUpdateService.TryParseVersion(toInclusive, out toVersion);
+        var allowPrerelease = hasTo && toVersion.Prerelease;
+        if (hasFrom && hasTo && DesktopUpdateService.CompareVersions(fromVersion, toVersion) >= 0)
+            return [];
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        using var response = await SendAsync(new Uri($"https://api.github.com/repos/{normalizedRepo}/releases?per_page=100"), true, timeout.Token);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return [];
+        EnsureSuccess(response);
+
+        using var document = JsonDocument.Parse(await ReadBoundedAsync(response, 8 * 1024 * 1024, timeout.Token));
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GitHub releases response must be a JSON array.");
+
+        var entries = new List<(ReleaseChangelogEntry Entry, (Version Number, bool Prerelease) Parsed)>();
+        foreach (var release in document.RootElement.EnumerateArray())
+        {
+            if (release.ValueKind != JsonValueKind.Object) continue;
+            if (Bool(release, "draft")) continue;
+            if (Bool(release, "prerelease") && !allowPrerelease) continue;
+
+            var tag = Text(release, "tag_name").Trim();
+            if (tag.Length is < 1 or > 128 || tag.Any(char.IsControl)) continue;
+            if (!DesktopUpdateService.TryParseVersion(tag, out var parsed)) continue;
+            if (parsed.Prerelease && !allowPrerelease) continue;
+            if (hasTo && DesktopUpdateService.CompareVersions(parsed, toVersion) > 0) continue;
+            if (hasFrom && DesktopUpdateService.CompareVersions(parsed, fromVersion) <= 0) continue;
+
+            var name = Text(release, "name").Trim();
+            var notes = TruncateNotes(Text(release, "body"));
+            DateTimeOffset? publishedAt = DateTimeOffset.TryParse(Text(release, "published_at"), out var dt) ? dt : null;
+            var url = $"https://github.com/{normalizedRepo}/releases/tag/{Uri.EscapeDataString(tag)}";
+            entries.Add((new ReleaseChangelogEntry(tag, name, url, notes, publishedAt), parsed));
+        }
+
+        entries.Sort((a, b) =>
+        {
+            var cmp = DesktopUpdateService.CompareVersions(b.Parsed, a.Parsed);
+            return cmp != 0 ? cmp : string.Compare(b.Entry.Version, a.Entry.Version, StringComparison.Ordinal);
+        });
+
+        var result = entries.Select(item => item.Entry);
+        if (!hasFrom)
+            result = result.Take(20);
+        return result.ToArray();
+    }
+
+    private static string TruncateNotes(string notes)
+    {
+        if (string.IsNullOrEmpty(notes)) return string.Empty;
+        const int maxChars = 64 * 1024;
+        return notes.Length <= maxChars ? notes : string.Concat(notes.AsSpan(0, maxChars - 3), "...");
     }
 
     public async Task DownloadAsync(DesktopReleaseAsset asset, string destination, IProgress<DesktopUpdateProgress>? progress, CancellationToken cancellationToken)

@@ -37,7 +37,7 @@ public sealed class DesktopSettingsStore
                     ? parsed.Port
                     : DesktopSettings.DefaultCorePort);
 
-            return settings with
+            return (settings with
             {
                 CorePort = port,
                 CoreEndpoint = string.IsNullOrWhiteSpace(settings.CoreEndpoint)
@@ -50,7 +50,7 @@ public sealed class DesktopSettingsStore
                     ? DesktopSettings.DefaultCliArguments
                     : settings.CliArguments,
                 HiddenTelemetryNodes = settings.HiddenTelemetryNodes ?? []
-            };
+            }).NormalizeAppearance();
         }
         catch (JsonException exception)
         {
@@ -61,6 +61,7 @@ public sealed class DesktopSettingsStore
     public async Task SaveAsync(DesktopSettings settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        settings = settings.NormalizeAppearance();
         Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
 
         var temporaryPath = string.Concat(_settingsPath, ".", Guid.NewGuid().ToString("N"), ".tmp");

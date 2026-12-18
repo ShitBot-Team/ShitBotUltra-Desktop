@@ -18,9 +18,10 @@ public partial class SectionsViewModel : ObservableObject
         new("nodes", "Game servers"), new("connections", "Bot adapters"),
         new("routes", "Message routes"), new("commands", "Conversation commands"),
         new("tasks", "Task configuration"), new("database", "Database storage"),
-        new("binding", "Binding rules"), new("rendering", "Rendering settings")
+        new("binding", "Binding rules"), new("rendering", "Rendering settings"),
+        new("password_reset", "Password reset & SMTP")
     ];
-    private static readonly string[] Names = ["connections", "server_groups", "nodes", "routes", "commands", "tasks", "database", "binding", "rendering"];
+    private static readonly string[] Names = ["connections", "server_groups", "nodes", "routes", "commands", "tasks", "database", "binding", "rendering", "password_reset"];
     private readonly CoreApiClient _api;
     private readonly LocalConfigStore _configStore;
     private readonly DesktopSettingsStore _settingsStore;
@@ -38,6 +39,9 @@ public partial class SectionsViewModel : ObservableObject
     [ObservableProperty] private string createdSecretValue = "";
     [ObservableProperty] private string conversationStatus = "Receive a message in the target conversation, then refresh discovery.";
     [ObservableProperty] private string databaseProbeStatus = "";
+    [ObservableProperty] private string smtpSecretInput = "";
+    [ObservableProperty] private string smtpTestRecipient = "";
+    [ObservableProperty] private string smtpProbeStatus = "";
     [ObservableProperty] private string statusMessage = "Loading shared config.yaml...";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
     [ObservableProperty] private bool isSaving;
@@ -45,12 +49,14 @@ public partial class SectionsViewModel : ObservableObject
     public ObservableCollection<ObservedConversationChoice> Conversations { get; } = [];
     public bool CanEdit => !IsBusy;
     public bool HasDocument => _draft is not null;
-    public bool IsCollection => SelectedSection is not ("database" or "binding" or "rendering");
+    public bool IsCollection => SelectedSection is not ("database" or "binding" or "rendering" or "password_reset");
     public bool IsSingleObject => HasDocument && !IsCollection;
     public bool IsDatabaseSection => HasDocument && SelectedSection == "database";
+    public bool IsPasswordResetSection => HasDocument && SelectedSection == "password_reset";
     public bool HasDatabaseProbeStatus => !string.IsNullOrWhiteSpace(DatabaseProbeStatus);
+    public bool HasSmtpProbeStatus => !string.IsNullOrWhiteSpace(SmtpProbeStatus);
     public bool HasSelectedRecord => SelectedRecord is not null;
-    public bool SupportsSecrets => SelectedSection is "nodes" or "connections" or "database";
+    public bool SupportsSecrets => SelectedSection is "nodes" or "connections" or "database" or "password_reset";
     public bool CanFillCreatedSecret => SupportsSecrets && CurrentRecord is not null && !string.IsNullOrEmpty(CreatedSecret) && !HasAdvancedDraft;
     public bool HasAdvancedDraft => _draft is not null && DisplayFormatters.NormalizeLineEndings(SectionsText) != _draftText;
     public bool IsDirty => _baseline is not null && (HasAdvancedDraft || !JsonNode.DeepEquals(_draft, _baseline));
@@ -71,11 +77,13 @@ public partial class SectionsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsCollection));
         OnPropertyChanged(nameof(IsSingleObject));
         OnPropertyChanged(nameof(IsDatabaseSection));
+        OnPropertyChanged(nameof(IsPasswordResetSection));
         OnPropertyChanged(nameof(SupportsSecrets));
         OnPropertyChanged(nameof(CanFillCreatedSecret));
         EditorChanged?.Invoke();
     }
     partial void OnDatabaseProbeStatusChanged(string value) => OnPropertyChanged(nameof(HasDatabaseProbeStatus));
+    partial void OnSmtpProbeStatusChanged(string value) => OnPropertyChanged(nameof(HasSmtpProbeStatus));
     partial void OnSelectedRecordChanged(ConfigurationRecordRow? value)
     {
         OnPropertyChanged(nameof(HasSelectedRecord));
@@ -116,14 +124,14 @@ public partial class SectionsViewModel : ObservableObject
         _revision = revision;
         var sections = new JsonObject();
         foreach (var name in Names)
-            sections[name] = config[name]?.DeepClone() ?? (name is "database" or "binding" or "rendering" ? (JsonNode)new JsonObject() : new JsonArray());
+            sections[name] = config[name]?.DeepClone() ?? (name is "database" or "binding" or "rendering" or "password_reset" ? (JsonNode)new JsonObject() : new JsonArray());
         if (sections["database"] is JsonObject dbObj && dbObj["driver"] is null)
             dbObj["driver"] = "sqlite";
         ValidateShape(sections);
         _baseline = (JsonObject)sections.DeepClone();
         _draft = sections;
         _persisted.Clear();
-        foreach (var name in Names.Where(n => n is not ("database" or "binding" or "rendering")))
+        foreach (var name in Names.Where(n => n is not ("database" or "binding" or "rendering" or "password_reset")))
             _persisted[name] = sections[name]!.AsArray().OfType<JsonObject>()
                 .Select(item => item[name == "commands" ? "name" : "id"]?.ToString() ?? "").ToHashSet(StringComparer.Ordinal);
         SynchronizeSource();
@@ -131,6 +139,7 @@ public partial class SectionsViewModel : ObservableObject
         OnPropertyChanged(nameof(HasDocument));
         OnPropertyChanged(nameof(IsSingleObject));
         OnPropertyChanged(nameof(IsDatabaseSection));
+        OnPropertyChanged(nameof(IsPasswordResetSection));
         EditorChanged?.Invoke();
     }
 
@@ -347,7 +356,7 @@ public partial class SectionsViewModel : ObservableObject
     public async Task CommitRecordModalAsync(string section, JsonObject modalRecord, ConfigurationRecordRow? existingRow, string rawSecret, bool generateRandom, bool saveNow)
     {
         RequireForm();
-        if (section is "database" or "binding" or "rendering") throw new InvalidOperationException("This section does not contain a record collection.");
+        if (section is "database" or "binding" or "rendering" or "password_reset") throw new InvalidOperationException("This section does not contain a record collection.");
         var key = section == "commands" ? "name" : "id";
         var recordId = modalRecord[key]?.ToString()?.Trim() ?? "";
         if (recordId.Length == 0) throw new InvalidDataException("Record ID cannot be empty.");
@@ -413,6 +422,75 @@ public partial class SectionsViewModel : ObservableObject
         StatusMessage = DatabaseProbeStatus;
     });
 
+    public Task SaveSmtpSecretAsync() => RunAsync(async () =>
+    {
+        RequireForm();
+        var raw = SmtpSecretInput.Trim();
+        if (string.IsNullOrEmpty(raw))
+            throw new InvalidDataException("Enter the SMTP authorization code or password first (at least 8 characters).");
+        var created = await _configStore.CreateSecretAsync("password_reset.smtp", raw, allowRenameOnCollision: true);
+        var pr = _draft!["password_reset"] as JsonObject ?? new JsonObject();
+        _draft["password_reset"] = pr;
+        WritePath(pr, "smtp.password", JsonValue.Create(created.Reference));
+        SmtpSecretInput = "";
+        CreatedSecret = created.Reference;
+        CreatedSecretValue = "";
+        SynchronizeSource();
+        EditorChanged?.Invoke();
+        SmtpProbeStatus = LocalizationService.Current.IsChinese
+            ? $"SMTP 凭据已写入 secrets/ 并填入引用 {created.Reference}。保存配置后生效。"
+            : $"SMTP secret saved to secrets/ as {created.Reference}. Save configuration to persist.";
+        StatusMessage = SmtpProbeStatus;
+    });
+
+    public Task TestSmtpAsync() => RunAsync(async () =>
+    {
+        RequireForm();
+        if (!_api.IsAuthenticated)
+            throw new InvalidOperationException("Connect to Core before testing SMTP.");
+
+        var pr = _draft?["password_reset"] as JsonObject;
+        var smtp = pr?["smtp"] as JsonObject;
+        var host = (smtp?["host"]?.ToString() ?? "").Trim();
+        if (string.IsNullOrEmpty(host))
+            throw new InvalidDataException("Enter the SMTP server host first.");
+        var port = int.TryParse(smtp?["port"]?.ToString(), out var parsedPort) && parsedPort > 0 ? parsedPort : 465;
+        var security = (smtp?["security"]?.ToString() ?? "ssl").Trim();
+        var username = (smtp?["username"]?.ToString() ?? "").Trim();
+        var passwordRef = (smtp?["password"]?.ToString() ?? "").Trim();
+        var fromAddress = (smtp?["from_address"]?.ToString() ?? "").Trim();
+        var fromName = (smtp?["from_name"]?.ToString() ?? "").Trim();
+        var recipientDomain = (smtp?["recipient_domain"]?.ToString() ?? "qq.com").Trim();
+        var allowInsecure = bool.TryParse(smtp?["allow_insecure_remote"]?.ToString(), out var allow) && allow;
+        var inlinePassword = SmtpSecretInput.Trim();
+        var testRecipient = SmtpTestRecipient.Trim();
+
+        var request = new PasswordResetTestSmtpRequest
+        {
+            Host = host,
+            Port = port,
+            Security = string.IsNullOrEmpty(security) ? "ssl" : security,
+            Username = username,
+            Password = string.IsNullOrEmpty(inlinePassword) ? null : inlinePassword,
+            PasswordRef = string.IsNullOrEmpty(inlinePassword) && !string.IsNullOrEmpty(passwordRef) ? passwordRef : null,
+            FromAddress = fromAddress,
+            FromName = fromName,
+            RecipientDomain = recipientDomain,
+            AllowInsecureRemote = allowInsecure,
+            TestRecipient = string.IsNullOrEmpty(testRecipient) ? null : testRecipient
+        };
+
+        var result = await _api.TestPasswordResetSmtpAsync(request);
+        if (!result.Ok)
+            throw new InvalidDataException("Core reported that the SMTP test did not succeed.");
+
+        var zh = LocalizationService.Current.IsChinese;
+        SmtpProbeStatus = string.IsNullOrEmpty(testRecipient)
+            ? (zh ? $"SMTP 连接与登录验证成功 ({host}:{port})。" : $"SMTP connection and login verified ({host}:{port}).")
+            : (zh ? $"SMTP 测试邮件已发送至 {testRecipient}。" : $"SMTP test email sent to {testRecipient}.");
+        StatusMessage = SmtpProbeStatus;
+    });
+
     public Task CreateSecretAsync(string value) => RunAsync(async () =>
     {
         var created = await _configStore.CreateSecretAsync(SecretName, value, allowRenameOnCollision: false);
@@ -429,7 +507,12 @@ public partial class SectionsViewModel : ObservableObject
         {
             RequireForm();
             if (!SupportsSecrets || CurrentRecord is null || string.IsNullOrEmpty(CreatedSecret)) return;
-            var targetField = SelectedSection == "database" ? "dsn" : "token";
+            var targetField = SelectedSection switch
+            {
+                "database" => "dsn",
+                "password_reset" => "smtp.password",
+                _ => "token"
+            };
             WritePath(CurrentRecord, targetField, JsonValue.Create(CreatedSecret));
             SelectedRecord?.RefreshLabel();
             SynchronizeSource();

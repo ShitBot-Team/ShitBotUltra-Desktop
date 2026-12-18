@@ -167,11 +167,15 @@
                         <GradientStop Offset="1" Color="#EAF3F8" />
                     </LinearGradientBrush>
                     <LinearGradientBrush x:Key="UltraSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
-                        <GradientStop Offset="0" Color="#F7FFFFFF" />
-                        <GradientStop Offset="1" Color="#EFF6FCFF" />
+                        <GradientStop Offset="0" Color="#C7FFFFFF" />
+                        <GradientStop Offset="1" Color="#BDF6FCFF" />
                     </LinearGradientBrush>
-                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#ECF3FCFF" />
-                    <SolidColorBrush x:Key="UltraGlassControlBrush" Color="#F5FFFFFF" />
+                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#B3F3FAFF" />
+                    <SolidColorBrush x:Key="UltraGlassControlBrush" Color="#DBFFFFFF" />
+                    <LinearGradientBrush x:Key="UltraSidebarBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0" Color="#C2FFFFFF" />
+                        <GradientStop Offset="1" Color="#B8F4F8FE" />
+                    </LinearGradientBrush>
                     <SolidColorBrush x:Key="UltraGlassInputBrush" Color="#FCFFFFFF" />
                     <LinearGradientBrush x:Key="UltraGlassBorderBrush" StartPoint="0%,0%" EndPoint="100%,100%">
                         <GradientStop Offset="0" Color="#FFFFFFFF" />
@@ -228,11 +232,15 @@
                         <GradientStop Offset="1" Color="#0B1322" />
                     </LinearGradientBrush>
                     <LinearGradientBrush x:Key="UltraSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
-                        <GradientStop Offset="0" Color="#EB172035" />
-                        <GradientStop Offset="1" Color="#E211182A" />
+                        <GradientStop Offset="0" Color="#C7172035" />
+                        <GradientStop Offset="1" Color="#BD11182A" />
                     </LinearGradientBrush>
-                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#D91F2B44" />
-                    <SolidColorBrush x:Key="UltraGlassControlBrush" Color="#E024314D" />
+                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#B31F2B44" />
+                    <SolidColorBrush x:Key="UltraGlassControlBrush" Color="#DB24314D" />
+                    <LinearGradientBrush x:Key="UltraSidebarBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0" Color="#C2172035" />
+                        <GradientStop Offset="1" Color="#B8101728" />
+                    </LinearGradientBrush>
                     <SolidColorBrush x:Key="UltraGlassInputBrush" Color="#EA192237" />
                     <LinearGradientBrush x:Key="UltraGlassBorderBrush" StartPoint="0%,0%" EndPoint="100%,100%">
                         <GradientStop Offset="0" Color="#59FFFFFF" />

@@ -223,6 +223,9 @@ public sealed record CoreStatus
     [JsonPropertyName("default_admin_token")]
     public bool DefaultAdminToken { get; init; }
 
+    [JsonPropertyName("has_custom_admin_token")]
+    public bool HasCustomAdminToken { get; init; }
+
     [JsonPropertyName("public_listener")]
     public bool PublicListener { get; init; }
 
@@ -558,6 +561,334 @@ public sealed record DatabaseTestResult
 
     [JsonPropertyName("latency_ms")]
     public long LatencyMs { get; init; }
+}
+
+public sealed record NetworkAccessState
+{
+    [JsonPropertyName("listen")]
+    public string Listen { get; init; } = "127.0.0.1:17880";
+
+    [JsonPropertyName("mode")]
+    public string Mode { get; init; } = "loopback";
+
+    [JsonPropertyName("allowed_hosts")]
+    public string[] AllowedHosts { get; init; } = [];
+
+    [JsonPropertyName("allow_insecure_remote")]
+    public bool AllowInsecureRemote { get; init; }
+
+    [JsonPropertyName("tls_configured")]
+    public bool TlsConfigured { get; init; }
+
+    [JsonPropertyName("has_custom_admin_token")]
+    public bool HasCustomAdminToken { get; init; }
+
+    [JsonPropertyName("restart_required")]
+    public bool RestartRequired { get; init; }
+}
+
+public sealed record NetworkAccessSnapshot(NetworkAccessState State, string ETag);
+
+public sealed record NetworkAccessUpdateRequest
+{
+    [JsonPropertyName("mode")]
+    public string Mode { get; init; } = "loopback";
+
+    [JsonPropertyName("listen")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Listen { get; init; }
+
+    [JsonPropertyName("allowed_hosts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? AllowedHosts { get; init; }
+
+    [JsonPropertyName("allow_insecure_remote")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AllowInsecureRemote { get; init; }
+
+    [JsonPropertyName("new_token")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NewToken { get; init; }
+}
+
+public sealed record CoreChangelogResponse
+{
+    [JsonPropertyName("repository")]
+    public string Repository { get; set; } = string.Empty;
+
+    [JsonPropertyName("from_version")]
+    public string FromVersion { get; set; } = string.Empty;
+
+    [JsonPropertyName("to_version")]
+    public string ToVersion { get; set; } = string.Empty;
+
+    [JsonPropertyName("items")]
+    public List<ReleaseChangelogEntry> Items { get; set; } = [];
+}
+
+public sealed record HostUpdateRelease
+{
+    [JsonPropertyName("version")]
+    public string Version { get; set; } = string.Empty;
+
+    [JsonPropertyName("url")]
+    public string Url { get; set; } = string.Empty;
+
+    [JsonPropertyName("notes")]
+    public string Notes { get; set; } = string.Empty;
+
+    [JsonPropertyName("changelog")]
+    public List<ReleaseChangelogEntry> Changelog { get; set; } = [];
+
+    [JsonPropertyName("asset_name")]
+    public string AssetName { get; set; } = string.Empty;
+
+    [JsonPropertyName("size")]
+    public long Size { get; set; }
+
+    [JsonPropertyName("sha256")]
+    public string Sha256 { get; set; } = string.Empty;
+
+    [JsonPropertyName("available")]
+    public bool Available { get; set; }
+}
+
+public sealed record HostUpdateState
+{
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; }
+
+    [JsonPropertyName("can_install")]
+    public bool CanInstall { get; set; }
+
+    [JsonPropertyName("repository")]
+    public string Repository { get; set; } = string.Empty;
+
+    [JsonPropertyName("current_version")]
+    public string CurrentVersion { get; set; } = string.Empty;
+
+    [JsonPropertyName("phase")]
+    public string Phase { get; set; } = string.Empty;
+
+    [JsonPropertyName("task_id")]
+    public string TaskId { get; set; } = string.Empty;
+
+    [JsonPropertyName("checked_at")]
+    public DateTimeOffset? CheckedAt { get; set; }
+
+    [JsonPropertyName("release")]
+    public HostUpdateRelease? Release { get; set; }
+
+    [JsonPropertyName("last_error")]
+    public string LastError { get; set; } = string.Empty;
+
+    [JsonPropertyName("backup")]
+    public string Backup { get; set; } = string.Empty;
+}
+
+public sealed record PasswordResetActorRef
+{
+    [JsonPropertyName("platform")]
+    public string Platform { get; init; } = string.Empty;
+
+    [JsonPropertyName("scope")]
+    public string Scope { get; init; } = string.Empty;
+
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = string.Empty;
+}
+
+public sealed record PasswordResetRecord
+{
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = string.Empty;
+
+    [JsonPropertyName("network_id")]
+    public string NetworkId { get; init; } = string.Empty;
+
+    [JsonPropertyName("node_id")]
+    public string NodeId { get; init; } = string.Empty;
+
+    [JsonPropertyName("player_name")]
+    public string PlayerName { get; init; } = string.Empty;
+
+    [JsonPropertyName("actor")]
+    public PasswordResetActorRef? Actor { get; init; }
+
+    [JsonPropertyName("delivery_mode")]
+    public string DeliveryMode { get; init; } = string.Empty;
+
+    [JsonPropertyName("status")]
+    public string Status { get; init; } = string.Empty;
+
+    [JsonPropertyName("require_force_change")]
+    public bool RequireForceChange { get; init; }
+
+    [JsonPropertyName("error_code")]
+    public string ErrorCode { get; init; } = string.Empty;
+
+    [JsonPropertyName("message")]
+    public string Message { get; init; } = string.Empty;
+
+    [JsonPropertyName("created_at")]
+    public DateTimeOffset CreatedAt { get; init; }
+
+    [JsonPropertyName("completed_at")]
+    public DateTimeOffset CompletedAt { get; init; }
+}
+
+public sealed record PasswordResetListResponse
+{
+    [JsonPropertyName("items")]
+    public List<PasswordResetRecord> Items { get; init; } = [];
+}
+
+public sealed record PasswordResetTriggerRequest
+{
+    [JsonPropertyName("network_id")]
+    public string NetworkId { get; init; } = string.Empty;
+
+    [JsonPropertyName("node_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NodeId { get; init; }
+
+    [JsonPropertyName("player_name")]
+    public string PlayerName { get; init; } = string.Empty;
+
+    [JsonPropertyName("new_password")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NewPassword { get; init; }
+
+    [JsonPropertyName("delivery_mode")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DeliveryMode { get; init; }
+
+    [JsonPropertyName("require_force_change")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? RequireForceChange { get; init; }
+
+    [JsonPropertyName("reason")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("change_only")]
+    public bool ChangeOnly { get; init; }
+}
+
+public sealed record PasswordResetOutcome
+{
+    [JsonPropertyName("record_id")]
+    public string RecordId { get; init; } = string.Empty;
+
+    [JsonPropertyName("network_id")]
+    public string NetworkId { get; init; } = string.Empty;
+
+    [JsonPropertyName("node_id")]
+    public string NodeId { get; init; } = string.Empty;
+
+    [JsonPropertyName("player_name")]
+    public string PlayerName { get; init; } = string.Empty;
+
+    [JsonPropertyName("execution_mode")]
+    public string ExecutionMode { get; init; } = string.Empty;
+
+    [JsonPropertyName("delivery_mode")]
+    public string DeliveryMode { get; init; } = string.Empty;
+
+    [JsonPropertyName("delivered_via")]
+    public string[] DeliveredVia { get; init; } = [];
+
+    [JsonPropertyName("warnings")]
+    public string[] Warnings { get; init; } = [];
+
+    [JsonPropertyName("require_force_change")]
+    public bool RequireForceChange { get; init; }
+
+    [JsonPropertyName("force_change_applied")]
+    public bool ForceChangeApplied { get; init; }
+
+    [JsonPropertyName("plugin")]
+    public string Plugin { get; init; } = string.Empty;
+
+    [JsonPropertyName("generated_password")]
+    public string GeneratedPassword { get; init; } = string.Empty;
+}
+
+public sealed record PasswordResetTestSmtpRequest
+{
+    [JsonPropertyName("host")]
+    public string Host { get; init; } = string.Empty;
+
+    [JsonPropertyName("port")]
+    public int Port { get; init; }
+
+    [JsonPropertyName("security")]
+    public string Security { get; init; } = "ssl";
+
+    [JsonPropertyName("username")]
+    public string Username { get; init; } = string.Empty;
+
+    [JsonPropertyName("password")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Password { get; init; }
+
+    [JsonPropertyName("password_ref")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PasswordRef { get; init; }
+
+    [JsonPropertyName("from_address")]
+    public string FromAddress { get; init; } = string.Empty;
+
+    [JsonPropertyName("from_name")]
+    public string FromName { get; init; } = string.Empty;
+
+    [JsonPropertyName("recipient_domain")]
+    public string RecipientDomain { get; init; } = string.Empty;
+
+    [JsonPropertyName("allow_insecure_remote")]
+    public bool AllowInsecureRemote { get; init; }
+
+    [JsonPropertyName("test_recipient")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TestRecipient { get; init; }
+}
+
+public sealed record PasswordResetTestSmtpResult
+{
+    [JsonPropertyName("ok")]
+    public bool Ok { get; init; }
+}
+
+public sealed record PlayerRecoveryEmail
+{
+    [JsonPropertyName("network_id")]
+    public string NetworkId { get; init; } = string.Empty;
+
+    [JsonPropertyName("player_name")]
+    public string PlayerName { get; init; } = string.Empty;
+
+    [JsonPropertyName("email")]
+    public string Email { get; init; } = string.Empty;
+
+    [JsonPropertyName("updated_at")]
+    public DateTimeOffset UpdatedAt { get; init; }
+}
+
+public sealed record PasswordResetEmailsResponse
+{
+    [JsonPropertyName("items")]
+    public List<PlayerRecoveryEmail> Items { get; init; } = [];
+}
+
+public sealed record SetPlayerRecoveryEmailRequest(
+    [property: JsonPropertyName("network_id")] string NetworkId,
+    [property: JsonPropertyName("player_name")] string PlayerName,
+    [property: JsonPropertyName("email")] string Email);
+
+public sealed record SetPlayerRecoveryEmailResult
+{
+    [JsonPropertyName("saved")]
+    public bool Saved { get; init; }
 }
 
 // Reflection-free request DTOs for Trim/AOT serialization

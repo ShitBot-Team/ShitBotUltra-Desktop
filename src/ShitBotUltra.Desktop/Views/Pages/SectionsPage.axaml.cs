@@ -277,6 +277,8 @@ public sealed partial class SectionsPage : UserControl, IDraftPage
     }
 
     private async void OnTestDatabase(object? sender, RoutedEventArgs e) => await ViewModel.TestDatabaseAsync();
+    private async void OnSaveSmtpSecret(object? sender, RoutedEventArgs e) { await ViewModel.SaveSmtpSecretAsync(); RenderEditor(); }
+    private async void OnTestSmtp(object? sender, RoutedEventArgs e) => await ViewModel.TestSmtpAsync();
     private void OnApplyAdvanced(object? sender, RoutedEventArgs e) { ViewModel.ApplyAdvancedDraft(); RenderEditor(); }
     private void OnDiscardAdvanced(object? sender, RoutedEventArgs e) { ViewModel.DiscardAdvancedDraft(); RenderEditor(); }
     private async void OnSave(object? sender, RoutedEventArgs e) => await ViewModel.SaveAsync();

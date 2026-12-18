@@ -313,10 +313,12 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         return parsed.IsLoopback ? CoreEndpoint.FixedLocal(effectivePort) : parsed;
     }
 
-    public Task ConnectAsync(string endpointText, string adminToken, CancellationToken cancellationToken = default)
+    public Task ConnectAsync(string endpointText, string? adminToken, CancellationToken cancellationToken = default)
     {
         _allowAutoReconnect = true;
         var parsed = CoreEndpoint.Parse(endpointText);
+        if (!parsed.IsLoopback && string.IsNullOrWhiteSpace(adminToken))
+            throw new InvalidOperationException("Enter the external Core admin token explicitly.");
         if (parsed.Port is >= 1 and <= 65535) ActivePort = parsed.Port;
         return RunOperationAsync(token => ConnectCoreAsync(parsed, adminToken, null, allowLocalTokenReload: false, token),
             propagate: true, cancellationToken: cancellationToken);
@@ -390,11 +392,19 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             var directory = CorePaths.GetDefaultConfigDirectory();
             for (var attempt = 0; attempt < 6; attempt++)
             {
-                credential = await CoreCredentialReader.TryReadAdminTokenAsync(directory, token);
+                try
+                {
+                    credential = await CoreCredentialReader.TryReadAdminTokenAsync(directory, token);
+                }
+                catch (InvalidDataException)
+                {
+                    credential = null;
+                    break;
+                }
                 if (!string.IsNullOrEmpty(credential)) break;
+                if (instance is null) break;
                 await Task.Delay(150, token);
             }
-            credential ??= "admin123";
         }
         await ConnectCoreAsync(endpoint, credential, instance, allowLocalTokenReload: true, token);
     }
@@ -402,7 +412,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     private Task ConnectFixedLocalAsync(Uri endpoint, CoreInstanceInfo? instance, CancellationToken token) =>
         ConnectFixedLocalAsync(endpoint, instance, null, token);
 
-    private async Task ConnectCoreAsync(Uri endpoint, string credential, CoreInstanceInfo? expected, bool allowLocalTokenReload, CancellationToken token)
+    private async Task ConnectCoreAsync(Uri endpoint, string? credential, CoreInstanceInfo? expected, bool allowLocalTokenReload, CancellationToken token)
     {
         await _eventStream.StopAsync();
         ClearSnapshot();

@@ -1,10 +1,25 @@
+using System.Text.Json.Serialization;
+
 namespace shitbotteam.ultra.desktop.Models;
 
 public sealed record DesktopReleaseAsset(string Name, long Size, Uri DownloadUrl, string Sha256);
 
+public sealed record ReleaseChangelogEntry(
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("url")] string Url,
+    [property: JsonPropertyName("notes")] string Notes,
+    [property: JsonPropertyName("published_at")] DateTimeOffset? PublishedAt);
+
+public sealed record PendingWhatsChanged(
+    [property: JsonPropertyName("previous_version")] string PreviousVersion,
+    [property: JsonPropertyName("target_version")] string TargetVersion,
+    [property: JsonPropertyName("entries")] IReadOnlyList<ReleaseChangelogEntry> Entries);
+
 public sealed record DesktopReleaseCandidate(
     string Version, string Notes, Uri ReleaseUrl, string RuntimeIdentifier,
-    string Distribution, DesktopReleaseAsset Asset, bool IsNewer = true);
+    string Distribution, DesktopReleaseAsset Asset, bool IsNewer = true,
+    IReadOnlyList<ReleaseChangelogEntry>? Changelog = null);
 
 public sealed record DesktopInstallation(
     string Version, string RuntimeIdentifier, string Distribution, string Directory,

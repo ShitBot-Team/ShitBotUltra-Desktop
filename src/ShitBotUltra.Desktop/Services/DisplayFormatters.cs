@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using shitbotteam.ultra.desktop.Models;
 
 namespace shitbotteam.ultra.desktop.Services;
 
@@ -130,6 +131,8 @@ internal static partial class DisplayFormatters
         "tps.read" => LocalizationService.Current.Text("Read Minecraft performance"),
         "permission.check" => LocalizationService.Current.Text("Check game permission"),
         "placeholder.resolve" => LocalizationService.Current.Text("Resolve placeholders"),
+        "password.reset" => LocalizationService.Current.Text("Reset player password"),
+        "password.change" => LocalizationService.Current.Text("Change player password"),
         _ => string.IsNullOrWhiteSpace(action) ? "—" : action
     };
 
@@ -153,6 +156,8 @@ internal static partial class DisplayFormatters
         "game.tps.read" or "tps.read" => LocalizationService.Current.Text("Read Minecraft performance"),
         "game.permission.check" or "permission.check" => LocalizationService.Current.Text("Check game permission"),
         "game.placeholder.resolve" or "placeholder.resolve" => LocalizationService.Current.Text("Resolve placeholders"),
+        "game.password.reset" or "password.reset" => LocalizationService.Current.Text("Reset player password"),
+        "game.password.change" or "password.change" => LocalizationService.Current.Text("Change player password"),
         "send" => LocalizationService.Current.Text("Send messages"),
         "reply" => LocalizationService.Current.Text("Reply messages"),
         "image" => LocalizationService.Current.Text("Send images"),
@@ -206,8 +211,20 @@ internal static partial class DisplayFormatters
         "browser.download.changed" => LocalizationService.Current.Text("Headless browser task updated"),
         "import.completed" => LocalizationService.Current.Text("Whitelist import committed"),
         "import.restored" => LocalizationService.Current.Text("Whitelist import restored"),
+        "password.reset" => LocalizationService.Current.Text("Password reset executed"),
         "reset" => LocalizationService.Current.Text("Event stream resynchronized"),
         _ => string.IsNullOrWhiteSpace(type) ? LocalizationService.Current.Text("Core event") : type
+    };
+
+    public static string PasswordDeliveryModeLabel(string? mode) => mode switch
+    {
+        "auto" => LocalizationService.Current.Text("Auto"),
+        "private_message" => LocalizationService.Current.Text("Private message"),
+        "email" => LocalizationService.Current.Text("Email"),
+        "both" => LocalizationService.Current.Text("PM & Email"),
+        "reply" => LocalizationService.Current.Text("Chat reply"),
+        "admin" => LocalizationService.Current.Text("Admin console"),
+        _ => string.IsNullOrWhiteSpace(mode) ? "—" : mode
     };
 
     public static string FormatEventSummary(string? type, string? rawJson)
@@ -261,6 +278,7 @@ internal static partial class DisplayFormatters
             }
 
             var parts = new List<string>();
+            AddPair(parts, root, "player_name", zh ? "玩家" : "Player");
             AddPair(parts, root, "node_id", zh ? "节点" : "Node");
             AddPair(parts, root, "network_id", zh ? "网络" : "Network");
             AddPair(parts, root, "connection_id", zh ? "连接" : "Connection");
@@ -297,4 +315,29 @@ internal static partial class DisplayFormatters
 
     private static string Truncate(string value, int maxLength)
         => value.Length <= maxLength ? value : string.Concat(value.AsSpan(0, Math.Max(0, maxLength - 1)), "…");
+
+    public static string FormatCombinedChangelogNotes(IReadOnlyList<ReleaseChangelogEntry> entries)
+    {
+        if (entries.Count == 0) return string.Empty;
+        var zh = LocalizationService.Current.IsChinese;
+        var blocks = new List<string>(entries.Count);
+        foreach (var entry in entries)
+        {
+            var headerParts = new List<string> { entry.Version };
+            if (!string.IsNullOrWhiteSpace(entry.Name)
+                && !string.Equals(entry.Name.Trim(), entry.Version.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                headerParts.Add(entry.Name.Trim());
+            }
+            if (entry.PublishedAt is { } published && published != default)
+            {
+                headerParts.Add(FormatTimestamp(published));
+            }
+            var notes = string.IsNullOrWhiteSpace(entry.Notes)
+                ? (zh ? "（该版本未填写更新说明）" : "(No release notes provided)")
+                : entry.Notes.Trim();
+            blocks.Add($"=== {string.Join(" · ", headerParts)} ===\n{notes}");
+        }
+        return string.Join("\n\n", blocks);
+    }
 }

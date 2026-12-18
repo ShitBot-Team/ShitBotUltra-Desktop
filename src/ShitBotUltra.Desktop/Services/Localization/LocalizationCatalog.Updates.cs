@@ -38,6 +38,17 @@ public sealed partial class LocalizationService
         ["Download and verify a Desktop package first."] = "请先下载并校验桌面发行包。",
         ["Only a newer package for the current architecture and distribution can be installed. SHA-256, the complete manifest and every publish file are checked. Existing data, secrets and Desktop preferences are preserved."] = "只安装适合当前架构和发布模式的更高版本。会校验 SHA-256、完整清单及每个发布文件，并保留已有数据、凭据和桌面偏好。",
         ["These controls ask the connected Core host to manage its own installation. Desktop does not replace an attached Core service."] = "这些操作由已连接的 Core 宿主管理自己的安装，Desktop 不替换附加的 Core 服务。",
-        ["A host handoff does not confirm installation. Refresh or reconnect to confirm the final version."] = "宿主交接不代表安装已完成，请刷新或重新连接核对最终版本。"
+        ["A host handoff does not confirm installation. Refresh or reconnect to confirm the final version."] = "宿主交接不代表安装已完成，请刷新或重新连接核对最终版本。",
+        ["What's Changed"] = "更新日志",
+        ["View What's Changed"] = "查看更新日志",
+        ["Desktop What's Changed"] = "桌面端更新日志",
+        ["Core Host What's Changed"] = "Core 宿主更新日志",
+        ["No release notes were found for this version range."] = "当前版本范围内未找到更新日志。",
+        ["No intermediate release notes are available for this range."] = "该版本区间暂无中间版本发布说明。",
+        ["No release notes were provided for this version."] = "该版本未提供更新说明。",
+        ["Got it"] = "知道了",
+        ["Open on GitHub"] = "在 GitHub 查看",
+        ["Close"] = "关闭",
+        ["GitHub"] = "GitHub",
     };
 }

@@ -29,13 +29,13 @@ public sealed partial class LocalConfigStore
     [
         "config_version", "http", "database", "server_groups", "binding",
         "connections", "nodes", "routes", "commands", "tasks",
-        "inventory_retention_days", "rendering", "webui"
+        "inventory_retention_days", "rendering", "password_reset", "webui"
     ];
 
     private static readonly string[] SectionNames =
     [
         "connections", "server_groups", "nodes", "routes", "commands", "tasks",
-        "database", "binding", "rendering"
+        "database", "binding", "rendering", "password_reset"
     ];
 
     private static readonly Regex ValidSecretNameRegex = ValidSecretNamePattern();
@@ -93,7 +93,7 @@ public sealed partial class LocalConfigStore
         {
             if (!SectionNames.Contains(entry.Key, StringComparer.Ordinal))
                 throw new InvalidDataException($"Unsupported configuration section: {entry.Key}");
-            root[entry.Key] = entry.Value?.DeepClone() ?? (entry.Key is "database" or "binding" or "rendering" ? new JsonObject() : new JsonArray());
+            root[entry.Key] = entry.Value?.DeepClone() ?? (entry.Key is "database" or "binding" or "rendering" or "password_reset" ? new JsonObject() : new JsonArray());
         }
 
         // Ensure default admin secret exists if saving a fresh directory before Core starts.
@@ -180,7 +180,11 @@ public sealed partial class LocalConfigStore
         if (string.IsNullOrEmpty(value))
             value = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
 
-        var minBytes = candidate.EndsWith(".dsn", StringComparison.OrdinalIgnoreCase) ? 8 : 32;
+        var minBytes = candidate.EndsWith(".dsn", StringComparison.OrdinalIgnoreCase)
+            || candidate.EndsWith(".smtp", StringComparison.OrdinalIgnoreCase)
+            || candidate.StartsWith("smtp.", StringComparison.OrdinalIgnoreCase)
+            ? 8
+            : 32;
         var byteCount = Encoding.UTF8.GetByteCount(value);
         if (byteCount < minBytes || byteCount > 4096 || value.IndexOfAny(['\r', '\n', '\0']) >= 0)
             throw new InvalidDataException($"Credential content must contain {minBytes}-4096 UTF-8 bytes and no line breaks.");
@@ -313,6 +317,33 @@ public sealed partial class LocalConfigStore
             ["inventory_template"] = "ultra.inventory",
             ["performance_template"] = "baizhou.performance"
         },
+        ["password_reset"] = new JsonObject
+        {
+            ["enabled"] = false,
+            ["cooldown_seconds"] = 60,
+            ["temporary_password_length"] = 12,
+            ["allow_custom_password"] = true,
+            ["require_force_change"] = true,
+            ["delivery_mode"] = "auto",
+            ["execution_mode"] = "auto",
+            ["command_template"] = "authme password {player} {password}",
+            ["target_node_id"] = "",
+            ["smtp"] = new JsonObject
+            {
+                ["enabled"] = false,
+                ["host"] = "smtp.qq.com",
+                ["port"] = 465,
+                ["security"] = "ssl",
+                ["username"] = "",
+                ["password"] = "",
+                ["from_address"] = "",
+                ["from_name"] = "ShitBotUltra",
+                ["recipient_domain"] = "qq.com",
+                ["subject_template"] = "",
+                ["body_template"] = "",
+                ["allow_insecure_remote"] = false
+            }
+        },
         ["webui"] = true
     };
 
@@ -322,7 +353,7 @@ public sealed partial class LocalConfigStore
         foreach (var name in SectionNames)
         {
             sections[name] = root[name]?.DeepClone()
-                ?? (name is "database" or "binding" or "rendering" ? new JsonObject() : new JsonArray());
+                ?? (name is "database" or "binding" or "rendering" or "password_reset" ? new JsonObject() : new JsonArray());
         }
         if (sections["database"] is JsonObject db && db["driver"] is null)
             db["driver"] = "sqlite";

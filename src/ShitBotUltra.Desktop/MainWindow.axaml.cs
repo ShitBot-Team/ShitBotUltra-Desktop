@@ -2,6 +2,8 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +23,7 @@ public sealed partial class MainWindow : Window
     private readonly LogsViewModel _logsViewModel;
     private readonly CoreLogService _logService;
     private readonly DesktopUpdateService _desktopUpdates;
+    private readonly DesktopSettingsStore _settingsStore;
     private readonly Dictionary<string, UserControl> _pages = new(StringComparer.Ordinal);
     private readonly List<Button> _navButtons = [];
     private TrayIconService? _trayIcon;
@@ -30,6 +33,10 @@ public sealed partial class MainWindow : Window
     private bool _initialized;
     private bool _allowClose;
     private bool _closePromptOpen;
+    private bool _sidebarCollapsed;
+    private readonly BlurEffect _ambientBlurEffect = new() { Radius = DesktopSettings.DefaultGlassBlurRadius };
+    private static readonly Geometry CollapseChevronGeometry = Geometry.Parse("M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z");
+    private static readonly Geometry ExpandChevronGeometry = Geometry.Parse("M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z");
 
     public LocalizationService I18n => LocalizationService.Current;
     public MainViewModel ViewModel => _viewModel;
@@ -42,6 +49,7 @@ public sealed partial class MainWindow : Window
         _logsViewModel = services.GetRequiredService<LogsViewModel>();
         _logService = services.GetRequiredService<CoreLogService>();
         _desktopUpdates = services.GetRequiredService<DesktopUpdateService>();
+        _settingsStore = services.GetRequiredService<DesktopSettingsStore>();
         DataContext = _viewModel;
 
         InitializeComponent();
@@ -53,7 +61,7 @@ public sealed partial class MainWindow : Window
         if (File.Exists(logoPath)) BrandLogoImage.Source = new Bitmap(logoPath);
 
         _navButtons.AddRange(PrimaryNavStack.Children.OfType<Button>());
-        _navButtons.AddRange(FooterNavStack.Children.OfType<Button>());
+        _navButtons.AddRange(FooterNavStack.Children.OfType<Button>().Where(b => !ReferenceEquals(b, SidebarCollapseButton)));
 
         try
         {
@@ -67,8 +75,10 @@ public sealed partial class MainWindow : Window
         }
 
         _settingsViewModel.SettingsApplied += OnSettingsApplied;
+        _settingsViewModel.GlassAppearanceChanged += OnGlassAppearanceChanged;
         I18n.LanguageChanged += OnLanguageChanged;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        PropertyChanged += OnWindowPropertyChanged;
         _desktopUpdates.ConfirmExitRequested += OnConfirmUpdateExitAsync;
         _desktopUpdates.ExitRequested += OnUpdateExitRequested;
 
@@ -76,6 +86,7 @@ public sealed partial class MainWindow : Window
         SelectNavigation("overview");
         UpdateConnectionText();
         UpdateThemeLabel();
+        ApplyCurrentGlassAppearance();
 
         Opened += OnOpened;
         Closing += OnWindowClosing;
@@ -87,7 +98,9 @@ public sealed partial class MainWindow : Window
         if (_initialized) return;
         _initialized = true;
         await _settingsViewModel.LoadAsync();
+        ApplyCurrentGlassAppearance();
         await _viewModel.InitializeAsync();
+        await CheckStartupWhatsChangedAsync();
     }
 
     private async void OnNavButtonClick(object? sender, RoutedEventArgs e)
@@ -181,6 +194,7 @@ public sealed partial class MainWindow : Window
         UpdateHeading();
         UpdateConnectionText();
         UpdateThemeLabel();
+        UpdateSidebarToggleCopy();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -264,6 +278,8 @@ public sealed partial class MainWindow : Window
 
     private void OnSettingsApplied(DesktopSettings settings)
     {
+        ApplySidebarCollapsed(settings.SidebarCollapsed);
+        ApplyGlassAppearance(settings.GlassBlurRadius, settings.GlassSurfaceOpacity);
         if (_trayIcon is null) return;
         try
         {
@@ -273,6 +289,177 @@ public sealed partial class MainWindow : Window
         {
             _viewModel.ErrorMessage = $"Could not update the system tray: {exception.Message}";
             _logService.Warning("Tray", exception.Message);
+        }
+    }
+
+    private void OnGlassAppearanceChanged(double blurRadius, double surfaceOpacity)
+    {
+        ApplyGlassAppearance(blurRadius, surfaceOpacity);
+    }
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == ActualTransparencyLevelProperty)
+            ApplyCurrentGlassAppearance();
+    }
+
+    private void ApplyCurrentGlassAppearance()
+    {
+        ApplyGlassAppearance(_settingsViewModel.GlassBlurRadius, _settingsViewModel.GlassSurfaceOpacity);
+    }
+
+    private void ApplyGlassAppearance(double blurRadius, double surfaceOpacity)
+    {
+        var clampedBlur = double.IsFinite(blurRadius)
+            ? Math.Clamp(blurRadius, DesktopSettings.MinGlassBlurRadius, DesktopSettings.MaxGlassBlurRadius)
+            : DesktopSettings.DefaultGlassBlurRadius;
+        _ambientBlurEffect.Radius = clampedBlur;
+        AmbientOrbsLayer.Effect = clampedBlur > 0.1 ? _ambientBlurEffect : null;
+
+        var acrylicActive = ActualTransparencyLevel == WindowTransparencyLevel.AcrylicBlur
+            || ActualTransparencyLevel == WindowTransparencyLevel.Blur;
+        if (Application.Current is App app)
+            app.ApplyGlassAppearance(clampedBlur, surfaceOpacity, acrylicActive);
+    }
+
+    private async void OnToggleSidebarClicked(object? sender, RoutedEventArgs e)
+    {
+        var next = !_sidebarCollapsed;
+        ApplySidebarCollapsed(next);
+        try
+        {
+            await _settingsViewModel.SetSidebarCollapsedAsync(next);
+        }
+        catch (Exception exception)
+        {
+            _logService.Warning("Desktop", $"Failed to persist sidebar state: {exception.Message}");
+        }
+    }
+
+    private void ApplySidebarCollapsed(bool collapsed)
+    {
+        _sidebarCollapsed = collapsed;
+        NavSidebar.Width = collapsed ? 72 : 250;
+
+        BrandTextPanel.IsVisible = !collapsed;
+        BrandHeaderGrid.ColumnSpacing = collapsed ? 0 : 12;
+        BrandHeaderGrid.HorizontalAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+        if (BrandHeaderGrid.ColumnDefinitions.Count >= 2)
+            BrandHeaderGrid.ColumnDefinitions[1].Width = collapsed ? new GridLength(0) : GridLength.Star;
+        BrandHeaderBorder.Padding = collapsed ? new Thickness(0, 12) : new Thickness(16, 12);
+
+        foreach (var header in PrimaryNavStack.Children.OfType<TextBlock>())
+            header.IsVisible = !collapsed;
+
+        foreach (var button in _navButtons.Append(SidebarCollapseButton))
+        {
+            button.HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            button.Padding = collapsed ? new Thickness(0, 7) : new Thickness(11, 6);
+            if (button.Content is StackPanel sp)
+            {
+                sp.HorizontalAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+                sp.Spacing = collapsed ? 0 : 10;
+                foreach (var label in sp.Children.OfType<TextBlock>())
+                    label.IsVisible = !collapsed;
+            }
+            else if (button.Content is Grid grid)
+            {
+                grid.HorizontalAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+                grid.ColumnSpacing = collapsed ? 0 : 10;
+                if (grid.ColumnDefinitions.Count >= 2)
+                    grid.ColumnDefinitions[1].Width = collapsed ? new GridLength(0) : GridLength.Star;
+                foreach (var label in grid.Children.OfType<TextBlock>())
+                    label.IsVisible = !collapsed;
+            }
+        }
+
+        UpdateSidebarToggleCopy();
+    }
+
+    private void UpdateSidebarToggleCopy()
+    {
+        var label = I18n.Text(_sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar");
+        SidebarCollapseText.Text = label;
+        SidebarCollapseIcon.Data = _sidebarCollapsed ? ExpandChevronGeometry : CollapseChevronGeometry;
+        ToolTip.SetTip(SidebarCollapseButton, label);
+    }
+
+    private async Task CheckStartupWhatsChangedAsync()
+    {
+        try
+        {
+            var currentVersion = _desktopUpdates.CurrentVersion;
+            if (!DesktopUpdateService.TryParseVersion(currentVersion, out _))
+                return;
+
+            var pending = await _desktopUpdates.TryReadPendingWhatsChangedAsync();
+            var settings = await _settingsStore.LoadAsync();
+
+            if (pending is not null)
+            {
+                var cmpPrev = DesktopUpdateService.CompareVersionStrings(currentVersion, pending.PreviousVersion);
+                if (cmpPrev > 0)
+                {
+                    IReadOnlyList<ReleaseChangelogEntry> entries = pending.Entries;
+                    if (entries.Count == 0 || DesktopUpdateService.CompareVersionStrings(currentVersion, pending.TargetVersion) != 0)
+                    {
+                        try
+                        {
+                            var fetched = await _desktopUpdates.FetchChangelogRangeAsync(pending.PreviousVersion, currentVersion);
+                            if (fetched.Count > 0) entries = fetched;
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+
+                    await WhatsChangedDialog.ShowAsync(
+                        this,
+                        I18n.Text("What's Changed"),
+                        pending.PreviousVersion,
+                        currentVersion,
+                        entries,
+                        new Uri($"https://github.com/{GitHubReleaseClient.DesktopRepository}/releases"));
+                    _desktopUpdates.ClearPendingWhatsChanged();
+                    await _settingsViewModel.RecordLastSeenAppVersionAsync(currentVersion);
+                    return;
+                }
+
+                _desktopUpdates.ClearPendingWhatsChanged();
+            }
+
+            if (!string.IsNullOrWhiteSpace(settings.LastSeenAppVersion)
+                && DesktopUpdateService.CompareVersionStrings(currentVersion, settings.LastSeenAppVersion) > 0)
+            {
+                IReadOnlyList<ReleaseChangelogEntry> entries = [];
+                try
+                {
+                    entries = await _desktopUpdates.FetchChangelogRangeAsync(settings.LastSeenAppVersion, currentVersion);
+                }
+                catch (Exception)
+                {
+                }
+
+                if (entries.Count > 0)
+                {
+                    await WhatsChangedDialog.ShowAsync(
+                        this,
+                        I18n.Text("What's Changed"),
+                        settings.LastSeenAppVersion,
+                        currentVersion,
+                        entries,
+                        new Uri($"https://github.com/{GitHubReleaseClient.DesktopRepository}/releases"));
+                }
+                await _settingsViewModel.RecordLastSeenAppVersionAsync(currentVersion);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(settings.LastSeenAppVersion))
+                await _settingsViewModel.RecordLastSeenAppVersionAsync(currentVersion);
+        }
+        catch (Exception exception)
+        {
+            _logService.Warning("Updates", $"Startup changelog check failed: {exception.Message}");
         }
     }
 
@@ -362,8 +549,10 @@ public sealed partial class MainWindow : Window
     private async void OnClosed(object? sender, EventArgs args)
     {
         _settingsViewModel.SettingsApplied -= OnSettingsApplied;
+        _settingsViewModel.GlassAppearanceChanged -= OnGlassAppearanceChanged;
         I18n.LanguageChanged -= OnLanguageChanged;
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        PropertyChanged -= OnWindowPropertyChanged;
         _desktopUpdates.ConfirmExitRequested -= OnConfirmUpdateExitAsync;
         _desktopUpdates.ExitRequested -= OnUpdateExitRequested;
         Closing -= OnWindowClosing;

@@ -8,7 +8,7 @@ namespace shitbotteam.ultra.desktop.ViewModels;
 public partial class SectionsViewModel
 {
     private static readonly string[] GameActions =
-        ["chat.send", "player.kick", "command.execute", "inventory.read", "tps.read", "permission.check", "placeholder.resolve"];
+        ["chat.send", "player.kick", "command.execute", "inventory.read", "tps.read", "permission.check", "placeholder.resolve", "password.reset", "password.change"];
 
     public static string ReadFieldValue(JsonObject? record, ConfigurationField field) => ReadPath(record, field.Path)?.ToString() ?? field.DefaultValue;
     public static bool ReadFieldChecked(JsonObject? record, ConfigurationField field) => bool.TryParse(ReadFieldValue(record, field), out var value) && value;
@@ -33,10 +33,10 @@ public partial class SectionsViewModel
         {
             if (!value.ContainsKey(name))
             {
-                if (name is "server_groups" or "database") continue;
+                if (name is "server_groups" or "database" or "password_reset") continue;
                 throw new InvalidDataException($"Missing required section: {name}.");
             }
-            if (name is "database" or "binding" or "rendering")
+            if (name is "database" or "binding" or "rendering" or "password_reset")
             {
                 if (value[name] is not JsonObject) throw new InvalidDataException(name + " must be a JSON object.");
             }
@@ -223,11 +223,26 @@ public partial class SectionsViewModel
         if (field.Kind == ConfigurationFieldKind.Flags && value is string flags
             && (!uint.TryParse(flags, NumberStyles.None, CultureInfo.InvariantCulture, out var mask) || mask == 0))
             throw new InvalidDataException("Select at least one event type; an explicit bitmask must be an unsigned 32-bit integer.");
+        if (field.Kind == ConfigurationFieldKind.Integer && value is string rawInt)
+        {
+            var trimmedInt = rawInt.Trim();
+            if (!string.IsNullOrEmpty(trimmedInt)
+                && !long.TryParse(trimmedInt, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+            {
+                throw new InvalidDataException("Enter a valid whole number for integer fields.");
+            }
+        }
         JsonNode? node = value switch
         {
             bool boolean => JsonValue.Create(boolean),
             string[] list => new JsonArray(list.Select(item => (JsonNode?)JsonValue.Create(item)).ToArray()),
-            string text when field.Kind is ConfigurationFieldKind.Integer or ConfigurationFieldKind.Flags && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) => JsonValue.Create(number),
+            string text when field.Kind == ConfigurationFieldKind.Integer =>
+                string.IsNullOrWhiteSpace(text)
+                    ? (long.TryParse(field.DefaultValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var defaultInt)
+                        ? JsonValue.Create(defaultInt)
+                        : null)
+                    : JsonValue.Create(long.Parse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture)),
+            string text when field.Kind == ConfigurationFieldKind.Flags && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) => JsonValue.Create(number),
             string text => JsonValue.Create(text),
             _ => throw new InvalidOperationException("Unsupported form value.")
         };
@@ -435,6 +450,42 @@ public partial class SectionsViewModel
                     I("concurrency", "Concurrent renders", "2"), I("queue_size", "Render queue size", "8"), I("timeout_seconds", "Render timeout (seconds)", "30"),
                     T("online_template", "Online players template"), T("profile_template", "Player profile template"),
                     T("inventory_template", "Inventory template"), T("performance_template", "Performance template")];
+            case "password_reset":
+                return [
+                    B("enabled", "Enable player password reset"),
+                    I("cooldown_seconds", "Cooldown (seconds)", "60"),
+                    I("temporary_password_length", "Temporary password length (8-32)", "12"),
+                    B("allow_custom_password", "Allow players to specify custom password", defaultValue: "true"),
+                    B("require_force_change", "Require password change on next login", defaultValue: "true"),
+                    new("delivery_mode", "Delivery mode", ConfigurationFieldKind.Choice, DefaultValue: "auto", Choices: [
+                        new("auto", "Auto (Private message / Email)"),
+                        new("private_message", "Bot private message"),
+                        new("email", "Recovery email (SMTP)"),
+                        new("both", "Both private message & email"),
+                        new("reply", "Chat reply (not recommended)"),
+                        new("admin", "Admin console only")]),
+                    new("execution_mode", "Execution mode", ConfigurationFieldKind.Choice, DefaultValue: "auto", Choices: [
+                        new("auto", "Auto (Bridge preferred)"),
+                        new("bridge", "Plugin bridge"),
+                        new("command", "Console command template")]),
+                    T("command_template", "Command template", "Used in command mode. Must contain {player} and {password} without leading slash.", "authme password {player} {password}"),
+                    T("target_node_id", "Target node ID (optional)", "Leave empty to auto-select a connected node in the network.", ""),
+                    B("smtp.enabled", "Enable SMTP email delivery"),
+                    T("smtp.host", "SMTP server host", placeholder: "smtp.qq.com"),
+                    I("smtp.port", "SMTP port", "465"),
+                    new("smtp.security", "SMTP security", ConfigurationFieldKind.Choice, DefaultValue: "ssl", Choices: [
+                        new("ssl", "SSL / TLS (465)"),
+                        new("starttls", "STARTTLS (587)"),
+                        new("none", "Plaintext (None)")]),
+                    T("smtp.username", "SMTP username", placeholder: "123456789@qq.com"),
+                    T("smtp.password", "SMTP password reference", "Use file:NAME or env:NAME (8+ chars for *.smtp / smtp.* secrets).", "file:password_reset.smtp"),
+                    T("smtp.from_address", "From email address", placeholder: "123456789@qq.com"),
+                    T("smtp.from_name", "From display name", placeholder: "ShitBotUltra"),
+                    T("smtp.recipient_domain", "Default recipient domain", "Fallback domain for numeric QQ IDs (e.g. qq.com).", "qq.com"),
+                    T("smtp.subject_template", "Email subject template (optional)", "Supports {player} placeholder. Leave empty for default.", "[ShitBotUltra] Password Reset"),
+                    T("smtp.body_template", "Email body template (optional)", "Supports {player}, {password}, {expire_hint_line} placeholders. Leave empty for default."),
+                    B("smtp.allow_insecure_remote", "Allow insecure remote SMTP")
+                ];
             default:
                 return [];
         }
@@ -443,6 +494,6 @@ public partial class SectionsViewModel
     private static ConfigurationChoice[] NamedChoices(string[] values) => values.Select(value => new ConfigurationChoice(value, value)).ToArray();
     private static ConfigurationField T(string path, string label, string hint = "", string placeholder = "") => new(path, label, Hint: hint, Placeholder: placeholder);
     private static ConfigurationField I(string path, string label, string defaultValue, string hint = "") => new(path, label, ConfigurationFieldKind.Integer, hint, defaultValue);
-    private static ConfigurationField B(string path, string label, string hint = "") => new(path, label, ConfigurationFieldKind.Boolean, hint);
+    private static ConfigurationField B(string path, string label, string hint = "", string defaultValue = "false") => new(path, label, ConfigurationFieldKind.Boolean, hint, defaultValue);
     private static ConfigurationField C(string path, string label, string[] choices, bool readOnly = false) => new(path, label, ConfigurationFieldKind.Choice, ReadOnly: readOnly, Choices: NamedChoices(choices));
 }

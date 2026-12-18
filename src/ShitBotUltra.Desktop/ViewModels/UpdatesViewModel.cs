@@ -13,7 +13,11 @@ public partial class UpdatesViewModel : ObservableObject
     private readonly DesktopUpdateService _desktopUpdates;
     private DesktopReleaseCandidate? _desktopCandidate;
     private DesktopStagedUpdate? _desktopStaged;
-    private JsonElement? _lastHostState;
+    private HostUpdateState? _lastHostState;
+    private IReadOnlyList<ReleaseChangelogEntry> _desktopChangelog = [];
+    private IReadOnlyList<ReleaseChangelogEntry> _hostChangelog = [];
+    private string _hostCurrentVersion = "";
+    private string _hostRepository = "";
     private long _session = -1;
     private bool _enabled;
     private bool _canInstall;
@@ -37,8 +41,10 @@ public partial class UpdatesViewModel : ObservableObject
     [ObservableProperty] private string desktopStage = "";
     [ObservableProperty] private double desktopProgress;
     [ObservableProperty] private bool desktopProgressIndeterminate;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] [NotifyPropertyChangedFor(nameof(CanViewDesktopChangelog))] [NotifyPropertyChangedFor(nameof(CanViewHostChangelog))] private bool isBusy;
     public bool CanEdit => !IsBusy;
+    public bool CanViewDesktopChangelog => !IsBusy;
+    public bool CanViewHostChangelog => !IsBusy && _api.IsAuthenticated;
     public bool HasDesktopTech => !string.IsNullOrWhiteSpace(DesktopTechnicalDetails);
     public bool HasHostTech => !string.IsNullOrWhiteSpace(HostTechnicalDetails);
     public string DesktopVersion => LocalizationService.Current.IsChinese
@@ -69,6 +75,8 @@ public partial class UpdatesViewModel : ObservableObject
         OnPropertyChanged(nameof(CanDownloadDesktop));
         OnPropertyChanged(nameof(CanInstallDesktop));
         OnPropertyChanged(nameof(CanCheckDesktop));
+        OnPropertyChanged(nameof(CanViewDesktopChangelog));
+        OnPropertyChanged(nameof(CanViewHostChangelog));
         OnPropertyChanged(nameof(HasStagedDesktop));
         OnPropertyChanged(nameof(StagedDesktopVersion));
     }
@@ -91,21 +99,110 @@ public partial class UpdatesViewModel : ObservableObject
         DesktopStage = "Checking Desktop release";
         _desktopCandidate = await _desktopUpdates.CheckAsync();
         var release = _desktopCandidate;
+        _desktopChangelog = release.Changelog is { Count: > 0 } items
+            ? items
+            : (string.IsNullOrWhiteSpace(release.Notes) && string.IsNullOrWhiteSpace(release.Version)
+                ? []
+                : [new ReleaseChangelogEntry(release.Version, release.Version, release.ReleaseUrl.AbsoluteUri, release.Notes, null)]);
         ApplyDesktopRelease(release);
-        DesktopReleaseNotes = release.Notes;
+        DesktopReleaseNotes = _desktopChangelog.Count > 0
+            ? DisplayFormatters.FormatCombinedChangelogNotes(_desktopChangelog)
+            : release.Notes;
         DesktopMessage = release.IsNewer ? "A newer Desktop package is available. Download and verify it before installing." : "This Desktop installation is already up to date.";
         DesktopStage = "Desktop release check completed";
         NotifyDesktopState();
     });
+
+    public async Task<(string? FromVersion, string? ToVersion, IReadOnlyList<ReleaseChangelogEntry> Entries, Uri? ReleasesUrl)> PrepareDesktopChangelogForDialogAsync()
+    {
+        if (IsBusy)
+            return (_desktopUpdates.CurrentVersion, _desktopCandidate?.Version, _desktopChangelog, _desktopCandidate?.ReleaseUrl);
+
+        IsBusy = true;
+        try
+        {
+            var current = _desktopUpdates.CurrentVersion;
+            if (_desktopCandidate is { IsNewer: true } candidate && _desktopChangelog.Count > 0)
+                return (current, candidate.Version, _desktopChangelog, candidate.ReleaseUrl);
+
+            DesktopProgressIndeterminate = true;
+            var target = _desktopCandidate?.Version ?? (DesktopUpdateService.TryParseVersion(current, out _) ? current : null);
+            var entries = await _desktopUpdates.FetchChangelogRangeAsync(
+                _desktopCandidate is { IsNewer: true } ? current : null,
+                target);
+            if (entries.Count == 0 && _desktopChangelog.Count > 0)
+                entries = _desktopChangelog;
+            else if (entries.Count > 0)
+            {
+                _desktopChangelog = entries;
+                DesktopReleaseNotes = DisplayFormatters.FormatCombinedChangelogNotes(entries);
+            }
+            var fallbackUrl = _desktopCandidate?.ReleaseUrl
+                ?? new Uri($"https://github.com/{GitHubReleaseClient.DesktopRepository}/releases");
+            return (_desktopCandidate is { IsNewer: true } ? current : null, target, entries, fallbackUrl);
+        }
+        finally
+        {
+            DesktopProgressIndeterminate = false;
+            IsBusy = false;
+        }
+    }
+
+    public async Task<(string? FromVersion, string? ToVersion, IReadOnlyList<ReleaseChangelogEntry> Entries, Uri? ReleasesUrl)> PrepareHostChangelogForDialogAsync()
+    {
+        if (!_api.IsAuthenticated)
+            throw new InvalidOperationException("Refresh update state for the current Core connection first.");
+
+        if (IsBusy)
+            return (_hostCurrentVersion, _version, _hostChangelog, null);
+
+        IsBusy = true;
+        try
+        {
+            IReadOnlyList<ReleaseChangelogEntry> entries = _hostChangelog;
+            var fromVer = _hostCurrentVersion;
+            var toVer = _version;
+            if (entries.Count == 0)
+            {
+                var useFrom = !string.IsNullOrWhiteSpace(fromVer) && !string.IsNullOrWhiteSpace(toVer)
+                    && !string.Equals(fromVer, toVer, StringComparison.OrdinalIgnoreCase)
+                    ? fromVer
+                    : null;
+                var resp = await _api.GetUpdateChangelogAsync(useFrom, string.IsNullOrWhiteSpace(toVer) ? fromVer : toVer);
+                if (resp.Items.Count == 0 && useFrom is not null)
+                    resp = await _api.GetUpdateChangelogAsync(null, string.IsNullOrWhiteSpace(toVer) ? fromVer : toVer);
+                entries = resp.Items;
+                if (entries.Count > 0)
+                {
+                    _hostChangelog = entries;
+                    ReleaseNotes = DisplayFormatters.FormatCombinedChangelogNotes(entries);
+                }
+                if (string.IsNullOrWhiteSpace(fromVer)) fromVer = resp.FromVersion;
+                if (string.IsNullOrWhiteSpace(toVer)) toVer = resp.ToVersion;
+            }
+            Uri? repoUrl = !string.IsNullOrWhiteSpace(_hostRepository) && _hostRepository.Contains('/')
+                ? new Uri($"https://github.com/{_hostRepository}/releases")
+                : null;
+            return (string.IsNullOrWhiteSpace(fromVer) ? null : fromVer, string.IsNullOrWhiteSpace(toVer) ? fromVer : toVer, entries, repoUrl);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     private void ApplyDesktopRelease(DesktopReleaseCandidate release)
     {
         var zh = LocalizationService.Current.IsChinese;
         var stateLabel = release.IsNewer ? (zh ? "发现新版本" : "Newer available") : (zh ? "已是最新" : "Up to date");
         var size = DisplayFormatters.FormatByteSize(release.Asset.Size);
-        DesktopReleaseDetails = zh
+        var multiHint = release.IsNewer && _desktopChangelog.Count > 1
+            ? (zh ? $"\n包含 {_desktopUpdates.CurrentVersion} → {release.Version} 共 {_desktopChangelog.Count} 个版本更新日志"
+                  : $"\nIncludes {_desktopChangelog.Count} release changelogs ({_desktopUpdates.CurrentVersion} → {release.Version})")
+            : "";
+        DesktopReleaseDetails = (zh
             ? $"最新版本：{release.Version}（{stateLabel}）\n安装包：{release.Asset.Name} · {size}"
-            : $"Latest: {release.Version} ({stateLabel})\nPackage: {release.Asset.Name} · {size}";
+            : $"Latest: {release.Version} ({stateLabel})\nPackage: {release.Asset.Name} · {size}") + multiHint;
         DesktopTechnicalDetails = $"{release.RuntimeIdentifier} · {release.Distribution}\nSHA-256: {release.Asset.Sha256}\n{release.ReleaseUrl}";
     }
 
@@ -177,8 +274,7 @@ public partial class UpdatesViewModel : ObservableObject
     private Task RefreshAsync() => RunAsync(async () =>
     {
         var session = _api.ConnectionVersion;
-        var state = await _api.ManagementRequestAsync(HttpMethod.Get, "api/v1/updates", session)
-            ?? throw new InvalidDataException("Core returned no update state.");
+        var state = await _api.GetHostUpdatesAsync(session);
         _session = session; Apply(state); Message = "Host update state refreshed.";
     });
 
@@ -186,8 +282,7 @@ public partial class UpdatesViewModel : ObservableObject
     {
         RequireSession();
         if (!_enabled || _locked) throw new InvalidOperationException("This host cannot check for updates in its current state.");
-        var state = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/updates/check", _session)
-            ?? throw new InvalidDataException("Core returned no update state.");
+        var state = await _api.CheckHostUpdatesAsync(_session);
         Apply(state); Message = "Host update check completed.";
     });
 
@@ -197,9 +292,7 @@ public partial class UpdatesViewModel : ObservableObject
         if (!_enabled || !_canInstall || !_available || _locked || string.IsNullOrWhiteSpace(_version)
             || _sha256.Length != 64 || !_sha256.All(char.IsAsciiHexDigit))
             throw new InvalidOperationException("The host has no installable release with a valid SHA-256. Refresh and check again.");
-        var state = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/updates/install", _session,
-            new UpdateInstallRequest(_version, _sha256))
-            ?? throw new InvalidDataException("Core returned no update state.");
+        var state = await _api.InstallHostUpdateAsync(_session, new UpdateInstallRequest(_version, _sha256));
         Apply(state);
         Message = "Host update request accepted. A handoff does not confirm installation; refresh or reconnect to check the result.";
     });
@@ -209,33 +302,29 @@ public partial class UpdatesViewModel : ObservableObject
         if (_session != _api.ConnectionVersion || !_api.IsAuthenticated)
             throw new InvalidOperationException("Refresh update state for the current Core connection first.");
     }
-    private static string Text(JsonElement value, string name) =>
-        value.TryGetProperty(name, out var property) && property.ValueKind != JsonValueKind.Null ? property.ToString() : "";
-    private static bool Bool(JsonElement value, string name) =>
-        value.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.True;
-    private void Apply(JsonElement state)
+
+    private void Apply(HostUpdateState state)
     {
-        _lastHostState = state.Clone();
-        _enabled = Bool(state, "enabled"); _canInstall = Bool(state, "can_install");
-        var phase = Text(state, "phase");
+        _lastHostState = state;
+        _enabled = state.Enabled; _canInstall = state.CanInstall;
+        _hostCurrentVersion = state.CurrentVersion ?? string.Empty;
+        _hostRepository = state.Repository ?? string.Empty;
+        var phase = state.Phase ?? string.Empty;
         _locked = phase is "checking" or "downloading" or "handing_off" or "handed_off";
         var zh = LocalizationService.Current.IsChinese;
         if (_enabled)
         {
             var hostParts = new List<string>
             {
-                (zh ? "当前版本：" : "Current version: ") + Text(state, "current_version"),
+                (zh ? "当前版本：" : "Current version: ") + _hostCurrentVersion,
                 (zh ? "状态：" : "Phase: ") + FormatPhase(phase, zh)
             };
-            var repo = Text(state, "repository");
-            if (!string.IsNullOrWhiteSpace(repo)) hostParts.Add((zh ? "仓库：" : "Repository: ") + repo);
-            var checkedAt = DisplayFormatters.FormatTimestamp(Text(state, "checked_at"));
+            if (!string.IsNullOrWhiteSpace(_hostRepository)) hostParts.Add((zh ? "仓库：" : "Repository: ") + _hostRepository);
+            var checkedAt = DisplayFormatters.FormatTimestamp(state.CheckedAt);
             if (checkedAt != "—") hostParts.Add((zh ? "上次检查：" : "Checked: ") + checkedAt);
-            var backup = Text(state, "backup");
-            if (!string.IsNullOrWhiteSpace(backup)) hostParts.Add((zh ? "备份：" : "Backup: ") + Path.GetFileName(backup));
-            var lastError = Text(state, "last_error");
+            if (!string.IsNullOrWhiteSpace(state.Backup)) hostParts.Add((zh ? "备份：" : "Backup: ") + Path.GetFileName(state.Backup));
             var hostLines = new List<string> { string.Join(" · ", hostParts) };
-            if (!string.IsNullOrWhiteSpace(lastError)) hostLines.Add((zh ? "最近错误：" : "Last error: ") + lastError);
+            if (!string.IsNullOrWhiteSpace(state.LastError)) hostLines.Add((zh ? "最近错误：" : "Last error: ") + state.LastError);
             HostStatus = string.Join("\n", hostLines);
         }
         else
@@ -243,21 +332,30 @@ public partial class UpdatesViewModel : ObservableObject
             HostStatus = "This Core host has not registered an updater. Manage its installation through its own host.";
         }
 
-        _available = false; _version = ""; _sha256 = ""; ReleaseNotes = ""; HostTechnicalDetails = "";
-        if (state.TryGetProperty("release", out var release) && release.ValueKind == JsonValueKind.Object)
+        _available = false; _version = ""; _sha256 = ""; _hostChangelog = []; ReleaseNotes = ""; HostTechnicalDetails = "";
+        if (state.Release is { } release)
         {
-            _version = Text(release, "version"); _sha256 = Text(release, "sha256"); _available = Bool(release, "available");
-            var sizeBytes = release.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number ? sz.GetInt64() : 0;
-            var sizeText = DisplayFormatters.FormatByteSize(sizeBytes);
+            _version = release.Version ?? string.Empty;
+            _sha256 = release.Sha256 ?? string.Empty;
+            _available = release.Available;
+            _hostChangelog = release.Changelog ?? [];
+            var sizeText = DisplayFormatters.FormatByteSize(release.Size);
             var availText = _available ? (zh ? "可安装更新" : "Update available") : (zh ? "已是最新" : "Up to date");
-            ReleaseDetails = zh
-                ? $"候选版本：{_version}（{availText}）\n更新包：{Text(release, "asset_name")} · {sizeText}"
-                : $"Candidate: {_version} ({availText})\nAsset: {Text(release, "asset_name")} · {sizeText}";
-            HostTechnicalDetails = $"SHA-256: {_sha256}\n{Text(release, "url")}";
-            ReleaseNotes = Text(release, "notes");
+            var multiHostHint = _hostChangelog.Count > 1
+                ? (zh ? $"\n包含 {_hostCurrentVersion} → {_version} 共 {_hostChangelog.Count} 个版本更新日志"
+                      : $"\nIncludes {_hostChangelog.Count} release changelogs ({_hostCurrentVersion} → {_version})")
+                : "";
+            ReleaseDetails = (zh
+                ? $"候选版本：{_version}（{availText}）\n更新包：{release.AssetName} · {sizeText}"
+                : $"Candidate: {_version} ({availText})\nAsset: {release.AssetName} · {sizeText}") + multiHostHint;
+            HostTechnicalDetails = $"SHA-256: {_sha256}\n{release.Url}";
+            ReleaseNotes = _hostChangelog.Count > 0
+                ? DisplayFormatters.FormatCombinedChangelogNotes(_hostChangelog)
+                : (release.Notes ?? string.Empty);
         }
         else ReleaseDetails = LocalizationService.Current.Text("No candidate release reported by the host.");
         OnPropertyChanged(nameof(CandidateVersion));
+        OnPropertyChanged(nameof(CanViewHostChangelog));
     }
 
     private static string FormatPhase(string phase, bool zh) => phase switch

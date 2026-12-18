@@ -15,6 +15,7 @@ public sealed partial class SettingsPage : UserControl, IDraftPage
 
     private bool _syncingLanguage;
     private bool _syncingPassword;
+    private bool _syncingNetworkMode;
 
     public SettingsPage(SettingsViewModel viewModel)
     {
@@ -26,13 +27,16 @@ public sealed partial class SettingsPage : UserControl, IDraftPage
         Unloaded += OnUnloaded;
     }
 
-    private void OnLoaded(object? sender, RoutedEventArgs e)
+    private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         I18n.LanguageChanged += SyncStatusText;
         SyncPasswordBox();
         SyncLanguagePicker();
+        SyncNetworkModePicker();
         SyncStatusText();
+        if (ViewModel.CanManageNetworkAccess && !ViewModel.HasNetworkAccessLoaded)
+            await ViewModel.RefreshNetworkAccessAsync();
     }
 
     private void OnUnloaded(object? sender, RoutedEventArgs e)
@@ -43,15 +47,94 @@ public sealed partial class SettingsPage : UserControl, IDraftPage
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(SettingsViewModel.StatusMessage))
+        if (string.IsNullOrEmpty(e.PropertyName)
+            || e.PropertyName is nameof(SettingsViewModel.StatusMessage)
+                or nameof(SettingsViewModel.NetworkAccessStatus)
+                or nameof(SettingsViewModel.NetworkAccessWarning))
+        {
             SyncStatusText();
+        }
         if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(SettingsViewModel.Language))
             SyncLanguagePicker();
         if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(SettingsViewModel.TokenInput))
             SyncPasswordBox();
+        if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(SettingsViewModel.NetworkMode))
+            SyncNetworkModePicker();
     }
 
-    private void SyncStatusText() => StatusBannerText.Text = I18n.Text(ViewModel.StatusMessage);
+    private void SyncStatusText()
+    {
+        StatusBannerText.Text = I18n.Text(ViewModel.StatusMessage);
+        NetworkAccessStatusText.Text = I18n.Text(ViewModel.NetworkAccessStatus);
+        NetworkAccessWarningText.Text = I18n.Text(ViewModel.NetworkAccessWarning);
+    }
+
+    private void SyncNetworkModePicker()
+    {
+        _syncingNetworkMode = true;
+        try
+        {
+            foreach (var obj in NetworkModePicker.Items)
+            {
+                if (obj is ComboBoxItem item && string.Equals(item.Tag as string, ViewModel.NetworkMode, StringComparison.Ordinal))
+                {
+                    NetworkModePicker.SelectedItem = item;
+                    return;
+                }
+            }
+            if (NetworkModePicker.Items.Count > 0) NetworkModePicker.SelectedIndex = 0;
+        }
+        finally
+        {
+            _syncingNetworkMode = false;
+        }
+    }
+
+    private async Task<bool> EnsureCustomAdminTokenForRemoteAsync()
+    {
+        if (await ViewModel.CheckHasCustomAdminTokenAsync())
+            return true;
+
+        var updated = await AdminTokenDialog.ShowAsync(
+            ModalDialog.RequireOwner(),
+            ViewModel.Main,
+            I18n.Text("Opening LAN or Public network access requires setting a custom non-default Admin Token first. Please enter or generate a secure token before continuing."));
+        if (string.IsNullOrWhiteSpace(updated) || !await ViewModel.CheckHasCustomAdminTokenAsync())
+        {
+            ViewModel.RevertNetworkModeToLoopback(
+                I18n.Text("Cannot enable LAN or Public access without a custom non-default admin token. Reverted to Localhost (127.0.0.1)."));
+            SyncNetworkModePicker();
+            return false;
+        }
+        ViewModel.MarkCustomTokenConfigured();
+        return true;
+    }
+
+    private async void OnNetworkModeChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingNetworkMode || NetworkModePicker.SelectedItem is not ComboBoxItem { Tag: string mode })
+            return;
+
+        if (mode is "lan" or "public" && ViewModel.CanManageNetworkAccess && !await EnsureCustomAdminTokenForRemoteAsync())
+            return;
+
+        ViewModel.ApplyNetworkModeSelection(mode);
+    }
+
+    private async void OnApplyNetworkAccessClicked(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel.NetworkMode is "lan" or "public" && !await EnsureCustomAdminTokenForRemoteAsync())
+            return;
+
+        try
+        {
+            await ViewModel.ApplyNetworkAccessAsync();
+        }
+        catch (Exception)
+        {
+            // ViewModel already populated NetworkAccessWarning & StatusMessage.
+        }
+    }
 
     private void SyncPasswordBox()
     {
@@ -124,6 +207,7 @@ public sealed partial class SettingsPage : UserControl, IDraftPage
         var updated = await AdminTokenDialog.ShowAsync(ModalDialog.RequireOwner(), ViewModel.Main);
         if (!string.IsNullOrEmpty(updated))
         {
+            ViewModel.MarkCustomTokenConfigured();
             ViewModel.StatusMessage = I18n.IsChinese
                 ? $"管理 Token 已更新（请妥善保存）：{updated}"
                 : $"Admin token updated (save a copy): {updated}";

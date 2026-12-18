@@ -12,6 +12,8 @@ namespace shitbotteam.ultra.desktop.Services;
 
 public sealed partial class CoreApiClient
 {
+    public const string ClientHeaderName = "X-SBU-Client";
+    public const string ClientHeaderValue = "sbu-desktop";
     private static readonly JsonSerializerOptions JsonOptions = CoreJsonContext.Default.Options;
 
     private readonly HttpClient _httpClient;
@@ -19,6 +21,7 @@ public sealed partial class CoreApiClient
     private readonly SemaphoreSlim _tokenRefreshLock = new(1, 1);
     private Uri? _endpoint;
     private string? _adminToken;
+    private bool _sessionAuthorized;
     private bool _allowLocalTokenReload;
     private long _connectionVersion;
     private CancellationTokenSource _sessionCancellation = new();
@@ -53,23 +56,32 @@ public sealed partial class CoreApiClient
         {
             lock (_connectionLock)
             {
-                return _endpoint is not null && !string.IsNullOrEmpty(_adminToken);
+                return _sessionAuthorized && _endpoint is not null
+                    && (_endpoint.IsLoopback || !string.IsNullOrEmpty(_adminToken));
             }
         }
     }
 
-    public void Configure(Uri endpoint, string adminToken, bool allowLocalTokenReload = false)
+    public void Configure(Uri endpoint, string? adminToken, bool allowLocalTokenReload = false)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         var normalizedEndpoint = CoreEndpoint.Parse(endpoint.AbsoluteUri);
-        var normalizedToken = adminToken.Trim();
-        var tokenBytes = Encoding.UTF8.GetByteCount(normalizedToken);
-        if (tokenBytes is < 8 or > 4096
-            || normalizedToken.Contains('\r')
-            || normalizedToken.Contains('\n')
-            || normalizedToken.Contains('\0'))
+        var normalizedToken = string.IsNullOrWhiteSpace(adminToken) ? null : adminToken.Trim();
+        if (normalizedToken is null)
         {
-            throw new ArgumentException("The admin token must contain 8-4096 UTF-8 bytes and no control separators.", nameof(adminToken));
+            if (!normalizedEndpoint.IsLoopback)
+                throw new ArgumentException("An admin token is required.", nameof(adminToken));
+        }
+        else
+        {
+            var tokenBytes = Encoding.UTF8.GetByteCount(normalizedToken);
+            if (tokenBytes is < 8 or > 4096
+                || normalizedToken.Contains('\r')
+                || normalizedToken.Contains('\n')
+                || normalizedToken.Contains('\0'))
+            {
+                throw new ArgumentException("The admin token must contain 8-4096 UTF-8 bytes and no control separators.", nameof(adminToken));
+            }
         }
 
         CancellationTokenSource previous;
@@ -79,6 +91,7 @@ public sealed partial class CoreApiClient
             _sessionCancellation = new CancellationTokenSource();
             _endpoint = normalizedEndpoint;
             _adminToken = normalizedToken;
+            _sessionAuthorized = true;
             _allowLocalTokenReload = allowLocalTokenReload && normalizedEndpoint.IsLoopback;
             _connectionVersion++;
         }
@@ -94,6 +107,7 @@ public sealed partial class CoreApiClient
             previous = _sessionCancellation;
             _sessionCancellation = new CancellationTokenSource();
             _adminToken = null;
+            _sessionAuthorized = false;
             _allowLocalTokenReload = false;
             _connectionVersion++;
         }
@@ -171,6 +185,7 @@ public sealed partial class CoreApiClient
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
             new Uri(normalizedEndpoint, "api/v1/status"));
+        request.Headers.TryAddWithoutValidation(ClientHeaderName, ClientHeaderValue);
         try
         {
             using var response = await _httpClient.SendAsync(
@@ -300,13 +315,22 @@ public sealed partial class CoreApiClient
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            string token;
+            Uri endpoint;
+            string? token;
             lock (_connectionLock)
             {
-                token = _adminToken ?? throw new InvalidOperationException("An admin token is required.");
+                if (!_sessionAuthorized || _endpoint is null)
+                    throw new InvalidOperationException("Connect to a Core instance first.");
+                endpoint = _endpoint;
+                token = _adminToken;
             }
+            if (!endpoint.IsLoopback && string.IsNullOrEmpty(token))
+                throw new InvalidOperationException("An admin token is required.");
+
             var socket = new ClientWebSocket();
-            socket.Options.SetRequestHeader("Authorization", $"Bearer {token}");
+            socket.Options.SetRequestHeader(ClientHeaderName, ClientHeaderValue);
+            if (!string.IsNullOrEmpty(token))
+                socket.Options.SetRequestHeader("Authorization", $"Bearer {token}");
             socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
             socket.Options.CollectHttpResponseDetails = true;
 
@@ -320,7 +344,7 @@ public sealed partial class CoreApiClient
             catch (WebSocketException) when (socket.HttpStatusCode == HttpStatusCode.Unauthorized && attempt == 0)
             {
                 socket.Dispose();
-                if (!await TryRefreshLoopbackTokenAsync(token, cancellationToken))
+                if (!await TryRefreshLoopbackTokenAsync(token ?? string.Empty, cancellationToken))
                     throw new CoreApiException(HttpStatusCode.Unauthorized, "UNAUTHORIZED", "Core authentication rejected.");
             }
             catch (WebSocketException) when (socket.HttpStatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -352,9 +376,11 @@ public sealed partial class CoreApiClient
         CancellationTokenSource session;
         lock (_connectionLock)
         {
-            var endpoint = _endpoint ?? throw new InvalidOperationException("Connect to a Core instance first.");
-            _ = _adminToken ?? throw new InvalidOperationException("An admin token is required.");
-            wsUri = CoreEndpoint.BuildWebSocketUri(endpoint, lastEventId);
+            if (!_sessionAuthorized || _endpoint is null)
+                throw new InvalidOperationException("Connect to a Core instance first.");
+            if (!_endpoint.IsLoopback && string.IsNullOrEmpty(_adminToken))
+                throw new InvalidOperationException("An admin token is required.");
+            wsUri = CoreEndpoint.BuildWebSocketUri(_endpoint, lastEventId);
             session = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
         }
 
@@ -690,16 +716,22 @@ public sealed partial class CoreApiClient
     private HttpRequestMessage CreateRequest(HttpMethod method, string path, object? body, string? ifMatch, out string usedToken)
     {
         Uri endpoint;
-        string token;
+        string? token;
         lock (_connectionLock)
         {
-            endpoint = _endpoint ?? throw new InvalidOperationException("Connect to a Core instance first.");
-            token = _adminToken ?? throw new InvalidOperationException("An admin token is required.");
+            if (!_sessionAuthorized || _endpoint is null)
+                throw new InvalidOperationException("Connect to a Core instance first.");
+            endpoint = _endpoint;
+            token = _adminToken;
         }
-        usedToken = token;
+        if (!endpoint.IsLoopback && string.IsNullOrEmpty(token))
+            throw new InvalidOperationException("An admin token is required.");
+        usedToken = token ?? string.Empty;
 
         var request = new HttpRequestMessage(method, new Uri(endpoint, path));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.TryAddWithoutValidation(ClientHeaderName, ClientHeaderValue);
+        if (!string.IsNullOrEmpty(token))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         if (!string.IsNullOrWhiteSpace(ifMatch))
         {
@@ -776,4 +808,161 @@ public sealed partial class CoreApiClient
 
     public Task<DatabaseTestResult> TestDatabaseConnectionAsync(DatabaseConfigPayload body, CancellationToken cancellationToken = default) =>
         SendJsonAsync<DatabaseTestResult>(HttpMethod.Post, "api/v1/database/test", body, null, cancellationToken);
+
+    public async Task<NetworkAccessSnapshot> GetNetworkAccessAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendAsync(HttpMethod.Get, "api/v1/http/network-access", null, null, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var state = await response.Content.ReadFromJsonAsync(
+            CoreJsonContext.Default.NetworkAccessState,
+            cancellationToken) ?? throw new InvalidDataException("Core returned an empty network access state.");
+        var etag = response.Headers.ETag?.ToString() ?? string.Empty;
+        return new NetworkAccessSnapshot(state, etag);
+    }
+
+    public async Task<NetworkAccessSnapshot> UpdateNetworkAccessAsync(
+        NetworkAccessUpdateRequest body,
+        string? etag = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        Uri? endpoint;
+        bool allowReload;
+        lock (_connectionLock)
+        {
+            endpoint = _endpoint;
+            allowReload = _allowLocalTokenReload;
+        }
+        using var response = await SendAsync(
+            HttpMethod.Put,
+            "api/v1/http/network-access",
+            body,
+            string.IsNullOrWhiteSpace(etag) ? null : etag,
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var state = await response.Content.ReadFromJsonAsync(
+            CoreJsonContext.Default.NetworkAccessState,
+            cancellationToken) ?? throw new InvalidDataException("Core returned an empty network access state.");
+        if (!string.IsNullOrWhiteSpace(body.NewToken) && endpoint is not null)
+            Configure(endpoint, body.NewToken.Trim(), allowReload);
+        var nextEtag = response.Headers.ETag?.ToString() ?? string.Empty;
+        return new NetworkAccessSnapshot(state, nextEtag);
+    }
+
+    public Task<CoreChangelogResponse> GetUpdateChangelogAsync(
+        string? fromVersion = null,
+        string? toVersion = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new List<string>(2);
+        if (!string.IsNullOrWhiteSpace(fromVersion))
+            query.Add("from=" + Uri.EscapeDataString(fromVersion.Trim()));
+        if (!string.IsNullOrWhiteSpace(toVersion))
+            query.Add("to=" + Uri.EscapeDataString(toVersion.Trim()));
+        var path = query.Count == 0
+            ? "api/v1/updates/changelog"
+            : "api/v1/updates/changelog?" + string.Join("&", query);
+        return SendJsonAsync<CoreChangelogResponse>(HttpMethod.Get, path, null, null, cancellationToken);
+    }
+
+    public async Task<HostUpdateState> GetHostUpdatesAsync(long session, CancellationToken cancellationToken = default)
+    {
+        var json = await ManagementRequestAsync(HttpMethod.Get, "api/v1/updates", session, cancellationToken: cancellationToken)
+            ?? throw new InvalidDataException("Core returned no update state.");
+        return json.Deserialize(CoreJsonContext.Default.HostUpdateState)
+            ?? throw new InvalidDataException("Core returned no update state.");
+    }
+
+    public async Task<HostUpdateState> CheckHostUpdatesAsync(long session, CancellationToken cancellationToken = default)
+    {
+        var json = await ManagementRequestAsync(HttpMethod.Post, "api/v1/updates/check", session, cancellationToken: cancellationToken)
+            ?? throw new InvalidDataException("Core returned no update state.");
+        return json.Deserialize(CoreJsonContext.Default.HostUpdateState)
+            ?? throw new InvalidDataException("Core returned no update state.");
+    }
+
+    public async Task<HostUpdateState> InstallHostUpdateAsync(long session, UpdateInstallRequest body, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var json = await ManagementRequestAsync(HttpMethod.Post, "api/v1/updates/install", session, body, cancellationToken: cancellationToken)
+            ?? throw new InvalidDataException("Core returned no update state.");
+        return json.Deserialize(CoreJsonContext.Default.HostUpdateState)
+            ?? throw new InvalidDataException("Core returned no update state.");
+    }
+
+    public Task<PasswordResetListResponse> ListPasswordResetsAsync(
+        string? networkId = null,
+        string? playerName = null,
+        int limit = 100,
+        int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new List<string>(4) { $"limit={limit}", $"offset={offset}" };
+        if (!string.IsNullOrWhiteSpace(networkId))
+            query.Add("network_id=" + Uri.EscapeDataString(networkId.Trim()));
+        if (!string.IsNullOrWhiteSpace(playerName))
+            query.Add("player_name=" + Uri.EscapeDataString(playerName.Trim()));
+        return SendJsonAsync<PasswordResetListResponse>(
+            HttpMethod.Get,
+            "api/v1/password-resets?" + string.Join("&", query),
+            null,
+            null,
+            cancellationToken);
+    }
+
+    public Task<PasswordResetOutcome> TriggerPasswordResetAsync(
+        PasswordResetTriggerRequest body,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return SendJsonAsync<PasswordResetOutcome>(
+            HttpMethod.Post,
+            "api/v1/password-resets",
+            body,
+            null,
+            cancellationToken);
+    }
+
+    public Task<PasswordResetTestSmtpResult> TestPasswordResetSmtpAsync(
+        PasswordResetTestSmtpRequest body,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return SendJsonAsync<PasswordResetTestSmtpResult>(
+            HttpMethod.Post,
+            "api/v1/password-resets/test-smtp",
+            body,
+            null,
+            cancellationToken);
+    }
+
+    public Task<PasswordResetEmailsResponse> ListPasswordResetEmailsAsync(
+        string? networkId = null,
+        int limit = 100,
+        int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new List<string>(3) { $"limit={limit}", $"offset={offset}" };
+        if (!string.IsNullOrWhiteSpace(networkId))
+            query.Add("network_id=" + Uri.EscapeDataString(networkId.Trim()));
+        return SendJsonAsync<PasswordResetEmailsResponse>(
+            HttpMethod.Get,
+            "api/v1/password-resets/emails?" + string.Join("&", query),
+            null,
+            null,
+            cancellationToken);
+    }
+
+    public Task<SetPlayerRecoveryEmailResult> SetPasswordResetEmailAsync(
+        SetPlayerRecoveryEmailRequest body,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return SendJsonAsync<SetPlayerRecoveryEmailResult>(
+            HttpMethod.Put,
+            "api/v1/password-resets/emails",
+            body,
+            null,
+            cancellationToken);
+    }
 }

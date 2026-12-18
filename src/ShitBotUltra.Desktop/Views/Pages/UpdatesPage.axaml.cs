@@ -60,6 +60,44 @@ public sealed partial class UpdatesPage : UserControl, IDraftPage
 
     private async void OnCheck(object? sender, RoutedEventArgs e) => await ViewModel.CheckAsync();
 
+    private async void OnViewDesktopWhatsChanged(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var (fromVer, toVer, entries, url) = await ViewModel.PrepareDesktopChangelogForDialogAsync();
+            await WhatsChangedDialog.ShowAsync(
+                ModalDialog.RequireOwner(),
+                I18n.Text("Desktop What's Changed"),
+                fromVer,
+                toVer,
+                entries,
+                url);
+        }
+        catch (Exception ex)
+        {
+            ViewModel.DesktopMessage = ex.Message;
+        }
+    }
+
+    private async void OnViewHostWhatsChanged(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var (fromVer, toVer, entries, url) = await ViewModel.PrepareHostChangelogForDialogAsync();
+            await WhatsChangedDialog.ShowAsync(
+                ModalDialog.RequireOwner(),
+                I18n.Text("Core Host What's Changed"),
+                fromVer,
+                toVer,
+                entries,
+                url);
+        }
+        catch (Exception ex)
+        {
+            ViewModel.Message = ex.Message;
+        }
+    }
+
     private async void OnInstall(object? sender, RoutedEventArgs e)
     {
         if (await ModalDialog.ShowConfirmAsync(

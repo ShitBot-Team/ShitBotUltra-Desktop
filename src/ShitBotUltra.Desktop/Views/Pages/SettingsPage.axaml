@@ -98,6 +98,142 @@
                 </StackPanel>
             </Border>
 
+            <!-- Frosted Glass & Blur Intensity Card -->
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="16">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="{loc:Tr 'Glass &amp; Blur'}" Classes="ultra-section-title" />
+                        <TextBlock
+                            Text="{loc:Tr 'Adjust frosted glass blur radius and surface opacity with immediate live preview. Falls back cleanly on older Windows software rendering.'}"
+                            Classes="ultra-muted" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
+                        <Border Classes="ultra-subcard">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{loc:Tr 'Blur radius'}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding GlassBlurRadiusText}" Classes="ultra-mono" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                </Grid>
+                                <Slider
+                                    Minimum="0"
+                                    Maximum="40"
+                                    TickFrequency="1"
+                                    IsSnapToTickEnabled="True"
+                                    Value="{Binding GlassBlurRadius, Mode=TwoWay}" />
+                                <TextBlock Text="{loc:Tr 'Controls ambient luminous orb diffusion (0 to 40 px).'}" Classes="ultra-muted" FontSize="11" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="1" Classes="ultra-subcard">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{loc:Tr 'Glass surface opacity'}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding GlassSurfaceOpacityText}" Classes="ultra-mono" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                </Grid>
+                                <Slider
+                                    Minimum="0.45"
+                                    Maximum="0.95"
+                                    TickFrequency="0.01"
+                                    Value="{Binding GlassSurfaceOpacity, Mode=TwoWay}" />
+                                <TextBlock Text="{loc:Tr 'Controls translucent card and sidebar frost density (45% to 95%).'}" Classes="ultra-muted" FontSize="11" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Save preferences'}" Command="{Binding SaveCommand}" Classes="ultra-primary" />
+                        <Button Content="{loc:Tr 'Reset glass defaults'}" Command="{Binding ResetGlassDefaultsCommand}" Classes="ultra-secondary" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Network Access & LAN/Public Binding Card -->
+            <Border Classes="ultra-card" IsEnabled="{Binding CanManageNetworkAccess}">
+                <StackPanel Spacing="16">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="{loc:Tr 'Network Access'}" Classes="ultra-section-title" />
+                            <TextBlock
+                                Text="{loc:Tr 'Control whether Core listens only on localhost or accepts LAN / Public connections. Opening LAN or Public access requires a custom non-default Admin Token.'}"
+                                Classes="ultra-muted" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="{loc:Tr 'Refresh'}"
+                            Command="{Binding RefreshNetworkAccessCommand}"
+                            Classes="ultra-secondary"
+                            VerticalAlignment="Top" />
+                    </Grid>
+
+                    <Border Classes="ultra-subcard">
+                        <TextBlock x:Name="NetworkAccessStatusText" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </Border>
+
+                    <Border
+                        IsVisible="{Binding HasNetworkWarning}"
+                        Background="{DynamicResource UltraWarningSoftBrush}"
+                        BorderBrush="{DynamicResource UltraWarningBrush}"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        Padding="14,10">
+                        <TextBlock
+                            x:Name="NetworkAccessWarningText"
+                            Foreground="{DynamicResource UltraWarningBrush}"
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            TextWrapping="Wrap" />
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Access mode'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                x:Name="NetworkModePicker"
+                                SelectionChanged="OnNetworkModeChanged"
+                                HorizontalAlignment="Stretch">
+                                <ComboBoxItem Tag="loopback" Content="{loc:Tr 'Only Localhost (127.0.0.1)'}" />
+                                <ComboBoxItem Tag="lan" Content="{loc:Tr 'LAN (0.0.0.0)'}" />
+                                <ComboBoxItem Tag="public" Content="{loc:Tr 'Public (0.0.0.0)'}" />
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Listen address (IP:port)'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding NetworkListen, Mode=TwoWay}" Watermark="127.0.0.1:17880" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="{loc:Tr 'Allowed Host headers (allowed_hosts)'}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBox
+                            Text="{Binding AllowedHostsText, Mode=TwoWay}"
+                            Watermark="{loc:Tr 'Comma-separated Host:port entries (leave blank in LAN mode to auto-detect LAN IPs)'}" />
+                        <TextBlock
+                            Text="{loc:Tr 'Core rejects requests whose Host header is not listed in allowed_hosts when listening beyond localhost.'}"
+                            Classes="ultra-muted"
+                            FontSize="11" />
+                    </StackPanel>
+
+                    <ToggleSwitch
+                        Content="{loc:Tr 'Allow remote HTTP without TLS (allow_insecure_remote)'}"
+                        OnContent=""
+                        OffContent=""
+                        IsChecked="{Binding AllowInsecureRemote, Mode=TwoWay}" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            Content="{loc:Tr 'Apply network access'}"
+                            Click="OnApplyNetworkAccessClicked"
+                            Classes="ultra-primary" />
+                        <Button
+                            Content="{loc:Tr 'Change Core admin token'}"
+                            Click="OnChangeAdminTokenClicked"
+                            Classes="ultra-secondary" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <Border Classes="ultra-card">
                 <StackPanel Spacing="12">
                     <TextBlock Text="{loc:Tr 'Your Core data'}" Classes="ultra-section-title" />

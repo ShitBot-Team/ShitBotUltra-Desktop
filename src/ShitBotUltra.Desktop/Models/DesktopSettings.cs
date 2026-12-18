@@ -4,15 +4,15 @@ public sealed record DesktopSettings
 {
     public const int DefaultCorePort = 17880;
 
-    public int CorePort { get; init; } = DefaultCorePort;
+    public int CorePort { get; set; } = DefaultCorePort;
 
-    public string CoreEndpoint { get; init; } = "http://127.0.0.1:17880/";
+    public string CoreEndpoint { get; set; } = "http://127.0.0.1:17880/";
 
-    public string CliExecutablePath { get; init; } = DesktopPaths.BundledCoreHostPath;
+    public string CliExecutablePath { get; set; } = DesktopPaths.BundledCoreHostPath;
 
     public const string DefaultCliArguments = "serve";
 
-    public string CliArguments { get; init; } = DefaultCliArguments;
+    public string CliArguments { get; set; } = DefaultCliArguments;
 
     public int EffectivePort(int? cliPortOverride = null)
     {
@@ -24,21 +24,47 @@ public sealed record DesktopSettings
     }
 
     // Fresh installs start and sign in to the bundled local host; persisted preferences win.
-    public bool StartCoreOnLaunch { get; init; } = true;
+    public bool StartCoreOnLaunch { get; set; } = true;
 
-    public bool MinimizeToTrayOnClose { get; init; }
+    public bool MinimizeToTrayOnClose { get; set; }
 
     // Old settings files omit this field and follow the Windows UI language.
-    public string Language { get; init; } = "system";
+    public string Language { get; set; } = "system";
 
     // Dashboard resource telemetry module visibility & per-server hiding.
-    public bool ShowHostTelemetry { get; init; } = true;
+    public bool ShowHostTelemetry { get; set; } = true;
 
-    public bool ShowServerTelemetry { get; init; } = true;
+    public bool ShowServerTelemetry { get; set; } = true;
 
-    public bool TelemetryAutoRefresh { get; init; } = true;
+    public bool TelemetryAutoRefresh { get; set; } = true;
 
-    public string[] HiddenTelemetryNodes { get; init; } = [];
+    public const double DefaultGlassBlurRadius = 18d;
+    public const double MinGlassBlurRadius = 0d;
+    public const double MaxGlassBlurRadius = 40d;
+    public const double DefaultGlassSurfaceOpacity = 0.78d;
+    public const double MinGlassSurfaceOpacity = 0.45d;
+    public const double MaxGlassSurfaceOpacity = 0.95d;
+
+    public string[] HiddenTelemetryNodes { get; set; } = [];
+
+    public double GlassBlurRadius { get; set; } = DefaultGlassBlurRadius;
+
+    public double GlassSurfaceOpacity { get; set; } = DefaultGlassSurfaceOpacity;
+
+    public bool SidebarCollapsed { get; set; }
+
+    public string? LastSeenAppVersion { get; set; }
+
+    public DesktopSettings NormalizeAppearance() => this with
+    {
+        GlassBlurRadius = double.IsFinite(GlassBlurRadius)
+            ? Math.Clamp(GlassBlurRadius, MinGlassBlurRadius, MaxGlassBlurRadius)
+            : DefaultGlassBlurRadius,
+        GlassSurfaceOpacity = double.IsFinite(GlassSurfaceOpacity)
+            ? Math.Clamp(GlassSurfaceOpacity, MinGlassSurfaceOpacity, MaxGlassSurfaceOpacity)
+            : DefaultGlassSurfaceOpacity,
+        HiddenTelemetryNodes = HiddenTelemetryNodes ?? []
+    };
 }
 
 public static class DesktopPaths

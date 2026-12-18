@@ -10,6 +10,8 @@ public partial class SettingsViewModel : ObservableObject
 {
     private readonly DesktopSettingsStore _settingsStore;
     private readonly MainViewModel _mainViewModel;
+    private readonly CoreApiClient _apiClient;
+    private DesktopSettings _savedSettings = new();
     private int _savedCorePort = DesktopSettings.DefaultCorePort;
     private string _savedEndpoint = string.Empty;
     private string _savedCliExecutablePath = string.Empty;
@@ -17,6 +19,9 @@ public partial class SettingsViewModel : ObservableObject
     private bool _savedStartCoreOnLaunch;
     private bool _savedMinimizeToTrayOnClose;
     private string _savedLanguage = "system";
+    private double _savedGlassBlurRadius = DesktopSettings.DefaultGlassBlurRadius;
+    private double _savedGlassSurfaceOpacity = DesktopSettings.DefaultGlassSurfaceOpacity;
+    private string _networkEtag = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedHttpUrl))]
@@ -42,6 +47,50 @@ public partial class SettingsViewModel : ObservableObject
     private string language = "system";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GlassBlurRadiusText))]
+    private double glassBlurRadius = DesktopSettings.DefaultGlassBlurRadius;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GlassSurfaceOpacityText))]
+    private double glassSurfaceOpacity = DesktopSettings.DefaultGlassSurfaceOpacity;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRemoteNetworkMode))]
+    [NotifyPropertyChangedFor(nameof(IsLanMode))]
+    [NotifyPropertyChangedFor(nameof(IsPublicMode))]
+    private string networkMode = "loopback";
+
+    [ObservableProperty]
+    private string networkListen = "127.0.0.1:17880";
+
+    [ObservableProperty]
+    private string allowedHostsText = string.Empty;
+
+    [ObservableProperty]
+    private bool allowInsecureRemote;
+
+    [ObservableProperty]
+    private bool networkTlsConfigured;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsCustomAdminTokenForRemote))]
+    private bool networkHasCustomAdminToken;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNetworkWarning))]
+    private bool networkRestartRequired;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNetworkWarning))]
+    private string networkAccessWarning = string.Empty;
+
+    [ObservableProperty]
+    private string networkAccessStatus = "Connect to Core to manage network access.";
+
+    [ObservableProperty]
+    private bool hasNetworkAccessLoaded;
+
+    [ObservableProperty]
     private string tokenInput = string.Empty;
 
     [ObservableProperty]
@@ -59,6 +108,17 @@ public partial class SettingsViewModel : ObservableObject
     public string ConfigDirectory => CorePaths.GetDefaultConfigDirectory();
     public MainViewModel Main => _mainViewModel;
     public bool CanChangeCoreToken => _mainViewModel.IsConnected;
+    public bool CanManageNetworkAccess => _mainViewModel.IsConnected;
+    public bool IsRemoteNetworkMode => NetworkMode is "lan" or "public";
+    public bool IsLanMode => NetworkMode == "lan";
+    public bool IsPublicMode => NetworkMode == "public";
+    public bool HasNetworkWarning => !string.IsNullOrWhiteSpace(NetworkAccessWarning) || NetworkRestartRequired;
+    public bool NeedsCustomAdminTokenForRemote => _mainViewModel.IsConnected
+        && (_mainViewModel.Status?.DefaultAdminToken == true
+            || _mainViewModel.Status?.HasCustomAdminToken != true
+            || (HasNetworkAccessLoaded && !NetworkHasCustomAdminToken));
+    public string GlassBlurRadiusText => $"{Math.Round(GlassBlurRadius):0} px";
+    public string GlassSurfaceOpacityText => $"{Math.Round(GlassSurfaceOpacity * 100d):0}%";
 
     public string FixedHttpUrl => CoreEndpoint.TryParsePort(PortText, out var p)
         ? CoreEndpoint.FixedLocal(p).AbsoluteUri
@@ -75,18 +135,33 @@ public partial class SettingsViewModel : ObservableObject
             || !string.Equals(CliArguments, _savedCliArguments, StringComparison.Ordinal)
             || StartCoreOnLaunch != _savedStartCoreOnLaunch
             || MinimizeToTrayOnClose != _savedMinimizeToTrayOnClose
-            || !string.Equals(Language, _savedLanguage, StringComparison.Ordinal));
+            || !string.Equals(Language, _savedLanguage, StringComparison.Ordinal)
+            || Math.Abs(GlassBlurRadius - _savedGlassBlurRadius) > 0.05
+            || Math.Abs(GlassSurfaceOpacity - _savedGlassSurfaceOpacity) > 0.005);
 
     public event Action<DesktopSettings>? SettingsApplied;
+    public event Action<double, double>? GlassAppearanceChanged;
 
-    public SettingsViewModel(DesktopSettingsStore settingsStore, MainViewModel mainViewModel)
+    public SettingsViewModel(DesktopSettingsStore settingsStore, MainViewModel mainViewModel, CoreApiClient apiClient)
     {
         _settingsStore = settingsStore;
         _mainViewModel = mainViewModel;
-        _mainViewModel.PropertyChanged += (_, args) =>
+        _apiClient = apiClient;
+        _mainViewModel.PropertyChanged += async (_, args) =>
         {
             if (args.PropertyName is nameof(MainViewModel.IsConnected) or nameof(MainViewModel.Status))
+            {
                 OnPropertyChanged(nameof(CanChangeCoreToken));
+                OnPropertyChanged(nameof(CanManageNetworkAccess));
+                OnPropertyChanged(nameof(NeedsCustomAdminTokenForRemote));
+                if (args.PropertyName == nameof(MainViewModel.IsConnected))
+                {
+                    if (_mainViewModel.IsConnected)
+                        await RefreshNetworkAccessSilentAsync();
+                    else
+                        ResetNetworkAccessState();
+                }
+            }
         };
     }
 
@@ -111,6 +186,18 @@ public partial class SettingsViewModel : ObservableObject
     {
         LocalizationService.Current.SetPreference(value);
         OnPropertyChanged(nameof(IsDirty));
+    }
+
+    partial void OnGlassBlurRadiusChanged(double value)
+    {
+        OnPropertyChanged(nameof(IsDirty));
+        GlassAppearanceChanged?.Invoke(value, GlassSurfaceOpacity);
+    }
+
+    partial void OnGlassSurfaceOpacityChanged(double value)
+    {
+        OnPropertyChanged(nameof(IsDirty));
+        GlassAppearanceChanged?.Invoke(GlassBlurRadius, value);
     }
 
     partial void OnHasLoadedChanged(bool value) => OnPropertyChanged(nameof(IsDirty));
@@ -164,7 +251,8 @@ public partial class SettingsViewModel : ObservableObject
         IsSaving = true;
         try
         {
-            var settings = CreateSettings();
+            var latest = await _settingsStore.LoadAsync();
+            var settings = CreateSettings(latest);
             await _settingsStore.SaveAsync(settings);
             ApplySavedSettings(settings);
             StatusMessage = "Desktop preferences saved.";
@@ -190,7 +278,8 @@ public partial class SettingsViewModel : ObservableObject
         {
             if (!CoreEndpoint.TryParsePort(PortText, out var parsedPort))
                 throw new ArgumentException("Port must be a number between 1 and 65535.");
-            var settings = CreateSettings() with
+            var latest = await _settingsStore.LoadAsync();
+            var settings = CreateSettings(latest) with
             {
                 CorePort = parsedPort,
                 CoreEndpoint = CoreEndpoint.FixedLocal(parsedPort).AbsoluteUri
@@ -223,7 +312,8 @@ public partial class SettingsViewModel : ObservableObject
         IsSaving = true;
         try
         {
-            var settings = CreateSettings();
+            var latest = await _settingsStore.LoadAsync();
+            var settings = CreateSettings(latest);
             await _settingsStore.SaveAsync(settings);
             ApplySavedSettings(settings);
 
@@ -264,7 +354,267 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private DesktopSettings CreateSettings()
+    [RelayCommand]
+    private void ResetGlassDefaults()
+    {
+        GlassBlurRadius = DesktopSettings.DefaultGlassBlurRadius;
+        GlassSurfaceOpacity = DesktopSettings.DefaultGlassSurfaceOpacity;
+        StatusMessage = "Restored default frosted glass blur and opacity. Save preferences to keep.";
+    }
+
+    public async Task SetSidebarCollapsedAsync(bool collapsed, CancellationToken cancellationToken = default)
+    {
+        var latest = await _settingsStore.LoadAsync(cancellationToken);
+        if (latest.SidebarCollapsed == collapsed) return;
+        var updated = latest with { SidebarCollapsed = collapsed };
+        await _settingsStore.SaveAsync(updated, cancellationToken);
+        _savedSettings = updated;
+    }
+
+    public async Task RecordLastSeenAppVersionAsync(string version, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(version)) return;
+        var latest = await _settingsStore.LoadAsync(cancellationToken);
+        if (string.Equals(latest.LastSeenAppVersion, version, StringComparison.Ordinal)) return;
+        var updated = latest with { LastSeenAppVersion = version };
+        await _settingsStore.SaveAsync(updated, cancellationToken);
+        _savedSettings = updated;
+    }
+
+    public async Task<bool> CheckHasCustomAdminTokenAsync(CancellationToken cancellationToken = default)
+    {
+        if (_mainViewModel.IsConnected && _mainViewModel.Status is { } status)
+        {
+            if (status.DefaultAdminToken || !status.HasCustomAdminToken)
+                return false;
+            if (HasNetworkAccessLoaded && !NetworkHasCustomAdminToken)
+                return false;
+            return true;
+        }
+
+        try
+        {
+            var localToken = await CoreCredentialReader.TryReadAdminTokenAsync(ConfigDirectory, cancellationToken);
+            return !string.IsNullOrWhiteSpace(localToken)
+                && !string.Equals(localToken, "admin123", StringComparison.Ordinal);
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+
+    public void MarkCustomTokenConfigured()
+    {
+        NetworkHasCustomAdminToken = true;
+        OnPropertyChanged(nameof(NeedsCustomAdminTokenForRemote));
+    }
+
+    public void ApplyNetworkModeSelection(string mode)
+    {
+        var normalized = mode?.Trim().ToLowerInvariant() switch
+        {
+            "lan" => "lan",
+            "public" => "public",
+            _ => "loopback"
+        };
+        NetworkMode = normalized;
+        var port = ExtractPortOrDefault(NetworkListen, _mainViewModel.ActivePort);
+        if (normalized == "loopback")
+        {
+            if (!IsLoopbackListenText(NetworkListen))
+                NetworkListen = $"127.0.0.1:{port}";
+            AllowInsecureRemote = false;
+            NetworkAccessWarning = NetworkRestartRequired
+                ? "Network listener configuration has pending changes. Restart Core to activate the new bind address."
+                : string.Empty;
+        }
+        else
+        {
+            if (IsLoopbackListenText(NetworkListen))
+                NetworkListen = $"0.0.0.0:{port}";
+            if (normalized == "lan" && !NetworkTlsConfigured)
+                AllowInsecureRemote = true;
+        }
+    }
+
+    public void RevertNetworkModeToLoopback(string warningMessage)
+    {
+        NetworkMode = "loopback";
+        var port = ExtractPortOrDefault(NetworkListen, _mainViewModel.ActivePort);
+        if (!IsLoopbackListenText(NetworkListen))
+            NetworkListen = $"127.0.0.1:{port}";
+        AllowInsecureRemote = false;
+        NetworkAccessWarning = warningMessage;
+        StatusMessage = warningMessage;
+    }
+
+    [RelayCommand]
+    public async Task RefreshNetworkAccessAsync()
+    {
+        if (!_mainViewModel.IsConnected)
+        {
+            ResetNetworkAccessState();
+            return;
+        }
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            await RefreshNetworkAccessCoreAsync();
+        }
+        catch (Exception exception)
+        {
+            NetworkAccessStatus = exception.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task RefreshNetworkAccessSilentAsync()
+    {
+        try
+        {
+            if (_mainViewModel.IsConnected)
+                await RefreshNetworkAccessCoreAsync();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private async Task RefreshNetworkAccessCoreAsync()
+    {
+        var snapshot = await _apiClient.GetNetworkAccessAsync();
+        ApplyNetworkAccessSnapshot(snapshot);
+    }
+
+    public async Task ApplyNetworkAccessAsync()
+    {
+        if (!_mainViewModel.IsConnected)
+            throw new InvalidOperationException("Connect to Core before changing network access.");
+        if (IsBusy) return;
+
+        IsBusy = true;
+        IsSaving = true;
+        try
+        {
+            var mode = NetworkMode is "lan" or "public" ? NetworkMode : "loopback";
+            if (mode != "loopback" && !await CheckHasCustomAdminTokenAsync())
+                throw new InvalidOperationException("Opening LAN or Public access requires setting a custom non-default Admin Token first.");
+
+            var hosts = ParseAllowedHosts(AllowedHostsText);
+            if (mode == "public" && hosts.Length == 0)
+                throw new InvalidOperationException("Public access requires at least one allowed_hosts entry (e.g. your public IP:port or domain:port).");
+
+            var listen = string.IsNullOrWhiteSpace(NetworkListen) ? null : NetworkListen.Trim();
+            var request = new NetworkAccessUpdateRequest
+            {
+                Mode = mode,
+                Listen = listen,
+                AllowedHosts = hosts,
+                AllowInsecureRemote = AllowInsecureRemote
+            };
+
+            var snapshot = await _apiClient.UpdateNetworkAccessAsync(
+                request,
+                string.IsNullOrWhiteSpace(_networkEtag) ? null : _networkEtag);
+            ApplyNetworkAccessSnapshot(snapshot);
+            await _mainViewModel.RefreshCommand.ExecuteAsync(null);
+            StatusMessage = snapshot.State.RestartRequired
+                ? "Network access configuration saved. Restart Core to bind the new listener address."
+                : "Network access configuration saved.";
+        }
+        catch (Exception exception)
+        {
+            NetworkAccessWarning = exception.Message;
+            StatusMessage = exception.Message;
+            throw;
+        }
+        finally
+        {
+            IsSaving = false;
+            IsBusy = false;
+        }
+    }
+
+    private void ApplyNetworkAccessSnapshot(NetworkAccessSnapshot snapshot)
+    {
+        _networkEtag = snapshot.ETag;
+        var state = snapshot.State;
+        NetworkMode = state.Mode is "lan" or "public" ? state.Mode : "loopback";
+        NetworkListen = string.IsNullOrWhiteSpace(state.Listen) ? $"127.0.0.1:{_mainViewModel.ActivePort}" : state.Listen;
+        AllowedHostsText = state.AllowedHosts is { Length: > 0 } ? string.Join(", ", state.AllowedHosts) : string.Empty;
+        AllowInsecureRemote = state.AllowInsecureRemote;
+        NetworkTlsConfigured = state.TlsConfigured;
+        NetworkHasCustomAdminToken = state.HasCustomAdminToken;
+        NetworkRestartRequired = state.RestartRequired;
+        HasNetworkAccessLoaded = true;
+        NetworkAccessWarning = state.RestartRequired
+            ? "Network listener configuration has pending changes. Restart Core to activate the new bind address."
+            : string.Empty;
+
+        var zh = LocalizationService.Current.IsChinese;
+        var modeLabel = NetworkMode switch
+        {
+            "lan" => zh ? "局域网开放 (LAN)" : "LAN (0.0.0.0)",
+            "public" => zh ? "公网开放 (Public)" : "Public (0.0.0.0)",
+            _ => zh ? "仅本机 (Localhost)" : "Only Localhost (127.0.0.1)"
+        };
+        var tokenLabel = state.HasCustomAdminToken
+            ? (zh ? "自定义管理员口令已启用" : "Custom admin token active")
+            : (zh ? "当前使用默认/空口令" : "Default admin token in use");
+        NetworkAccessStatus = zh
+            ? $"当前模式：{modeLabel} · 监听：{NetworkListen} · {tokenLabel}"
+            : $"Current mode: {modeLabel} · Listen: {NetworkListen} · {tokenLabel}";
+        OnPropertyChanged(nameof(NeedsCustomAdminTokenForRemote));
+    }
+
+    private void ResetNetworkAccessState()
+    {
+        _networkEtag = string.Empty;
+        HasNetworkAccessLoaded = false;
+        NetworkHasCustomAdminToken = false;
+        NetworkRestartRequired = false;
+        NetworkAccessWarning = string.Empty;
+        NetworkAccessStatus = "Connect to Core to manage network access.";
+        OnPropertyChanged(nameof(NeedsCustomAdminTokenForRemote));
+    }
+
+    private static string[] ParseAllowedHosts(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        return text
+            .Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(item => !string.IsNullOrWhiteSpace(item))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static int ExtractPortOrDefault(string? listen, int fallbackPort)
+    {
+        if (!string.IsNullOrWhiteSpace(listen))
+        {
+            var idx = listen.LastIndexOf(':');
+            if (idx >= 0 && CoreEndpoint.TryParsePort(listen[(idx + 1)..], out var parsed))
+                return parsed;
+        }
+        return fallbackPort is >= 1 and <= 65535 ? fallbackPort : DesktopSettings.DefaultCorePort;
+    }
+
+    private static bool IsLoopbackListenText(string? listen)
+    {
+        if (string.IsNullOrWhiteSpace(listen)) return true;
+        var idx = listen.LastIndexOf(':');
+        var host = (idx > 0 ? listen[..idx] : listen).Trim().Trim('[', ']');
+        return host.Equals("127.0.0.1", StringComparison.Ordinal)
+            || host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("::1", StringComparison.Ordinal);
+    }
+
+    private DesktopSettings CreateSettings(DesktopSettings baseSettings)
     {
         if (!CoreEndpoint.TryParsePort(PortText, out var parsedPort))
             throw new ArgumentException("Port must be a number between 1 and 65535.");
@@ -279,7 +629,7 @@ public partial class SettingsViewModel : ObservableObject
             throw new ArgumentException("Core host arguments must be 2048 characters or fewer and cannot contain NUL.");
         }
 
-        return new DesktopSettings
+        return (baseSettings with
         {
             CorePort = parsedPort,
             CoreEndpoint = CoreEndpoint.Normalize(Endpoint),
@@ -289,21 +639,27 @@ public partial class SettingsViewModel : ObservableObject
                 : CliArguments.Trim(),
             StartCoreOnLaunch = StartCoreOnLaunch,
             MinimizeToTrayOnClose = MinimizeToTrayOnClose,
-            Language = LocalizationService.NormalizePreference(Language)
-        };
+            Language = LocalizationService.NormalizePreference(Language),
+            GlassBlurRadius = GlassBlurRadius,
+            GlassSurfaceOpacity = GlassSurfaceOpacity
+        }).NormalizeAppearance();
     }
 
     private void ApplySavedSettings(DesktopSettings settings)
     {
-        var effectivePort = settings.EffectivePort(CoreEndpoint.LaunchPortOverride);
+        var normalized = settings.NormalizeAppearance();
+        _savedSettings = normalized;
+        var effectivePort = normalized.EffectivePort(CoreEndpoint.LaunchPortOverride);
         PortText = effectivePort.ToString();
-        Endpoint = settings.CoreEndpoint;
-        CliExecutablePath = settings.CliExecutablePath;
-        CliArguments = settings.CliArguments;
-        StartCoreOnLaunch = settings.StartCoreOnLaunch;
-        MinimizeToTrayOnClose = settings.MinimizeToTrayOnClose;
-        Language = LocalizationService.NormalizePreference(settings.Language);
+        Endpoint = normalized.CoreEndpoint;
+        CliExecutablePath = normalized.CliExecutablePath;
+        CliArguments = normalized.CliArguments;
+        StartCoreOnLaunch = normalized.StartCoreOnLaunch;
+        MinimizeToTrayOnClose = normalized.MinimizeToTrayOnClose;
+        Language = LocalizationService.NormalizePreference(normalized.Language);
         LocalizationService.Current.SetPreference(Language);
+        GlassBlurRadius = normalized.GlassBlurRadius;
+        GlassSurfaceOpacity = normalized.GlassSurfaceOpacity;
         _savedCorePort = effectivePort;
         _savedEndpoint = Endpoint;
         _savedCliExecutablePath = CliExecutablePath;
@@ -311,8 +667,11 @@ public partial class SettingsViewModel : ObservableObject
         _savedStartCoreOnLaunch = StartCoreOnLaunch;
         _savedMinimizeToTrayOnClose = MinimizeToTrayOnClose;
         _savedLanguage = Language;
+        _savedGlassBlurRadius = GlassBlurRadius;
+        _savedGlassSurfaceOpacity = GlassSurfaceOpacity;
         HasLoaded = true;
         OnPropertyChanged(nameof(IsDirty));
-        SettingsApplied?.Invoke(settings);
+        SettingsApplied?.Invoke(normalized);
+        GlassAppearanceChanged?.Invoke(GlassBlurRadius, GlassSurfaceOpacity);
     }
 }
