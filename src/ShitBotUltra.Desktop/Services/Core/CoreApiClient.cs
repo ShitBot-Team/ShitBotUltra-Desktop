@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.WebSockets;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -15,10 +16,13 @@ public sealed partial class CoreApiClient
 
     private readonly HttpClient _httpClient;
     private readonly object _connectionLock = new();
+    private readonly SemaphoreSlim _tokenRefreshLock = new(1, 1);
     private Uri? _endpoint;
     private string? _adminToken;
+    private bool _allowLocalTokenReload;
     private long _connectionVersion;
     private CancellationTokenSource _sessionCancellation = new();
+    internal string? LocalConfigDirectoryOverride { get; set; }
 
     public CoreApiClient(HttpClient httpClient)
     {
@@ -54,7 +58,7 @@ public sealed partial class CoreApiClient
         }
     }
 
-    public void Configure(Uri endpoint, string adminToken)
+    public void Configure(Uri endpoint, string adminToken, bool allowLocalTokenReload = false)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         var normalizedEndpoint = CoreEndpoint.Parse(endpoint.AbsoluteUri);
@@ -75,6 +79,7 @@ public sealed partial class CoreApiClient
             _sessionCancellation = new CancellationTokenSource();
             _endpoint = normalizedEndpoint;
             _adminToken = normalizedToken;
+            _allowLocalTokenReload = allowLocalTokenReload && normalizedEndpoint.IsLoopback;
             _connectionVersion++;
         }
         previous.Cancel();
@@ -89,10 +94,72 @@ public sealed partial class CoreApiClient
             previous = _sessionCancellation;
             _sessionCancellation = new CancellationTokenSource();
             _adminToken = null;
+            _allowLocalTokenReload = false;
             _connectionVersion++;
         }
         previous.Cancel();
         previous.Dispose();
+    }
+
+    /// <summary>
+    /// Reloads the shared local admin token from disk when a loopback request hits
+    /// HTTP 401 (e.g., after rotating the token in WebUI) without bumping
+    /// ConnectionVersion or invalidating active Desktop drafts.
+    /// </summary>
+    public async Task<bool> TryRefreshLoopbackTokenAsync(string failedToken, CancellationToken cancellationToken = default)
+    {
+        Uri? endpoint;
+        lock (_connectionLock)
+        {
+            endpoint = _endpoint;
+            if (endpoint is null || !endpoint.IsLoopback || !_allowLocalTokenReload)
+                return false;
+            if (!string.IsNullOrEmpty(_adminToken) && !string.Equals(_adminToken, failedToken, StringComparison.Ordinal))
+                return true;
+        }
+
+        await _tokenRefreshLock.WaitAsync(cancellationToken);
+        try
+        {
+            lock (_connectionLock)
+            {
+                if (_endpoint is null || !_endpoint.IsLoopback || !_allowLocalTokenReload)
+                    return false;
+                if (!string.IsNullOrEmpty(_adminToken) && !string.Equals(_adminToken, failedToken, StringComparison.Ordinal))
+                    return true;
+            }
+
+            var directory = LocalConfigDirectoryOverride ?? CorePaths.GetDefaultConfigDirectory();
+            string? fresh = null;
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                try
+                {
+                    fresh = await CoreCredentialReader.TryReadAdminTokenAsync(directory, cancellationToken);
+                    if (!string.IsNullOrEmpty(fresh) && !string.Equals(fresh, failedToken, StringComparison.Ordinal))
+                        break;
+                }
+                catch (IOException) when (attempt < 2)
+                {
+                }
+                if (attempt < 2) await Task.Delay(30, cancellationToken);
+            }
+
+            if (string.IsNullOrEmpty(fresh) || string.Equals(fresh, failedToken, StringComparison.Ordinal))
+                return false;
+
+            lock (_connectionLock)
+            {
+                if (_endpoint is null || !Equals(_endpoint, endpoint) || !_allowLocalTokenReload)
+                    return false;
+                _adminToken = fresh;
+                return true;
+            }
+        }
+        finally
+        {
+            _tokenRefreshLock.Release();
+        }
     }
 
     public async Task<bool> ProbeAsync(Uri endpoint, CancellationToken cancellationToken = default)
@@ -172,9 +239,11 @@ public sealed partial class CoreApiClient
     public async Task<string> ChangeAdminTokenAsync(string newToken, bool generate = false, CancellationToken cancellationToken = default)
     {
         Uri endpoint;
+        bool allowReload;
         lock (_connectionLock)
         {
             endpoint = _endpoint ?? throw new InvalidOperationException("Connect to a Core instance first.");
+            allowReload = _allowLocalTokenReload;
         }
         var result = await SendJsonAsync<AdminTokenChangeResult>(
             HttpMethod.Put,
@@ -184,7 +253,7 @@ public sealed partial class CoreApiClient
             cancellationToken);
         if (string.IsNullOrWhiteSpace(result.Token))
             throw new InvalidDataException("Core did not return the updated admin token.");
-        Configure(endpoint, result.Token);
+        Configure(endpoint, result.Token, allowReload);
         return result.Token;
     }
 
@@ -227,35 +296,216 @@ public sealed partial class CoreApiClient
             expectedSession);
     }
 
+    private async Task<ClientWebSocket> ConnectWebSocketWithRefreshAsync(Uri wsUri, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            string token;
+            lock (_connectionLock)
+            {
+                token = _adminToken ?? throw new InvalidOperationException("An admin token is required.");
+            }
+            var socket = new ClientWebSocket();
+            socket.Options.SetRequestHeader("Authorization", $"Bearer {token}");
+            socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+            socket.Options.CollectHttpResponseDetails = true;
+
+            using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            connectTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+            try
+            {
+                await socket.ConnectAsync(wsUri, connectTimeout.Token);
+                return socket;
+            }
+            catch (WebSocketException) when (socket.HttpStatusCode == HttpStatusCode.Unauthorized && attempt == 0)
+            {
+                socket.Dispose();
+                if (!await TryRefreshLoopbackTokenAsync(token, cancellationToken))
+                    throw new CoreApiException(HttpStatusCode.Unauthorized, "UNAUTHORIZED", "Core authentication rejected.");
+            }
+            catch (WebSocketException) when (socket.HttpStatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                var status = socket.HttpStatusCode;
+                socket.Dispose();
+                throw new CoreApiException(status, "UNAUTHORIZED", "Core authentication rejected.");
+            }
+            catch (WebSocketException ex) when (socket.HttpStatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented)
+            {
+                socket.Dispose();
+                throw new NotSupportedException("Core WebSocket endpoint is unavailable.", ex);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+        throw new CoreApiException(HttpStatusCode.Unauthorized, "UNAUTHORIZED", "Core authentication rejected.");
+    }
+
+    public async IAsyncEnumerable<CoreEvent> ReadEventsWebSocketAsync(
+        string? lastEventId,
+        Action? onConnected = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        Uri wsUri;
+        CancellationTokenSource session;
+        lock (_connectionLock)
+        {
+            var endpoint = _endpoint ?? throw new InvalidOperationException("Connect to a Core instance first.");
+            _ = _adminToken ?? throw new InvalidOperationException("An admin token is required.");
+            wsUri = CoreEndpoint.BuildWebSocketUri(endpoint, lastEventId);
+            session = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
+        }
+
+        using var ownedSession = session;
+        var ct = session.Token;
+        using var socket = await ConnectWebSocketWithRefreshAsync(wsUri, ct);
+
+        var buffer = new byte[8192];
+        using var messageBuffer = new MemoryStream();
+        var connectedSignaled = false;
+
+        while (!ct.IsCancellationRequested && socket.State == WebSocketState.Open)
+        {
+            messageBuffer.SetLength(0);
+            ValueWebSocketReceiveResult result;
+            do
+            {
+                result = await socket.ReceiveAsync(buffer.AsMemory(), ct);
+                if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    yield break;
+                }
+                if (messageBuffer.Length + result.Count > 256 * 1024)
+                    throw new InvalidDataException("A Core WebSocket message exceeded 256 KiB.");
+                if (result.Count > 0)
+                    messageBuffer.Write(buffer, 0, result.Count);
+            }
+            while (!result.EndOfMessage);
+
+            if (result.MessageType != WebSocketMessageType.Text || messageBuffer.Length == 0)
+                continue;
+
+            CoreEvent? parsed = null;
+            var isConnectedHandshake = false;
+            var isPong = false;
+            try
+            {
+                using var doc = JsonDocument.Parse(messageBuffer.GetBuffer().AsMemory(0, (int)messageBuffer.Length));
+                var root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Object)
+                {
+                    var type = root.TryGetProperty("type", out var tProp) && tProp.ValueKind == JsonValueKind.String
+                        ? tProp.GetString() ?? "message"
+                        : "message";
+                    if (type == "connected")
+                    {
+                        isConnectedHandshake = true;
+                    }
+                    else if (type == "pong")
+                    {
+                        isPong = true;
+                    }
+                    else
+                    {
+                        string? id = null;
+                        if (root.TryGetProperty("id", out var idProp))
+                        {
+                            if (idProp.ValueKind == JsonValueKind.Number && idProp.TryGetUInt64(out var num) && num > 0)
+                                id = num.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            else if (idProp.ValueKind == JsonValueKind.String)
+                                id = idProp.GetString();
+                        }
+                        var dataJson = root.TryGetProperty("data", out var dataProp)
+                            ? dataProp.GetRawText()
+                            : "{}";
+                        parsed = new CoreEvent(id, type, dataJson, DateTimeOffset.UtcNow);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+
+            if (isConnectedHandshake)
+            {
+                if (!connectedSignaled)
+                {
+                    connectedSignaled = true;
+                    onConnected?.Invoke();
+                }
+                continue;
+            }
+            if (isPong) continue;
+            if (!connectedSignaled)
+            {
+                connectedSignaled = true;
+                onConnected?.Invoke();
+            }
+            if (parsed is not null)
+                yield return parsed;
+        }
+    }
+
+    private async Task<HttpResponseMessage> OpenSseResponseWithRefreshAsync(string? lastEventId, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            HttpRequestMessage request;
+            string usedToken;
+            lock (_connectionLock)
+            {
+                request = CreateRequest(HttpMethod.Get, "api/v1/events", null, null, out usedToken);
+            }
+            using var ownedRequest = request;
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+            if (!string.IsNullOrWhiteSpace(lastEventId))
+            {
+                request.Headers.TryAddWithoutValidation("Last-Event-ID", lastEventId);
+            }
+
+            using var headers = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            headers.CancelAfter(TimeSpan.FromSeconds(20));
+            var response = await _httpClient.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                headers.Token);
+            headers.CancelAfter(Timeout.InfiniteTimeSpan);
+            if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0 &&
+                await TryRefreshLoopbackTokenAsync(usedToken, cancellationToken))
+            {
+                response.Dispose();
+                continue;
+            }
+            try
+            {
+                await EnsureSuccessAsync(response, cancellationToken);
+                return response;
+            }
+            catch
+            {
+                response.Dispose();
+                throw;
+            }
+        }
+        throw new CoreApiException(HttpStatusCode.Unauthorized, "UNAUTHORIZED", "Core authentication rejected.");
+    }
+
     public async IAsyncEnumerable<CoreEvent> ReadEventsAsync(
         string? lastEventId,
         Action? onConnected = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        HttpRequestMessage request;
         CancellationTokenSource session;
         lock (_connectionLock)
         {
-            request = CreateRequest(HttpMethod.Get, "api/v1/events", null, null);
             session = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
         }
-        using var ownedRequest = request;
         using var ownedSession = session;
         cancellationToken = session.Token;
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
-        if (!string.IsNullOrWhiteSpace(lastEventId))
-        {
-            request.Headers.TryAddWithoutValidation("Last-Event-ID", lastEventId);
-        }
-
-        using var headers = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        headers.CancelAfter(TimeSpan.FromSeconds(20));
-        using var response = await _httpClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
-            headers.Token);
-        headers.CancelAfter(Timeout.InfiniteTimeSpan);
-        await EnsureSuccessAsync(response, cancellationToken);
+        using var response = await OpenSseResponseWithRefreshAsync(lastEventId, cancellationToken);
         onConnected?.Invoke();
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -397,33 +647,47 @@ public sealed partial class CoreApiClient
         CancellationToken cancellationToken,
         long? expectedSession = null)
     {
-        HttpRequestMessage request;
-        CancellationTokenSource timeout;
-        long version;
-        lock (_connectionLock)
+        for (var attempt = 0; attempt < 2; attempt++)
         {
-            version = _connectionVersion;
-            if (expectedSession is not null && expectedSession != version)
-                throw new InvalidOperationException("The Core connection changed. Reload before continuing.");
-            request = CreateRequest(method, path, body, ifMatch);
-            timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
+            HttpRequestMessage request;
+            CancellationTokenSource timeout;
+            string usedToken;
+            long version;
+            lock (_connectionLock)
+            {
+                version = _connectionVersion;
+                if (expectedSession is not null && expectedSession != version)
+                    throw new InvalidOperationException("The Core connection changed. Reload before continuing.");
+                request = CreateRequest(method, path, body, ifMatch, out usedToken);
+                timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
+            }
+            using var ownedRequest = request;
+            using var ownedTimeout = timeout;
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            var response = await _httpClient.SendAsync(
+                request,
+                HttpCompletionOption.ResponseContentRead,
+                timeout.Token);
+            if (version != ConnectionVersion)
+            {
+                response.Dispose();
+                throw new OperationCanceledException("The Core connection changed while the request was in progress.");
+            }
+            if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0 &&
+                await TryRefreshLoopbackTokenAsync(usedToken, timeout.Token))
+            {
+                response.Dispose();
+                continue;
+            }
+            return response;
         }
-        using var ownedRequest = request;
-        using var ownedTimeout = timeout;
-        timeout.CancelAfter(TimeSpan.FromSeconds(15));
-        var response = await _httpClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseContentRead,
-            timeout.Token);
-        if (version != ConnectionVersion)
-        {
-            response.Dispose();
-            throw new OperationCanceledException("The Core connection changed while the request was in progress.");
-        }
-        return response;
+        throw new InvalidOperationException("Unreachable.");
     }
 
-    private HttpRequestMessage CreateRequest(HttpMethod method, string path, object? body, string? ifMatch)
+    private HttpRequestMessage CreateRequest(HttpMethod method, string path, object? body, string? ifMatch) =>
+        CreateRequest(method, path, body, ifMatch, out _);
+
+    private HttpRequestMessage CreateRequest(HttpMethod method, string path, object? body, string? ifMatch, out string usedToken)
     {
         Uri endpoint;
         string token;
@@ -432,6 +696,7 @@ public sealed partial class CoreApiClient
             endpoint = _endpoint ?? throw new InvalidOperationException("Connect to a Core instance first.");
             token = _adminToken ?? throw new InvalidOperationException("An admin token is required.");
         }
+        usedToken = token;
 
         var request = new HttpRequestMessage(method, new Uri(endpoint, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

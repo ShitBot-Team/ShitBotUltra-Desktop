@@ -10,12 +10,54 @@
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Classes="ultra-page">
-            <StackPanel Spacing="6">
-                <TextBlock Text="{loc:Tr 'Make Desktop yours'}" Classes="ultra-page-title" />
-                <TextBlock
-                    Text="{loc:Tr 'The bundled Core starts and connects automatically. Most sessions need no connection setup.'}"
-                    Classes="ultra-muted" />
-            </StackPanel>
+            <TextBlock
+                Text="{loc:Tr 'Desktop connects to the bundled sbu host over a fixed local endpoint and automatically reconnects over WebSocket.'}"
+                Classes="ultra-muted" />
+
+            <!-- Fixed SBU Endpoint & Port Parameter Card -->
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="16">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="{loc:Tr 'Core fixed endpoint &amp; port'}" Classes="ultra-section-title" />
+                        <TextBlock
+                            Text="{loc:Tr 'Customize the Core port here or launch Desktop with --port &lt;port&gt;. WebSocket reconnects automatically if disconnected.'}"
+                            Classes="ultra-muted" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <Border Classes="ultra-subcard">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{loc:Tr 'Fixed HTTP endpoint'}" Classes="ultra-eyebrow" />
+                                <SelectableTextBlock Text="{Binding FixedHttpUrl}" Classes="ultra-mono" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Classes="ultra-subcard">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{loc:Tr 'WebSocket stream'}" Classes="ultra-eyebrow" />
+                                <SelectableTextBlock Text="{Binding FixedWebSocketUrl}" Classes="ultra-mono" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <StackPanel Spacing="5" MinWidth="180">
+                            <TextBlock Text="{loc:Tr 'Core port (1-65535)'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding PortText, Mode=TwoWay}" Watermark="17880" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
+                            <Button
+                                Content="{loc:Tr 'Apply port &amp; reconnect'}"
+                                Command="{Binding ApplyPortAndReconnectCommand}"
+                                Classes="ultra-primary" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock
+                        Text="{loc:Tr 'CLI override example: ShitBotUltra.Desktop.exe --port 18080 (passed directly to sbu.exe serve --port).'}"
+                        Classes="ultra-muted"
+                        FontSize="11" />
+                </StackPanel>
+            </Border>
 
             <Border Classes="ultra-card">
                 <StackPanel Spacing="18">

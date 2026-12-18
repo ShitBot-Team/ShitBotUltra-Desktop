@@ -46,7 +46,11 @@ public partial class BindingsViewModel : ManagementViewModel
     public bool HasOwner => OwnerKind != "whitelist";
     public bool CanEditPlatform => OwnerKind == "custom";
     public bool CanEditScope => OwnerKind != "numeric";
-    public BindingsViewModel(CoreApiClient api) : base(api) { }
+    private readonly LocalConfigStore _configStore;
+    public BindingsViewModel(CoreApiClient api, LocalConfigStore? configStore = null) : base(api)
+    {
+        _configStore = configStore ?? new LocalConfigStore();
+    }
     partial void OnOwnerKindChanged(string value)
     {
         OwnerId = "";
@@ -74,13 +78,14 @@ public partial class BindingsViewModel : ManagementViewModel
         ScopedApplications.Clear();
         try
         {
-            var settings = await Api.ManagementRequestAsync(HttpMethod.Get, "api/v1/config/sections", session);
-            if (settings is not null)
-                foreach (var connection in settings.Value.GetProperty("config").GetProperty("connections").EnumerateArray())
+            var localDoc = await _configStore.LoadSectionsAsync();
+            if (localDoc.Sections["connections"] is System.Text.Json.Nodes.JsonArray connections)
+            {
+                foreach (var node in connections.OfType<System.Text.Json.Nodes.JsonObject>())
                 {
-                    var type = StringValue(connection, "type");
-                    var app = StringValue(connection, "account_id");
-                    var id = StringValue(connection, "id");
+                    var type = node["type"]?.ToString() ?? "";
+                    var app = node["account_id"]?.ToString() ?? "";
+                    var id = node["id"]?.ToString() ?? "";
                     if (type == "qq.official" && app.Length != 0)
                     {
                         if (!OfficialApplications.Any(item => item.Id == app))
@@ -92,11 +97,11 @@ public partial class BindingsViewModel : ManagementViewModel
                         ScopedApplications.Add(new IdentityOption("discord:" + app, id + " · Discord ID " + app));
                     }
                 }
+            }
         }
-        catch (CoreApiException ex) when (ex.StatusCode is not (System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden))
+        catch (Exception)
         {
-            // Optional suggestions do not block whitelist recovery when a file
-            // was edited into invalid YAML while the Core snapshot still runs.
+            // Optional local config suggestions must not block whitelist management.
         }
         if (!OfficialApplications.Any(item => item.Id == SelectedAppId)) SelectedAppId = OfficialApplications.FirstOrDefault()?.Id ?? "";
         var networkId = Session == session ? SelectedNetwork?.Id : null;

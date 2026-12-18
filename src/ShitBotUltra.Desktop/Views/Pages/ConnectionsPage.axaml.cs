@@ -37,12 +37,15 @@ public sealed partial class ConnectionsPage : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(MainViewModel.ConnectionState))
+        if (string.IsNullOrEmpty(e.PropertyName)
+            || e.PropertyName is nameof(MainViewModel.HeaderBadgeText) or nameof(MainViewModel.ConnectionState))
+        {
             SyncStateText();
+        }
     }
 
     private void SyncStateText()
     {
-        ConnectionStateBannerText.Text = I18n.Text(ViewModel.ConnectionState);
+        ConnectionStateBannerText.Text = ViewModel.HeaderBadgeText;
     }
 }

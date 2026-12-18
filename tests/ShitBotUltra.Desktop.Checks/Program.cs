@@ -155,9 +155,161 @@ static void CheckKillOnCloseJob()
     Console.WriteLine("[PASS] CheckKillOnCloseJob");
 }
 
+static void CheckFixedEndpointAndPortArgs()
+{
+    var fixedUri = CoreEndpoint.FixedLocal(18888);
+    Assert(fixedUri.AbsoluteUri == "http://127.0.0.1:18888/", $"Unexpected fixed URI: {fixedUri}");
+    var wsUri = CoreEndpoint.BuildWebSocketUri(fixedUri, "42");
+    Assert(wsUri.AbsoluteUri == "ws://127.0.0.1:18888/api/v1/ws?after=42", $"Unexpected WS URI: {wsUri}");
+    Assert(CoreEndpoint.ParsePortFromArgs(["--port", "19001"]) == 19001, "Expected --port 19001");
+    Assert(CoreEndpoint.ParsePortFromArgs(["--port=19002"]) == 19002, "Expected --port=19002");
+    Assert(CoreEndpoint.ParsePortFromArgs(["-p", "19003"]) == 19003, "Expected -p 19003");
+    Assert(CoreEndpoint.ParsePortFromArgs(["--port", "70000"]) is null, "Expected invalid port >65535 to return null");
+    Console.WriteLine("[PASS] CheckFixedEndpointAndPortArgs");
+}
+
+static async Task CheckLocalConfigStoreAsync()
+{
+    var dir = Path.Combine(Path.GetTempPath(), "sbu-localcfg-checks-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var store = new LocalConfigStore(dir);
+        var initial = await store.LoadSectionsAsync();
+        Assert(!initial.FileExists && initial.Revision == "new", "Expected virtual defaults before config.yaml exists");
+
+        var secret = await store.CreateSecretAsync("dc-main.token", new string('a', 32));
+        Assert(secret.Reference == "file:dc-main.token", $"Unexpected secret ref: {secret.Reference}");
+        Assert(File.Exists(Path.Combine(dir, "secrets", "dc-main.token")), "Expected secret written directly on disk");
+
+        var patch = new JsonObject
+        {
+            ["connections"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["id"] = "dc-main",
+                    ["type"] = "discord",
+                    ["enabled"] = true,
+                    ["account_id"] = "111222333444555666",
+                    ["token"] = secret.Reference,
+                    ["endpoint"] = "",
+                    ["options"] = new JsonObject
+                    {
+                        ["intents"] = 37377,
+                        ["shard"] = new JsonArray(0, 1)
+                    }
+                }
+            },
+            ["nodes"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["id"] = "survival",
+                    ["network_id"] = "main",
+                    ["server_id"] = "survival",
+                    ["token"] = "file:survival.token",
+                    ["identity_mode"] = "offline",
+                    ["session_authority"] = true,
+                    ["login_gate"] = true,
+                    ["actions"] = new JsonArray("chat.send", "tps.read")
+                }
+            }
+        };
+
+        var saved = await store.SaveSectionsAsync(patch, initial.Revision);
+        Assert(saved.FileExists && saved.Revision != "new", "Expected config.yaml created directly on disk");
+        Assert(File.Exists(Path.Combine(dir, "config.yaml")), "Expected config.yaml file on disk");
+
+        var reloaded = await store.LoadSectionsAsync();
+        var conn = reloaded.Sections["connections"]!.AsArray()[0]!.AsObject();
+        Assert(conn["account_id"]?.ToString() == "111222333444555666", "Expected numeric Discord ID preserved as string");
+        Assert(conn["options"]!["shard"]!.AsArray().Count == 2, "Expected nested options.shard round-tripped");
+
+        // Second save creates backup and enforces revision conflict
+        var conflict = false;
+        try { await store.SaveSectionsAsync(new JsonObject { ["database"] = new JsonObject { ["driver"] = "sqlite" } }, "wrong-rev"); }
+        catch (InvalidDataException) { conflict = true; }
+        Assert(conflict, "Expected stale revision to throw InvalidDataException");
+
+        await store.SaveSectionsAsync(new JsonObject { ["database"] = new JsonObject { ["driver"] = "sqlite", ["dsn"] = "" } }, reloaded.Revision);
+        Assert(Directory.GetFiles(Path.Combine(dir, "backups"), "config-*.yaml").Length == 1, "Expected backup file created on save");
+    }
+    finally
+    {
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+    }
+    Console.WriteLine("[PASS] CheckLocalConfigStoreAsync");
+}
+
+static async Task CheckLoopbackTokenReloadOnUnauthorizedAsync()
+{
+    var dir = Path.Combine(Path.GetTempPath(), "sbu-token-reload-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(dir, "secrets"));
+    try
+    {
+        await File.WriteAllTextAsync(Path.Combine(dir, "config.yaml"), "config_version: 1\nhttp:\n  listen: 127.0.0.1:17880\n  admin_token: file:admin.token\n");
+        const string rotatedToken = "rotated-webui-token-2026-abcdef";
+        await File.WriteAllTextAsync(Path.Combine(dir, "secrets", "admin.token"), rotatedToken + "\n");
+
+        var seenTokens = new List<string?>();
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            var token = request.Headers.Authorization?.Parameter;
+            seenTokens.Add(token);
+            if (token != rotatedToken)
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized);
+            var json = """
+            {
+              "component": "shitbotteam.ultra.core",
+              "version": "1.0.0",
+              "admin_api_version": 1,
+              "bridge_protocol_version": 1,
+              "instance_id": "inst-1",
+              "state": "running",
+              "url": "http://127.0.0.1:17880",
+              "nodes": [],
+              "adapters": [],
+              "webui_enabled": true,
+              "default_admin_token": false,
+              "public_listener": false
+            }
+            """;
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+            };
+        });
+
+        using var httpClient = new HttpClient(handler);
+        var api = new CoreApiClient(httpClient) { LocalConfigDirectoryOverride = dir };
+        api.Configure(CoreEndpoint.FixedLocal(17880), "admin123", allowLocalTokenReload: true);
+        var beforeVersion = api.ConnectionVersion;
+
+        var status = await api.GetStatusAsync();
+        Assert(status.InstanceId == "inst-1" && !status.DefaultAdminToken, "Expected status after transparent token refresh");
+        Assert(api.ConnectionVersion == beforeVersion, "Expected ConnectionVersion to stay unchanged on in-place token reload");
+        Assert(seenTokens.SequenceEqual(["admin123", rotatedToken]), $"Unexpected request token sequence: {string.Join(", ", seenTokens)}");
+    }
+    finally
+    {
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+    }
+    Console.WriteLine("[PASS] CheckLoopbackTokenReloadOnUnauthorizedAsync");
+}
+
 CheckLocalization();
 await CheckCredentialReaderAsync();
 CheckContractsAndFormatters();
 CheckConfigurationRecordRow();
 CheckKillOnCloseJob();
+CheckFixedEndpointAndPortArgs();
+await CheckLocalConfigStoreAsync();
+await CheckLoopbackTokenReloadOnUnauthorizedAsync();
+Assert(DisplayFormatters.EventTitle("admin_token.changed") == "管理员口令已更新", "Expected admin_token.changed localization");
 Console.WriteLine("ALL_DESKTOP_CHECKS_PASSED");
+
+sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Task.FromResult(responder(request));
+}

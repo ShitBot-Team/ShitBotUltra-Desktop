@@ -54,6 +54,7 @@ public partial class App : Application
         services.AddSingleton<CoreApiClient>();
         services.AddSingleton<CoreLogService>();
         services.AddSingleton<DesktopSettingsStore>();
+        services.AddSingleton<LocalConfigStore>();
         services.AddSingleton<CoreProcessManager>();
         services.AddSingleton<CoreEventStreamService>();
         services.AddSingleton<DesktopUpdateService>();

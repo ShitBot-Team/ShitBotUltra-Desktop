@@ -11,7 +11,6 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Classes="ultra-page">
             <StackPanel Spacing="6">
-                <TextBlock Text="{loc:Tr 'Templates'}" Classes="ultra-page-title" />
                 <TextBlock Text="{loc:Tr 'Import, edit and preview templates through Core. Publishing is a separate action.'}" Classes="ultra-muted" />
                 <TextBlock x:Name="StatusBannerText" TextWrapping="Wrap" />
             </StackPanel>
@@ -140,14 +139,20 @@
                             <Button Content="{loc:Tr 'Load selected'}" Click="OnOpen" Classes="ultra-secondary" />
                         </StackPanel>
 
-                        <ListBox ItemsSource="{Binding Templates}" MaxHeight="180" SelectionChanged="OnSelectionChanged">
+                        <ListBox ItemsSource="{Binding Templates}" MaxHeight="260" SelectionChanged="OnSelectionChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:TemplateRow">
-                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="2,4">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="4,5">
                                         <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraSuccessBrush}" IsVisible="{Binding IsPublished}" VerticalAlignment="Center" />
                                         <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraBorderBrush}" IsVisible="{Binding IsUnpublished}" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Id}" FontWeight="SemiBold" />
-                                        <TextBlock Grid.Column="2" Text="{Binding PublishedLabel}" Classes="ultra-muted" />
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="14" />
+                                            <TextBlock Text="{Binding DisplayDescription}" Classes="ultra-muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="{Binding PublishedLabel}" Classes="ultra-muted" FontSize="12" HorizontalAlignment="Right" />
+                                            <TextBlock Text="{Binding MetaTag}" Classes="ultra-muted" FontSize="11" HorizontalAlignment="Right" />
+                                        </StackPanel>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

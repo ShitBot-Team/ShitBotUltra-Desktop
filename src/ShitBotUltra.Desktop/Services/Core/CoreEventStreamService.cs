@@ -19,6 +19,7 @@ public sealed class CoreEventStreamService : IAsyncDisposable
     public event Action<CoreEvent>? EventReceived;
     public event Action<string>? StateChanged;
     public event Action? HistoryCleared;
+    public event Action? ConnectionDropped;
 
     public IReadOnlyList<CoreEvent> Snapshot()
     {
@@ -82,15 +83,23 @@ public sealed class CoreEventStreamService : IAsyncDisposable
         var retryDelay = TimeSpan.FromSeconds(1);
         var session = _apiClient.ConnectionVersion;
         var authenticationExpired = false;
+        var preferWebSocket = true;
 
         while (!cancellationToken.IsCancellationRequested && session == _apiClient.ConnectionVersion)
         {
             try
             {
-                await foreach (var value in _apiClient.ReadEventsAsync(
-                    lastEventId,
-                    () => { if (session == _apiClient.ConnectionVersion) StateChanged?.Invoke("Connected"); },
-                    cancellationToken))
+                var stream = preferWebSocket
+                    ? _apiClient.ReadEventsWebSocketAsync(
+                        lastEventId,
+                        () => { if (session == _apiClient.ConnectionVersion) StateChanged?.Invoke("Connected"); },
+                        cancellationToken)
+                    : _apiClient.ReadEventsAsync(
+                        lastEventId,
+                        () => { if (session == _apiClient.ConnectionVersion) StateChanged?.Invoke("Connected"); },
+                        cancellationToken);
+
+                await foreach (var value in stream)
                 {
                     if (session != _apiClient.ConnectionVersion) break;
                     if (!string.IsNullOrWhiteSpace(value.Id))
@@ -120,6 +129,10 @@ public sealed class CoreEventStreamService : IAsyncDisposable
                 if (session != _apiClient.ConnectionVersion) break;
                 throw new IOException("The Core event stream closed unexpectedly.");
             }
+            catch (NotSupportedException) when (preferWebSocket)
+            {
+                preferWebSocket = false;
+            }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 break;
@@ -139,8 +152,9 @@ public sealed class CoreEventStreamService : IAsyncDisposable
             {
                 if (session != _apiClient.ConnectionVersion) break;
                 StateChanged?.Invoke("Reconnecting");
+                ConnectionDropped?.Invoke();
                 await Task.Delay(retryDelay, cancellationToken);
-                retryDelay = TimeSpan.FromSeconds(Math.Min(retryDelay.TotalSeconds * 2, 30));
+                retryDelay = TimeSpan.FromSeconds(Math.Min(retryDelay.TotalSeconds * 1.5, 10));
             }
         }
 

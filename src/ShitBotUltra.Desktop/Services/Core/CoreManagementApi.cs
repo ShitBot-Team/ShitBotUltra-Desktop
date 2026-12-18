@@ -21,46 +21,56 @@ public sealed partial class CoreApiClient
             !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_' && c != '.')))
             throw new ArgumentException("Invalid Core revision.", nameof(revision));
 
-        HttpRequestMessage request;
-        CancellationTokenSource timeout;
-        lock (_connectionLock)
+        for (var attempt = 0; attempt < 2; attempt++)
         {
-            if (_connectionVersion != expectedSession)
-                throw new InvalidOperationException("The Core connection changed. Reload before continuing.");
-            request = CreateRequest(method, path, body, revision is null ? null : $"\"{revision}\"");
-            timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
-        }
-        using var ownedTimeout = timeout;
-        timeout.CancelAfter(TimeSpan.FromSeconds(150));
-
-        using (request)
-        {
-            if (uploadPath is not null)
+            HttpRequestMessage request;
+            CancellationTokenSource timeout;
+            string usedToken;
+            lock (_connectionLock)
             {
-                if (body is not null) throw new ArgumentException("An upload cannot also contain JSON.");
-                var stream = new FileStream(uploadPath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                    64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                if (stream.Length > 64L * 1024 * 1024)
-                {
-                    stream.Dispose();
-                    throw new InvalidDataException("The selected file exceeds Core's 64 MiB upload limit.");
-                }
-                request.Content = new StreamContent(stream);
-                request.Content.Headers.ContentType = new MediaTypeHeaderValue(
-                    path is "api/v1/plugins" or "api/v1/templates" ? "application/zip" : "application/octet-stream");
+                if (_connectionVersion != expectedSession)
+                    throw new InvalidOperationException("The Core connection changed. Reload before continuing.");
+                request = CreateRequest(method, path, body, revision is null ? null : $"\"{revision}\"", out usedToken);
+                timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
             }
+            using var ownedTimeout = timeout;
+            timeout.CancelAfter(TimeSpan.FromSeconds(150));
 
-            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-            await LoadIntoBufferBoundedAsync(response.Content, 64L * 1024 * 1024, timeout.Token);
-            await EnsureSuccessAsync(response, timeout.Token);
-            if (ConnectionVersion != expectedSession)
-                throw new InvalidOperationException("The connection changed while the request was in progress. Refresh the previous Core to confirm its state.");
-            if (response.StatusCode == HttpStatusCode.NoContent) return null;
-            var result = await response.Content.ReadFromJsonAsync(CoreJsonContext.Default.JsonElement, timeout.Token);
-            if (ConnectionVersion != expectedSession)
-                throw new OperationCanceledException("The Core connection changed while reading the response.");
-            return result;
+            using (request)
+            {
+                if (uploadPath is not null)
+                {
+                    if (body is not null) throw new ArgumentException("An upload cannot also contain JSON.");
+                    var stream = new FileStream(uploadPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                        64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                    if (stream.Length > 64L * 1024 * 1024)
+                    {
+                        stream.Dispose();
+                        throw new InvalidDataException("The selected file exceeds Core's 64 MiB upload limit.");
+                    }
+                    request.Content = new StreamContent(stream);
+                    request.Content.Headers.ContentType = new MediaTypeHeaderValue(
+                        path is "api/v1/plugins" or "api/v1/templates" ? "application/zip" : "application/octet-stream");
+                }
+
+                using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0 &&
+                    await TryRefreshLoopbackTokenAsync(usedToken, timeout.Token))
+                {
+                    continue;
+                }
+                await LoadIntoBufferBoundedAsync(response.Content, 64L * 1024 * 1024, timeout.Token);
+                await EnsureSuccessAsync(response, timeout.Token);
+                if (ConnectionVersion != expectedSession)
+                    throw new InvalidOperationException("The connection changed while the request was in progress. Refresh the previous Core to confirm its state.");
+                if (response.StatusCode == HttpStatusCode.NoContent) return null;
+                var result = await response.Content.ReadFromJsonAsync(CoreJsonContext.Default.JsonElement, timeout.Token);
+                if (ConnectionVersion != expectedSession)
+                    throw new OperationCanceledException("The Core connection changed while reading the response.");
+                return result;
+            }
         }
+        throw new InvalidOperationException("Unreachable.");
     }
 
     public static string ManagementSegment(string value)

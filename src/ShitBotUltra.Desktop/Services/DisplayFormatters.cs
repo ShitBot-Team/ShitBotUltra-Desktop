@@ -199,6 +199,7 @@ internal static partial class DisplayFormatters
         "kick.unconfirmed" => LocalizationService.Current.Text("Player kick unconfirmed"),
         "update.changed" => LocalizationService.Current.Text("Update state changed"),
         "webui.changed" => LocalizationService.Current.Text("WebUI status changed"),
+        "admin_token.changed" => LocalizationService.Current.Text("Admin token updated"),
         "connections" => LocalizationService.Current.Text("Connections snapshot"),
         "template.imported" => LocalizationService.Current.Text("Template imported"),
         "template.published" => LocalizationService.Current.Text("Template published"),

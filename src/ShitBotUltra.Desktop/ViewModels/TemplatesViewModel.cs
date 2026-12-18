@@ -7,8 +7,53 @@ using shitbotteam.ultra.desktop.Services;
 
 namespace shitbotteam.ultra.desktop.ViewModels;
 
-public sealed record TemplateRow(string Id, string Published)
+public sealed record TemplateRow(
+    string Id,
+    string Name,
+    string Version,
+    string Author,
+    int Width,
+    int Height,
+    string Published)
 {
+    public string DisplayName
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(Name)) return Name;
+            return LocalizationService.Current.IsChinese ? Id switch
+            {
+                "baizhou.online" => "服务器在线列表",
+                "baizhou.performance" => "Minecraft 服务器性能监控",
+                "baizhou.profile" => "玩家统计资料卡",
+                "ultra.inventory" => "Minecraft 玩家背包",
+                _ => Id
+            } : Id;
+        }
+    }
+
+    public string DisplayDescription
+    {
+        get
+        {
+            var zh = LocalizationService.Current.IsChinese;
+            var summary = Id switch
+            {
+                "baizhou.online" => zh ? "展示各服当前在线玩家列表与人数汇总" : "Online player roster and server headcount",
+                "baizhou.performance" => zh ? "展示服务器 TPS、内存占用与实时性能" : "Server TPS, memory usage and performance stats",
+                "baizhou.profile" => zh ? "展示玩家统计、在线时长与绑定资料卡" : "Player stats, playtime and profile overview",
+                "ultra.inventory" => zh ? "渲染玩家背包、盔甲栏与快捷栏物品网格图" : "Player inventory, armor and hotbar grid image",
+                _ => string.IsNullOrWhiteSpace(Author)
+                    ? (zh ? "自定义渲染模板" : "Custom render template")
+                    : (zh ? $"作者：{Author}" : $"Author: {Author}")
+            };
+            var size = Width > 0 && Height > 0 ? $"{Width}×{Height}" : "";
+            return string.IsNullOrEmpty(size) ? summary : $"{summary} · {size}";
+        }
+    }
+
+    public string MetaTag => string.IsNullOrWhiteSpace(Version) ? "" : $"v{Version}";
+
     public string PublishedLabel => Published.Length == 0
         ? LocalizationService.Current.Text("Not published")
         : LocalizationService.Current.Text("Published");
@@ -125,6 +170,8 @@ public partial class TemplatesViewModel : ObservableObject
         if (eventStream is not null) eventStream.EventReceived += OnCoreEventReceived;
         LocalizationService.Current.LanguageChanged += () =>
         {
+            for (var i = 0; i < Templates.Count; i++)
+                Templates[i] = Templates[i] with { };
             OnPropertyChanged(nameof(TemplateHeading));
             UpdateOverview();
             OnBrowserLanguageChanged();
@@ -155,7 +202,39 @@ public partial class TemplatesViewModel : ObservableObject
             ?? throw new InvalidDataException("Core returned no template list.");
         Templates.Clear();
         foreach (var item in data.GetProperty("items").EnumerateArray())
-            Templates.Add(new TemplateRow(item.GetProperty("id").GetString() ?? "", item.GetProperty("published").GetString() ?? ""));
+            Templates.Add(BuildTemplateRow(item));
+    }
+
+    private static TemplateRow BuildTemplateRow(JsonElement item)
+    {
+        var id = JsonText(item, "id");
+        var published = JsonText(item, "published");
+        var draft = JsonText(item, "draft");
+        var targetRev = !string.IsNullOrEmpty(published) ? published : draft;
+
+        JsonElement manifest = default;
+        if (item.TryGetProperty("versions", out var versions) && versions.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var versionEntry in versions.EnumerateArray())
+            {
+                if (manifest.ValueKind != JsonValueKind.Object && versionEntry.TryGetProperty("manifest", out var firstMan))
+                    manifest = firstMan;
+                if (!string.IsNullOrEmpty(targetRev)
+                    && JsonText(versionEntry, "revision") == targetRev
+                    && versionEntry.TryGetProperty("manifest", out var matchedMan))
+                {
+                    manifest = matchedMan;
+                    break;
+                }
+            }
+        }
+
+        var name = JsonText(manifest, "name");
+        var version = JsonText(manifest, "version");
+        var author = JsonText(manifest, "author");
+        var width = manifest.ValueKind == JsonValueKind.Object && manifest.TryGetProperty("width", out var wp) && wp.ValueKind == JsonValueKind.Number ? wp.GetInt32() : 0;
+        var height = manifest.ValueKind == JsonValueKind.Object && manifest.TryGetProperty("height", out var hp) && hp.ValueKind == JsonValueKind.Number ? hp.GetInt32() : 0;
+        return new TemplateRow(id, name, version, author, width, height, published);
     }
 
     public Task ImportAsync(string file) => RunAsync(async () =>

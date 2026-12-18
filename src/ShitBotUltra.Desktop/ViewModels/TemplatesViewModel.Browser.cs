@@ -207,11 +207,13 @@ public partial class TemplatesViewModel
                 throw new InvalidOperationException("Enter a local browser executable path or download ChromeHeadlessShell first.");
 
             var probe = await _api.ProbeBrowserAsync(targetPath, session);
-            var sections = await _api.ManagementRequestAsync(HttpMethod.Get, "api/v1/config/sections", session)
-                ?? throw new InvalidDataException("Core returned no configuration revision.");
-            var revision = sections.GetProperty("revision").GetString() ?? "";
-            if (string.IsNullOrWhiteSpace(revision))
-                throw new InvalidDataException("Core configuration revision is missing.");
+            var localStore = new LocalConfigStore();
+            var revision = await localStore.ReadRevisionAsync();
+            if (string.IsNullOrWhiteSpace(revision) || revision == "new")
+            {
+                await localStore.UpdateRenderingBrowserAsync(probe.ResolvedPath, probe.Product);
+                revision = await localStore.ReadRevisionAsync();
+            }
 
             await _api.ApplyBrowserAsync(probe.ResolvedPath, probe.Product, revision, session);
             BrowserPathInput = probe.ResolvedPath;
@@ -256,7 +258,16 @@ public partial class TemplatesViewModel
         var zh = LocalizationService.Current.IsChinese;
         foreach (var item in _rawBrowserVersions)
         {
-            var channel = string.IsNullOrWhiteSpace(item.Channel) ? "" : $" ({item.Channel})";
+            var rawChannel = item.Channel ?? "";
+            var localizedChannel = zh ? rawChannel switch
+            {
+                "Stable" => "稳定版",
+                "Beta" => "Beta 测试版",
+                "Dev" => "Dev 开发版",
+                "Canary" => "Canary 预览版",
+                _ => rawChannel
+            } : rawChannel;
+            var channel = string.IsNullOrWhiteSpace(localizedChannel) ? "" : $" ({localizedChannel})";
             var tag = item.Recommended ? (zh ? " · 推荐" : " · Recommended") : "";
             BrowserVersions.Add(new BrowserVersionOption(item.Version, item.Channel ?? "", $"{item.Version}{channel}{tag}"));
         }
@@ -277,19 +288,19 @@ public partial class TemplatesViewModel
         if (state.RuntimeEnabled && !string.IsNullOrWhiteSpace(state.RuntimeBrowserVersion))
         {
             BrowserStatusSummary = zh
-                ? $"图像渲染已就绪 · {state.RuntimeBrowserVersion} ({state.Platform})"
-                : $"Image rendering ready · {state.RuntimeBrowserVersion} ({state.Platform})";
+                ? $"渲染浏览器已就绪 · {state.RuntimeBrowserVersion}"
+                : $"Image rendering ready · {state.RuntimeBrowserVersion}";
         }
         else if (!state.Supported)
         {
             BrowserStatusSummary = zh
-                ? $"当前平台（{state.Platform}）暂不支持内置自动下载，请手动填写本机 Chromium 路径。"
+                ? $"当前平台（{state.Platform}）暂不支持自动下载，请填写本机 Chrome / Edge 路径。"
                 : $"Managed ChromeHeadlessShell downloads are not built in for {state.Platform}; configure a local executable path instead.";
         }
         else
         {
             BrowserStatusSummary = zh
-                ? $"未配置浏览器（平台 {state.Platform}），群命令将自动以文字回复；可在此一键下载 ChromeHeadlessShell。"
+                ? "尚未配置渲染浏览器，群命令暂时以文字回复；点击下方「下载并启用」即可自动安装。"
                 : $"No browser configured ({state.Platform}); commands fall back to text replies until ChromeHeadlessShell is configured.";
         }
 

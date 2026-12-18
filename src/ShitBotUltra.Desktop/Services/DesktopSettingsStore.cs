@@ -31,10 +31,17 @@ public sealed class DesktopSettingsStore
                 CoreJsonContext.PrettyDefault.DesktopSettings,
                 cancellationToken) ?? new DesktopSettings();
 
+            var port = settings.CorePort is >= 1 and <= 65535
+                ? settings.CorePort
+                : (Uri.TryCreate(settings.CoreEndpoint, UriKind.Absolute, out var parsed) && parsed.Port is >= 1 and <= 65535
+                    ? parsed.Port
+                    : DesktopSettings.DefaultCorePort);
+
             return settings with
             {
+                CorePort = port,
                 CoreEndpoint = string.IsNullOrWhiteSpace(settings.CoreEndpoint)
-                    ? new DesktopSettings().CoreEndpoint
+                    ? Services.CoreEndpoint.FixedLocal(port).AbsoluteUri
                     : settings.CoreEndpoint,
                 CliExecutablePath = string.IsNullOrWhiteSpace(settings.CliExecutablePath)
                     ? new DesktopSettings().CliExecutablePath

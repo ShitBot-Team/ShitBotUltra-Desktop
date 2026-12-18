@@ -18,20 +18,25 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _activeOperation;
     private Task? _eventRefresh;
+    private Task? _reconnectLoop;
     private bool _refreshRequested;
     private bool _initialized;
     private bool _exiting;
     private bool _disposed;
+    private bool _allowAutoReconnect;
+    private int _consecutiveTelemetryFailures;
     private DesktopSettings _settings = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VersionText))]
     [NotifyPropertyChangedFor(nameof(CoreStateText))]
     [NotifyPropertyChangedFor(nameof(UptimeText))]
-    [NotifyPropertyChangedFor(nameof(InstanceIdText))]
     [NotifyPropertyChangedFor(nameof(ManagementUrlText))]
+    [NotifyPropertyChangedFor(nameof(FixedWebSocketUrl))]
+    [NotifyPropertyChangedFor(nameof(HeaderBadgeText))]
     [NotifyPropertyChangedFor(nameof(IsConnected))]
     [NotifyPropertyChangedFor(nameof(IsDisconnected))]
+    [NotifyPropertyChangedFor(nameof(IsOfflineIndicator))]
     [NotifyPropertyChangedFor(nameof(CanToggleWebUi))]
     [NotifyPropertyChangedFor(nameof(CanOpenWebUi))]
     [NotifyPropertyChangedFor(nameof(NeedsPublicTokenChange))]
@@ -48,13 +53,22 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [NotifyPropertyChangedFor(nameof(AdapterSummary))]
     [NotifyPropertyChangedFor(nameof(ServerMetricValue))]
     [NotifyPropertyChangedFor(nameof(AdapterMetricValue))]
+    [NotifyPropertyChangedFor(nameof(NodeConnectedCountText))]
+    [NotifyPropertyChangedFor(nameof(NodeTotalSubText))]
+    [NotifyPropertyChangedFor(nameof(AdapterConnectedCountText))]
+    [NotifyPropertyChangedFor(nameof(AdapterTotalSubText))]
+    [NotifyPropertyChangedFor(nameof(PlayerGaugeSweep))]
+    [NotifyPropertyChangedFor(nameof(NodeGaugeSweep))]
+    [NotifyPropertyChangedFor(nameof(AdapterGaugeSweep))]
     private CoreStatus? status;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlayerSummary))]
     [NotifyPropertyChangedFor(nameof(OnlinePlayerCountText))]
+    [NotifyPropertyChangedFor(nameof(OnlinePlayerTotalText))]
     [NotifyPropertyChangedFor(nameof(PlayerMetricDetail))]
     [NotifyPropertyChangedFor(nameof(BoundPlayerCountText))]
+    [NotifyPropertyChangedFor(nameof(BoundTotalSubText))]
     [NotifyPropertyChangedFor(nameof(BoundMetricDetail))]
     [NotifyPropertyChangedFor(nameof(NodeSummary))]
     [NotifyPropertyChangedFor(nameof(AdapterSummary))]
@@ -62,6 +76,10 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [NotifyPropertyChangedFor(nameof(ServerMetricDetail))]
     [NotifyPropertyChangedFor(nameof(AdapterMetricValue))]
     [NotifyPropertyChangedFor(nameof(AdapterMetricDetail))]
+    [NotifyPropertyChangedFor(nameof(NodeConnectedCountText))]
+    [NotifyPropertyChangedFor(nameof(NodeTotalSubText))]
+    [NotifyPropertyChangedFor(nameof(AdapterConnectedCountText))]
+    [NotifyPropertyChangedFor(nameof(AdapterTotalSubText))]
     [NotifyPropertyChangedFor(nameof(RoutesAndCommandsSummary))]
     [NotifyPropertyChangedFor(nameof(HostMetrics))]
     [NotifyPropertyChangedFor(nameof(HasHostMetrics))]
@@ -71,23 +89,46 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [NotifyPropertyChangedFor(nameof(HostGoroutinesText))]
     [NotifyPropertyChangedFor(nameof(HostPlatformText))]
     [NotifyPropertyChangedFor(nameof(HostDatabaseText))]
+    [NotifyPropertyChangedFor(nameof(PlayerGaugeSweep))]
+    [NotifyPropertyChangedFor(nameof(NodeGaugeSweep))]
+    [NotifyPropertyChangedFor(nameof(AdapterGaugeSweep))]
     private DashboardSnapshot? dashboard;
 
-    [ObservableProperty] private string connectionState = "Not connected";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeaderBadgeText))]
+    private string connectionState = "Not connected";
+
     [ObservableProperty] private string errorMessage = string.Empty;
-    [ObservableProperty] private string eventStreamState = "Disconnected";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReconnecting))]
+    [NotifyPropertyChangedFor(nameof(IsOfflineIndicator))]
+    [NotifyPropertyChangedFor(nameof(HeaderBadgeText))]
+    private string eventStreamState = "Disconnected";
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotBusy))]
     private bool isBusy;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ConnectionModeText))]
     private bool isManagedProcess;
+
     [ObservableProperty] private bool webUiEnabled;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanToggleWebUi))]
     [NotifyPropertyChangedFor(nameof(CanOpenWebUi))]
     private bool isWebUiBusy;
+
     [ObservableProperty] private string webUiMessage = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedEndpointUrl))]
+    [NotifyPropertyChangedFor(nameof(FixedWebSocketUrl))]
+    [NotifyPropertyChangedFor(nameof(ActivePortLabel))]
+    [NotifyPropertyChangedFor(nameof(HeaderBadgeText))]
+    private int activePort = DesktopSettings.DefaultCorePort;
 
     private CoreConnectionsSnapshot? _lastConnections;
     public ObservableCollection<ConnectionRow> ConnectionRows { get; } = [];
@@ -98,6 +139,8 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     public ObservableCollection<string> HiddenTelemetryNodeIds { get; } = [];
     public bool IsConnected => Status is not null && _apiClient.IsAuthenticated;
     public bool IsDisconnected => !IsConnected;
+    public bool IsReconnecting => !IsConnected && (EventStreamState == "Reconnecting" || ConnectionState == "Reconnecting");
+    public bool IsOfflineIndicator => !IsConnected && !IsReconnecting;
     public bool IsNotBusy => !IsBusy;
     public bool NeedsCoreShutdownOnExit => !_disposed && (_processManager.IsManagedProcessRunning || _activeOperation is { IsCompleted: false });
     public bool CanToggleWebUi => IsConnected && !IsWebUiBusy;
@@ -125,36 +168,77 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     public string HostDatabaseText => HostMetrics is not null ? HostMetrics.DatabaseDriver.ToUpperInvariant() : "—";
     public bool HasWebUiMessage => !string.IsNullOrWhiteSpace(WebUiMessage);
     public bool HasErrorMessage => !string.IsNullOrWhiteSpace(ErrorMessage);
+
+    public string FixedEndpointUrl => CoreEndpoint.FixedLocal(ActivePort).AbsoluteUri;
+    public string FixedWebSocketUrl => CoreEndpoint.BuildWebSocketUri(_apiClient.ConfiguredEndpoint ?? CoreEndpoint.FixedLocal(ActivePort)).AbsoluteUri;
+    public string ActivePortLabel => $":{ActivePort}";
+
+    public string HeaderBadgeText
+    {
+        get
+        {
+            var i18n = LocalizationService.Current;
+            if (IsConnected)
+            {
+                var port = _apiClient.ConfiguredEndpoint?.Port is > 0 and var p ? p : ActivePort;
+                return i18n.IsChinese ? $"Core 在线 · :{port}" : $"Core Online · :{port}";
+            }
+            if (IsReconnecting)
+            {
+                return i18n.IsChinese ? $"正在自动重连 · :{ActivePort}" : $"Reconnecting · :{ActivePort}";
+            }
+            return i18n.Text(ConnectionState);
+        }
+    }
+
     public string ConnectionModeText => IsManagedProcess
         ? "Core started by this Desktop session."
         : IsConnected ? "Attached Core. Its process remains under its own host's control."
-        : "Local Core connects automatically. External connections are available in advanced settings.";
+        : "Local Core connects automatically via fixed port with WebSocket auto-reconnect.";
     public string VersionText => DisplayFormatters.FormatVersion(Status?.Version);
     public string CoreStateText => Status is null ? LocalizationService.Current.Text("Not connected") : DisplayFormatters.ConnectionStateLabel(Status.State);
     public string UptimeText => Status is null ? "—" : DisplayFormatters.FormatUptime(Status.StartedAt);
-    public string InstanceIdText => Status is null ? "No Core instance connected." : $"Instance: {Status.InstanceId}";
-    public string ManagementUrlText => _apiClient.ConfiguredEndpoint?.AbsoluteUri ?? "Management API URL unavailable.";
+    public string ManagementUrlText => _apiClient.ConfiguredEndpoint?.AbsoluteUri ?? FixedEndpointUrl;
+
     public string PlayerSummary => Dashboard is null ? "-" : $"{Dashboard.Counts.Online} online / {Dashboard.Counts.Players} known";
-    public string OnlinePlayerCountText => Dashboard is null ? "-" : Dashboard.Counts.Online.ToString();
+    public string OnlinePlayerCountText => Dashboard is null ? "0" : Dashboard.Counts.Online.ToString();
+    public string OnlinePlayerTotalText => Dashboard is null ? "/ 0" : $"/ {Dashboard.Counts.Players}";
     public string PlayerMetricDetail => Dashboard is null
         ? LocalizationService.Current.Text("Live sessions and saved player records")
         : (LocalizationService.Current.IsChinese
             ? $"已知 {Dashboard.Counts.Players} 名玩家 · 未入名单 {Dashboard.Counts.Unlisted}"
             : $"{Dashboard.Counts.Players} known · {Dashboard.Counts.Unlisted} unlisted");
-    public string BoundPlayerCountText => Dashboard is null ? "-" : Dashboard.Counts.Bound.ToString();
+
+    public string BoundPlayerCountText => Dashboard is null ? "0" : Dashboard.Counts.Bound.ToString();
+    public string BoundTotalSubText => Dashboard is null ? "/ 0" : $"/ {Dashboard.Counts.Bound + Dashboard.Counts.WhitelistOnly}";
     public string BoundMetricDetail => Dashboard is null
         ? LocalizationService.Current.Text("Manage access for every game network")
         : (LocalizationService.Current.IsChinese
             ? $"另有 {Dashboard.Counts.WhitelistOnly} 名无账号白名单"
             : $"{Dashboard.Counts.WhitelistOnly} whitelist-only");
+
     public string ServerMetricValue => Dashboard is null ? $"{Status?.Nodes.Count ?? 0}" : $"{Dashboard.ConnectedNodes} / {Dashboard.Nodes}";
+    public string NodeConnectedCountText => Dashboard is null ? $"{Status?.Nodes.Count ?? 0}" : Dashboard.ConnectedNodes.ToString();
+    public string NodeTotalSubText => Dashboard is null ? $"/ {Status?.Nodes.Count ?? 0}" : $"/ {Dashboard.Nodes}";
     public string ServerMetricDetail => LocalizationService.Current.Text("Connected nodes in the running configuration");
+
     public string AdapterMetricValue => Dashboard is null ? $"{Status?.Adapters.Count ?? 0}" : $"{Dashboard.ConnectedAdapters} / {Dashboard.Adapters}";
-    public string AdapterMetricDetail => Dashboard is null
-        ? LocalizationService.Current.Text("OneBot, official QQ and registered adapters")
-        : (LocalizationService.Current.IsChinese
-            ? $"已启用 {Dashboard.EnabledAdapters} · 已连接 {Dashboard.ConnectedAdapters}"
-            : $"{Dashboard.EnabledAdapters} enabled · {Dashboard.ConnectedAdapters} connected");
+    public string AdapterConnectedCountText => Dashboard is null ? $"{Status?.Adapters.Count ?? 0}" : Dashboard.ConnectedAdapters.ToString();
+    public string AdapterTotalSubText => Dashboard is null ? $"/ {Status?.Adapters.Count ?? 0}" : $"/ {Dashboard.Adapters}";
+    public string AdapterMetricDetail => LocalizationService.Current.Text("OneBot, official QQ and registered adapters");
+
+    public double PlayerGaugeSweep => !IsConnected || Dashboard is null
+        ? 0
+        : Math.Clamp((Dashboard.Counts.Players > 0 ? (double)Dashboard.Counts.Online / Dashboard.Counts.Players : (Dashboard.Counts.Online > 0 ? 1.0 : 0.12)) * 240.0, 18.0, 240.0);
+
+    public double NodeGaugeSweep => !IsConnected || Dashboard is null
+        ? 0
+        : Math.Clamp((Dashboard.Nodes > 0 ? (double)Dashboard.ConnectedNodes / Dashboard.Nodes : 0.12) * 240.0, 18.0, 240.0);
+
+    public double AdapterGaugeSweep => !IsConnected || Dashboard is null
+        ? 0
+        : Math.Clamp((Dashboard.Adapters > 0 ? (double)Dashboard.ConnectedAdapters / Dashboard.Adapters : 0.12) * 240.0, 18.0, 240.0);
+
     public string RoutesAndCommandsSummary => Dashboard is null
         ? "—"
         : (LocalizationService.Current.IsChinese
@@ -175,6 +259,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         _logService = logService;
         _eventStream.EventReceived += OnEventReceived;
         _eventStream.StateChanged += OnEventStreamServiceStateChanged;
+        _eventStream.ConnectionDropped += OnEventStreamConnectionDropped;
         _processManager.ManagedProcessExited += OnManagedProcessExited;
         LocalizationService.Current.LanguageChanged += OnLanguageChanged;
     }
@@ -186,54 +271,106 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         return RunOperationAsync(async token =>
         {
             _settings = await _settingsStore.LoadAsync(token);
+            ActivePort = _settings.EffectivePort(CoreEndpoint.LaunchPortOverride);
             NotifyTelemetrySettingsChanged();
-            _logService.Info("Desktop", "Desktop session initialized.");
-            if (_settings.StartCoreOnLaunch)
+            _logService.Info("Desktop", $"Desktop session initialized (fixed port {ActivePort}).");
+
+            if (_settings.StartCoreOnLaunch || CoreEndpoint.LaunchPortOverride.HasValue)
             {
-                await StartAndConnectAsync(_settings, token);
+                _allowAutoReconnect = true;
+                try
+                {
+                    await StartAndConnectAsync(_settings, token);
+                }
+                catch (Exception) when (!_disposed && !_exiting && _allowAutoReconnect)
+                {
+                    ScheduleAutoReconnect();
+                    throw;
+                }
                 return;
             }
-            // Opting out of process startup does not require a second login for
-            // an already running instance belonging to this configuration directory.
-            var requested = CoreEndpoint.Parse(_settings.CoreEndpoint);
-            var local = requested.IsLoopback
-                ? await CoreInstanceDiscovery.TryReadAsync(CorePaths.GetDefaultConfigDirectory(), cancellationToken: token)
-                : null;
-            if (local is not null) await ConnectDiscoveredAsync(local, token);
-            else ConnectionState = "Automatic startup is disabled. Reconnect or use advanced connection settings.";
+
+            var endpoint = ResolveEffectiveEndpoint(_settings);
+            if (endpoint.IsLoopback && await _apiClient.ProbeAsync(endpoint, token))
+            {
+                _allowAutoReconnect = true;
+                await ConnectFixedLocalAsync(endpoint, null, token);
+            }
+            else
+            {
+                ConnectionState = "Automatic startup is disabled. Reconnect or use advanced connection settings.";
+            }
         }, cancellationToken: cancellationToken);
     }
 
-    public Task ConnectAsync(string endpointText, string adminToken, CancellationToken cancellationToken = default) =>
-        RunOperationAsync(token => ConnectCoreAsync(CoreEndpoint.Parse(endpointText), adminToken, null, token),
-            propagate: true, cancellationToken: cancellationToken);
+    private Uri ResolveEffectiveEndpoint(DesktopSettings settings)
+    {
+        var effectivePort = settings.EffectivePort(CoreEndpoint.LaunchPortOverride);
+        ActivePort = effectivePort;
+        if (CoreEndpoint.LaunchPortOverride.HasValue || string.IsNullOrWhiteSpace(settings.CoreEndpoint))
+            return CoreEndpoint.FixedLocal(effectivePort);
+        var parsed = CoreEndpoint.Parse(settings.CoreEndpoint);
+        return parsed.IsLoopback ? CoreEndpoint.FixedLocal(effectivePort) : parsed;
+    }
 
-    // An empty advanced token may use only the exact local configuration's
-    // discovered address. A reachable loopback port alone is never sufficient.
+    public Task ConnectAsync(string endpointText, string adminToken, CancellationToken cancellationToken = default)
+    {
+        _allowAutoReconnect = true;
+        var parsed = CoreEndpoint.Parse(endpointText);
+        if (parsed.Port is >= 1 and <= 65535) ActivePort = parsed.Port;
+        return RunOperationAsync(token => ConnectCoreAsync(parsed, adminToken, null, allowLocalTokenReload: false, token),
+            propagate: true, cancellationToken: cancellationToken);
+    }
+
     public Task ConnectLocalAsync(string endpointText, CancellationToken cancellationToken = default) =>
         RunOperationAsync(async token =>
         {
+            _allowAutoReconnect = true;
             var requested = CoreEndpoint.Parse(endpointText);
             if (!requested.IsLoopback)
                 throw new InvalidOperationException("Enter the external Core admin token explicitly.");
-            var local = await CoreInstanceDiscovery.TryReadAsync(CorePaths.GetDefaultConfigDirectory(), cancellationToken: token)
-                ?? throw new InvalidOperationException("No verified local Core instance was found. Start Core or enter its token explicitly.");
-            if (requested.Port != local.Endpoint.Port || requested.Scheme != local.Endpoint.Scheme)
-                throw new InvalidOperationException("The entered address does not match this configuration directory's Core instance. Enter its token explicitly.");
-            await ConnectDiscoveredAsync(local, token);
+            ActivePort = requested.Port > 0 ? requested.Port : DesktopSettings.DefaultCorePort;
+            await ConnectFixedLocalAsync(CoreEndpoint.FixedLocal(ActivePort), null, token);
+        }, propagate: true, cancellationToken: cancellationToken);
+
+    public Task ApplyPortAsync(int newPort, CancellationToken cancellationToken = default) =>
+        RunOperationAsync(async token =>
+        {
+            if (newPort is < 1 or > 65535)
+                throw new ArgumentOutOfRangeException(nameof(newPort), "Port must be between 1 and 65535.");
+            _allowAutoReconnect = true;
+            CoreEndpoint.LaunchPortOverride = null;
+            var current = await _settingsStore.LoadAsync(token);
+            var updated = current with
+            {
+                CorePort = newPort,
+                CoreEndpoint = CoreEndpoint.FixedLocal(newPort).AbsoluteUri
+            };
+            await _settingsStore.SaveAsync(updated, token);
+            _settings = updated;
+            ActivePort = newPort;
+            if (_processManager.IsManagedProcessRunning)
+                await StopOwnedCoreAsync(token);
+            await StartAndConnectAsync(updated, token);
         }, propagate: true, cancellationToken: cancellationToken);
 
     private async Task StartAndConnectAsync(DesktopSettings settings, CancellationToken token)
     {
-        ConnectionState = "Starting or locating Core...";
-        var result = await _processManager.StartOrAttachAsync(settings.CliExecutablePath,
-            settings.CliArguments, CoreEndpoint.Parse(settings.CoreEndpoint), token);
+        ConnectionState = "Starting Core";
+        var endpoint = ResolveEffectiveEndpoint(settings);
+        var result = await _processManager.StartOrAttachAsync(
+            settings.CliExecutablePath,
+            settings.CliArguments,
+            endpoint,
+            token);
         _logService.Info("Process", result.Disposition == CoreStartDisposition.StartedByDesktop
-            ? "Started the local Core host process." : "Located an existing Core instance.");
-        if (result.Instance is not null)
+            ? $"Started the local Core host process on port {result.Endpoint.Port}."
+            : $"Connected to Core host on port {result.Endpoint.Port}.");
+
+        if (result.Endpoint.IsLoopback)
         {
             if (Status is null) IsManagedProcess = _processManager.IsManagedProcessFor(result.Endpoint);
-            await ConnectDiscoveredAsync(result.Instance, token);
+            await ConnectFixedLocalAsync(result.Endpoint, result.Instance, result.DesktopToken, token);
         }
         else if (IsConnected && Equals(_apiClient.ConfiguredEndpoint, result.Endpoint))
         {
@@ -245,22 +382,31 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
-    private async Task ConnectDiscoveredAsync(CoreInstanceInfo instance, CancellationToken token)
+    private async Task ConnectFixedLocalAsync(Uri endpoint, CoreInstanceInfo? instance, string? desktopToken, CancellationToken token)
     {
-        var directory = CorePaths.GetDefaultConfigDirectory();
-        var current = await CoreInstanceDiscovery.TryReadAsync(directory, instance.ProcessId, token);
-        if (current is null || current.InstanceId != instance.InstanceId || current.Endpoint != instance.Endpoint)
-            throw new InvalidOperationException("The local Core instance changed during discovery. Reconnect to refresh its identity.");
-        var credential = await CoreCredentialReader.TryReadAdminTokenAsync(directory, token)
-            ?? throw new InvalidOperationException("The verified Core has not created its local admin credential yet.");
-        await ConnectCoreAsync(current.Endpoint, credential, current, token);
+        var credential = desktopToken;
+        if (string.IsNullOrWhiteSpace(credential))
+        {
+            var directory = CorePaths.GetDefaultConfigDirectory();
+            for (var attempt = 0; attempt < 6; attempt++)
+            {
+                credential = await CoreCredentialReader.TryReadAdminTokenAsync(directory, token);
+                if (!string.IsNullOrEmpty(credential)) break;
+                await Task.Delay(150, token);
+            }
+            credential ??= "admin123";
+        }
+        await ConnectCoreAsync(endpoint, credential, instance, allowLocalTokenReload: true, token);
     }
 
-    private async Task ConnectCoreAsync(Uri endpoint, string credential, CoreInstanceInfo? expected, CancellationToken token)
+    private Task ConnectFixedLocalAsync(Uri endpoint, CoreInstanceInfo? instance, CancellationToken token) =>
+        ConnectFixedLocalAsync(endpoint, instance, null, token);
+
+    private async Task ConnectCoreAsync(Uri endpoint, string credential, CoreInstanceInfo? expected, bool allowLocalTokenReload, CancellationToken token)
     {
         await _eventStream.StopAsync();
         ClearSnapshot();
-        _apiClient.Configure(endpoint, credential);
+        _apiClient.Configure(endpoint, credential, allowLocalTokenReload);
         var session = _apiClient.ConnectionVersion;
         try
         {
@@ -276,42 +422,56 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             Status = coreStatus;
             Dashboard = snapshot;
             ReplaceNetworks(snapshot);
+            ReplaceTelemetry(snapshot);
             ReplaceConnections(connections);
             IsManagedProcess = _processManager.IsManagedProcessFor(endpoint);
             WebUiEnabled = coreStatus.WebUiEnabled;
+            _consecutiveTelemetryFailures = 0;
+            if (endpoint.Port is >= 1 and <= 65535) ActivePort = endpoint.Port;
             await _eventStream.StartAsync();
-            ConnectionState = $"Connected to Core {DisplayFormatters.FormatVersion(coreStatus.Version)}";
-            _logService.Info("Core", $"Connected to Core {coreStatus.Version} at {endpoint}.");
+            ConnectionState = "Connected";
+            _logService.Info("Core", $"Connected to Core at {endpoint}.");
         }
         catch
         {
-            // Never tear down a later connection because an older attempt failed.
             if (session == _apiClient.ConnectionVersion)
             {
                 _apiClient.ClearCredentials();
                 ClearSnapshot();
                 IsManagedProcess = _processManager.IsManagedProcessFor(endpoint);
-                ConnectionState = "Connection failed";
+                ConnectionState = _allowAutoReconnect ? "Reconnecting" : "Connection failed";
             }
             throw;
         }
     }
 
     [RelayCommand]
-    private Task StartCoreAsync() => RunOperationAsync(async token =>
-        await StartAndConnectAsync(await _settingsStore.LoadAsync(token), token));
-
-    [RelayCommand]
-    private Task RestartCoreAsync() => RunOperationAsync(async token =>
+    private Task StartCoreAsync()
     {
-        if (!IsManagedProcess) throw new InvalidOperationException("Only a Core process started by this Desktop session can be restarted here.");
-        var settings = await _settingsStore.LoadAsync(token);
-        await StopOwnedCoreAsync(token);
-        await StartAndConnectAsync(settings, token);
-    });
+        _allowAutoReconnect = true;
+        return RunOperationAsync(async token =>
+            await StartAndConnectAsync(await _settingsStore.LoadAsync(token), token));
+    }
 
     [RelayCommand]
-    private Task StopCoreAsync() => RunOperationAsync(StopOwnedCoreAsync);
+    public Task RestartCoreAsync()
+    {
+        _allowAutoReconnect = true;
+        return RunOperationAsync(async token =>
+        {
+            var settings = await _settingsStore.LoadAsync(token);
+            if (IsManagedProcess)
+                await StopOwnedCoreAsync(token);
+            await StartAndConnectAsync(settings, token);
+        });
+    }
+
+    [RelayCommand]
+    private Task StopCoreAsync()
+    {
+        _allowAutoReconnect = false;
+        return RunOperationAsync(StopOwnedCoreAsync);
+    }
 
     private async Task StopOwnedCoreAsync(CancellationToken token)
     {
@@ -325,16 +485,20 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         _logService.Info("Process", "Gracefully stopped the Core process started by this Desktop session.");
     }
 
-    public Task ForceStopCoreAsync(CancellationToken cancellationToken = default) => RunOperationAsync(async token =>
+    public Task ForceStopCoreAsync(CancellationToken cancellationToken = default)
     {
-        if (!IsManagedProcess)
-            throw new InvalidOperationException("Only a process started by this Desktop session can be force-stopped.");
-        await _processManager.ForceStopManagedAsync(token);
-        await DisconnectAsync();
-        IsManagedProcess = false;
-        ConnectionState = "Managed Core was force-stopped.";
-        _logService.Warning("Process", "Force-stopped the Core process tree after explicit user confirmation.");
-    }, propagate: true, cancellationToken: cancellationToken);
+        _allowAutoReconnect = false;
+        return RunOperationAsync(async token =>
+        {
+            if (!IsManagedProcess)
+                throw new InvalidOperationException("Only a process started by this Desktop session can be force-stopped.");
+            await _processManager.ForceStopManagedAsync(token);
+            await DisconnectAsync();
+            IsManagedProcess = false;
+            ConnectionState = "Managed Core was force-stopped.";
+            _logService.Warning("Process", "Force-stopped the Core process tree after explicit user confirmation.");
+        }, propagate: true, cancellationToken: cancellationToken);
+    }
 
     [RelayCommand]
     private Task RefreshAsync() => !_apiClient.IsAuthenticated ? Task.CompletedTask : RunOperationAsync(RefreshCoreAsync);
@@ -356,7 +520,8 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         ReplaceTelemetry(snapshot);
         ReplaceConnections(connections);
         WebUiEnabled = coreStatus.WebUiEnabled;
-        ConnectionState = $"Connected to Core {DisplayFormatters.FormatVersion(coreStatus.Version)}";
+        _consecutiveTelemetryFailures = 0;
+        ConnectionState = "Connected";
     }
 
     public async Task SilentTelemetryTickAsync()
@@ -367,6 +532,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             var snapshot = await _apiClient.GetDashboardAsync(_lifetime.Token);
             if (snapshot is not null && !_disposed && _apiClient.IsAuthenticated)
             {
+                _consecutiveTelemetryFailures = 0;
                 Dashboard = snapshot;
                 ReplaceNetworks(snapshot);
                 ReplaceTelemetry(snapshot);
@@ -374,7 +540,13 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         }
         catch
         {
-            // Keep existing dashboard snapshot when a periodic tick fails transiently.
+            _consecutiveTelemetryFailures++;
+            if (_consecutiveTelemetryFailures >= 2 && _allowAutoReconnect && !_disposed && !_exiting)
+            {
+                await DisconnectAsync();
+                ConnectionState = "Reconnecting";
+                ScheduleAutoReconnect();
+            }
         }
     }
 
@@ -437,11 +609,13 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             if (exception is CoreApiException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden })
             {
                 await DisconnectAsync();
+                if (_allowAutoReconnect && (_apiClient.ConfiguredEndpoint?.IsLoopback ?? true))
+                    ScheduleAutoReconnect();
             }
             if (!_disposed && exception is not OperationCanceledException)
             {
                 ErrorMessage = exception.Message;
-                if (!IsConnected) ConnectionState = "Core is unavailable. Reconnect to try again.";
+                if (!IsConnected) ConnectionState = _allowAutoReconnect ? "Reconnecting" : "Core is unavailable. Reconnect to try again.";
                 if (Status is null) IsManagedProcess = _processManager.IsManagedProcessRunning;
                 _logService.Warning("Core", $"Core operation failed ({exception.GetType().Name}).");
             }
@@ -451,6 +625,66 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         {
             if (ReferenceEquals(_activeOperation, pending)) _activeOperation = null;
             IsBusy = false;
+        }
+    }
+
+    private void ScheduleAutoReconnect()
+    {
+        if (_disposed || _exiting || !_allowAutoReconnect) return;
+        if (_reconnectLoop is { IsCompleted: false }) return;
+        _reconnectLoop = AutoReconnectLoopAsync();
+    }
+
+    private async Task AutoReconnectLoopAsync()
+    {
+        var delaySeconds = 1.5;
+        while (!_disposed && !_exiting && _allowAutoReconnect && !_lifetime.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(delaySeconds), _lifetime.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            if (_disposed || _exiting || !_allowAutoReconnect) break;
+            if (IsConnected && EventStreamState == "Connected") break;
+            if (IsBusy) continue;
+
+            try
+            {
+                var settings = await _settingsStore.LoadAsync(_lifetime.Token);
+                _settings = settings;
+                var endpoint = ResolveEffectiveEndpoint(settings);
+
+                if (endpoint.IsLoopback)
+                {
+                    await RunOperationAsync(token => StartAndConnectAsync(settings, token), propagate: true, cancellationToken: _lifetime.Token);
+                }
+                else
+                {
+                    // Remote Core: probe endpoint and refresh when back online.
+                    if (await _apiClient.ProbeAsync(endpoint, _lifetime.Token))
+                        await RefreshAsync();
+                }
+
+                if (IsConnected)
+                {
+                    _dispatcher.Enqueue(() => ErrorMessage = string.Empty);
+                    _logService.Info("Core", $"Auto-reconnected to Core on port {ActivePort}.");
+                    break;
+                }
+            }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception)
+            {
+                delaySeconds = Math.Min(delaySeconds * 1.5, 10.0);
+            }
         }
     }
 
@@ -484,11 +718,14 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(HasHiddenTelemetryNodes));
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(IsDisconnected));
+        OnPropertyChanged(nameof(IsReconnecting));
+        OnPropertyChanged(nameof(IsOfflineIndicator));
         OnPropertyChanged(nameof(CanToggleWebUi));
         OnPropertyChanged(nameof(CanOpenWebUi));
         OnPropertyChanged(nameof(NeedsPublicTokenChange));
         OnPropertyChanged(nameof(ConnectionModeText));
         OnPropertyChanged(nameof(ManagementUrlText));
+        OnPropertyChanged(nameof(HeaderBadgeText));
     }
 
     private void ReplaceTelemetry(DashboardSnapshot? snapshot)
@@ -579,6 +816,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             OnPropertyChanged(nameof(ServerMetricDetail));
             OnPropertyChanged(nameof(AdapterMetricDetail));
             OnPropertyChanged(nameof(RoutesAndCommandsSummary));
+            OnPropertyChanged(nameof(HeaderBadgeText));
         });
     }
 
@@ -599,7 +837,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         _dispatcher.Enqueue(() =>
         {
             if (_disposed || _exiting || session != _apiClient.ConnectionVersion) return;
-            if (value.Type is "reset" or "webui.changed" or "connections" or "node.connected" or "node.disconnected" or "adapter.error" or "players.changed" or "bindings.changed")
+            if (value.Type is "reset" or "webui.changed" or "admin_token.changed" or "connections" or "node.connected" or "node.disconnected" or "adapter.error" or "players.changed" or "bindings.changed")
                 ScheduleRefresh();
         });
     }
@@ -639,9 +877,38 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             {
                 _apiClient.ClearCredentials();
                 ClearSnapshot();
-                ConnectionState = "Core authentication expired. Reconnect to sign in again.";
+                if (_allowAutoReconnect)
+                {
+                    ConnectionState = "Reconnecting";
+                    ScheduleAutoReconnect();
+                }
+                else
+                {
+                    ConnectionState = "Core authentication expired. Reconnect to sign in again.";
+                }
             }
         });
+    }
+
+    private void OnEventStreamConnectionDropped()
+    {
+        if (_disposed || _exiting || !_allowAutoReconnect) return;
+        _ = Task.Run(async () =>
+        {
+            var endpoint = _apiClient.ConfiguredEndpoint ?? CoreEndpoint.FixedLocal(ActivePort);
+            var reachable = await _apiClient.ProbeAsync(endpoint, _lifetime.Token);
+            if (!reachable && _allowAutoReconnect && !_disposed && !_exiting)
+            {
+                _dispatcher.Enqueue(() =>
+                {
+                    if (_disposed || _exiting) return;
+                    _apiClient.ClearCredentials();
+                    ClearSnapshot();
+                    ConnectionState = "Reconnecting";
+                    ScheduleAutoReconnect();
+                });
+            }
+        }, _lifetime.Token);
     }
 
     private void OnManagedProcessExited(int exitCode)
@@ -655,8 +922,16 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             if (!wasCurrent) return;
             _apiClient.ClearCredentials();
             ClearSnapshot();
-            ConnectionState = $"Managed Core exited (code {exitCode}).";
             _ = _eventStream.StopAsync();
+            if (_allowAutoReconnect)
+            {
+                ConnectionState = "Reconnecting";
+                ScheduleAutoReconnect();
+            }
+            else
+            {
+                ConnectionState = $"Managed Core exited (code {exitCode}).";
+            }
         });
     }
 
@@ -722,12 +997,18 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (_disposed || _exiting) return;
         _exiting = true;
+        _allowAutoReconnect = false;
         await StopSessionAndOwnedCoreAsync();
     }
 
     private async Task StopSessionAndOwnedCoreAsync()
     {
         _lifetime.Cancel();
+        if (_reconnectLoop is { } reconnect)
+        {
+            try { await reconnect; }
+            catch (Exception) { }
+        }
         if (_activeOperation is { } operation)
         {
             try { await operation; }
@@ -755,12 +1036,14 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         if (!_exiting)
         {
             _exiting = true;
+            _allowAutoReconnect = false;
             await StopSessionAndOwnedCoreAsync();
         }
         _disposed = true;
         LocalizationService.Current.LanguageChanged -= OnLanguageChanged;
         _eventStream.EventReceived -= OnEventReceived;
         _eventStream.StateChanged -= OnEventStreamServiceStateChanged;
+        _eventStream.ConnectionDropped -= OnEventStreamConnectionDropped;
         _processManager.ManagedProcessExited -= OnManagedProcessExited;
         await _eventStream.DisposeAsync();
         _apiClient.ClearCredentials();

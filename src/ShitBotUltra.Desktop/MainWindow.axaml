@@ -6,10 +6,10 @@
     x:Class="shitbotteam.ultra.desktop.MainWindow"
     x:DataType="vm:MainViewModel"
     Title="ShitBotUltra Desktop"
-    Width="1320"
-    Height="860"
-    MinWidth="920"
-    MinHeight="620"
+    Width="1360"
+    Height="880"
+    MinWidth="940"
+    MinHeight="640"
     Background="{DynamicResource UltraBackgroundBrush}">
 
     <Window.Styles>
@@ -18,223 +18,316 @@
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="{DynamicResource UltraForegroundBrush}" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Padding" Value="11,6" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="Button.ultra-nav PathIcon">
+            <Setter Property="Width" Value="15" />
+            <Setter Property="Height" Value="15" />
+            <Setter Property="Foreground" Value="{DynamicResource UltraMutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.ultra-nav:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
         </Style>
         <Style Selector="Button.ultra-nav.ultra-nav-active">
             <Setter Property="Background" Value="{DynamicResource UltraAccentSoftBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource UltraAccentBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraGlassBorderBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource UltraAccentBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.ultra-nav.ultra-nav-active PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource UltraAccentBrush}" />
         </Style>
         <Style Selector="Button.ultra-nav.ultra-nav-active /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource UltraAccentSoftBrush}" />
         </Style>
     </Window.Styles>
 
-    <Grid x:Name="ShellRoot" ColumnDefinitions="Auto,*">
-        <!-- Left Navigation Rail -->
-        <Border
-            x:Name="NavSidebar"
-            Width="244"
-            Background="{DynamicResource UltraSurfaceBrush}"
-            BorderBrush="{DynamicResource UltraBorderBrush}"
-            BorderThickness="0,0,1,0">
-            <Grid RowDefinitions="Auto,*,Auto">
-                <!-- Brand Header -->
+    <Grid>
+        <!-- Layered Ambient Luminous Backdrop for Crystal Glass Depth -->
+        <Grid IsHitTestVisible="False">
+            <Ellipse
+                Width="620"
+                Height="620"
+                Margin="-120,-180,0,0"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Fill="{DynamicResource UltraOrbBlueBrush}" />
+            <Ellipse
+                Width="540"
+                Height="540"
+                Margin="0,-80,-100,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Fill="{DynamicResource UltraOrbVioletBrush}" />
+            <Ellipse
+                Width="580"
+                Height="580"
+                Margin="140,0,0,-220"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Fill="{DynamicResource UltraOrbMintBrush}" />
+        </Grid>
+
+        <Grid x:Name="ShellRoot" ColumnDefinitions="Auto,*">
+            <!-- Floating Frosted Glass Navigation Rail -->
+            <Border
+                x:Name="NavSidebar"
+                Width="250"
+                Margin="14,14,0,14"
+                CornerRadius="24"
+                Background="{DynamicResource UltraSurfaceBrush}"
+                BorderBrush="{DynamicResource UltraGlassBorderBrush}"
+                BorderThickness="1"
+                BoxShadow="{DynamicResource UltraCardShadow}">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <!-- Brand Header -->
+                    <Border
+                        Padding="16,12"
+                        BorderBrush="{DynamicResource UltraGlassBorderBrush}"
+                        BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Border
+                                Width="34"
+                                Height="34"
+                                CornerRadius="11"
+                                Background="{DynamicResource UltraRaisedBrush}"
+                                BorderBrush="{DynamicResource UltraGlassBorderBrush}"
+                                BorderThickness="1"
+                                Padding="5"
+                                VerticalAlignment="Center">
+                                <Image x:Name="BrandLogoImage" Stretch="Uniform" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="ShitBotUltra" FontSize="15" FontWeight="Bold" />
+                                <TextBlock
+                                    Text="{loc:Tr 'Minecraft &amp; Bot Console'}"
+                                    Classes="ultra-eyebrow"
+                                    FontSize="10" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Main Nav Items -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="PrimaryNavStack" Margin="8,8" Spacing="1">
+                            <TextBlock Text="{loc:Tr 'Workspace'}" Classes="ultra-eyebrow" Margin="10,2,0,2" />
+                            <Button Classes="ultra-nav" Tag="overview" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
+                                    <TextBlock Text="{loc:Tr 'Overview'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ultra-nav" Tag="connections" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" />
+                                    <TextBlock Text="{loc:Tr 'Connections'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ultra-nav" Tag="groups" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                                    <TextBlock Text="{loc:Tr 'Server groups'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <TextBlock Text="{loc:Tr 'Players and data'}" Classes="ultra-eyebrow" Margin="10,8,0,2" />
+                            <Button Classes="ultra-nav" Tag="players" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
+                                    <TextBlock Text="{loc:Tr 'Players'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ultra-nav" Tag="bindings" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
+                                    <TextBlock Text="{loc:Tr 'Bindings and whitelist'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ultra-nav" Tag="imports" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                                    <TextBlock Text="{loc:Tr 'Whitelist import'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <TextBlock Text="{loc:Tr 'Configuration and automation'}" Classes="ultra-eyebrow" Margin="10,8,0,2" />
+                            <Button Classes="ultra-nav" Tag="sections" Click="OnNavButtonClick">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <PathIcon Data="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" />
+                                    <TextBlock Grid.Column="1" Text="{loc:Tr 'Connection and routing setup'}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                            <Button Classes="ultra-nav" Tag="tasks" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+                                    <TextBlock Text="{loc:Tr 'Tasks'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ultra-nav" Tag="actions" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M7 2v11h3v9l7-12h-4l4-8z" />
+                                    <TextBlock Text="{loc:Tr 'Remote actions'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ultra-nav" Tag="templates" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
+                                    <TextBlock Text="{loc:Tr 'Templates'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ultra-nav" Tag="plugins" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z" />
+                                    <TextBlock Text="{loc:Tr 'Plugins'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <TextBlock Text="{loc:Tr 'Core settings'}" Classes="ultra-eyebrow" Margin="10,8,0,2" />
+                            <Button Classes="ultra-nav" Tag="events" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z" />
+                                    <TextBlock Text="{loc:Tr 'Events'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ultra-nav" Tag="logs" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" />
+                                    <TextBlock Text="{loc:Tr 'Activity logs'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Footer Nav Items -->
+                    <Border
+                        Grid.Row="2"
+                        Padding="8,7"
+                        BorderBrush="{DynamicResource UltraGlassBorderBrush}"
+                        BorderThickness="0,1,0,0">
+                        <StackPanel x:Name="FooterNavStack" Spacing="1">
+                            <Button Classes="ultra-nav" Tag="updates" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M21 10.12h-6.78l2.74-2.82c-2.73-2.7-7.15-2.8-9.88-.1-2.73 2.71-2.73 7.08 0 9.79s7.15 2.71 9.88 0C18.32 15.65 19 14.08 19 12.1h2c0 1.98-.88 4.55-2.64 6.29-3.51 3.48-9.21 3.48-12.72 0-3.5-3.47-3.53-9.11-.02-12.58s9.14-3.47 12.65 0L21 3v7.12z" />
+                                    <TextBlock Text="{loc:Tr 'Updates'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ultra-nav" Tag="settings" Click="OnNavButtonClick">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
+                                    <TextBlock Text="{loc:Tr 'Settings'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Main Workspace -->
+            <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+                <!-- Floating Frosted Glass Header Pill -->
                 <Border
-                    Padding="16,14"
-                    BorderBrush="{DynamicResource UltraBorderBrush}"
-                    BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                        <Border
-                            Width="30"
-                            Height="30"
-                            CornerRadius="8"
-                            Background="{DynamicResource UltraRaisedBrush}"
-                            BorderBrush="{DynamicResource UltraBorderBrush}"
-                            BorderThickness="1"
-                            Padding="3"
-                            VerticalAlignment="Center">
-                            <Image x:Name="BrandLogoImage" Stretch="Uniform" />
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock Text="ShitBotUltra" FontSize="14" FontWeight="Bold" />
-                            <TextBlock
-                                Text="{loc:Tr 'Minecraft &amp; Bot Console'}"
-                                Classes="ultra-eyebrow"
-                                FontSize="10" />
+                    Margin="18,14,22,2"
+                    Padding="22,13"
+                    CornerRadius="20"
+                    Background="{DynamicResource UltraSurfaceBrush}"
+                    BorderBrush="{DynamicResource UltraGlassBorderBrush}"
+                    BorderThickness="1"
+                    BoxShadow="{DynamicResource UltraCardShadow}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="PageGroupText" Classes="ultra-eyebrow" />
+                            <TextBlock x:Name="PageTitleText" FontSize="22" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border
+                                IsVisible="{Binding IsBusy}"
+                                Background="{DynamicResource UltraAccentSoftBrush}"
+                                BorderBrush="{DynamicResource UltraGlassBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="999"
+                                Padding="12,7"
+                                VerticalAlignment="Center">
+                                <TextBlock
+                                    Text="{loc:Tr 'Working...'}"
+                                    Foreground="{DynamicResource UltraAccentBrush}"
+                                    FontSize="11"
+                                    FontWeight="SemiBold" />
+                            </Border>
+
+                            <!-- Clean Live Status Capsule (No UUID / Commit Hash) -->
+                            <Border
+                                Background="{DynamicResource UltraRaisedBrush}"
+                                BorderBrush="{DynamicResource UltraGlassBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="999"
+                                Padding="13,7"
+                                MaxWidth="280"
+                                VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Ellipse
+                                        Width="8"
+                                        Height="8"
+                                        Fill="{DynamicResource UltraSuccessBrush}"
+                                        IsVisible="{Binding IsConnected}"
+                                        VerticalAlignment="Center" />
+                                    <Ellipse
+                                        Width="8"
+                                        Height="8"
+                                        Fill="{DynamicResource UltraWarningBrush}"
+                                        IsVisible="{Binding IsReconnecting}"
+                                        VerticalAlignment="Center" />
+                                    <Ellipse
+                                        Width="8"
+                                        Height="8"
+                                        Fill="{DynamicResource UltraMutedBrush}"
+                                        IsVisible="{Binding IsOfflineIndicator}"
+                                        VerticalAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="ConnectionBadgeText"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        TextTrimming="CharacterEllipsis"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+
+                            <Button
+                                Command="{Binding OpenWebUiCommand}"
+                                IsEnabled="{Binding CanOpenWebUi}"
+                                Classes="ultra-secondary"
+                                ToolTip.Tip="{loc:Tr 'Open WebUI in browser'}"
+                                Content="{loc:Tr 'Open WebUI'}" />
+
+                            <Button
+                                x:Name="ThemeToggleButton"
+                                Click="OnThemeClicked"
+                                Classes="ultra-secondary"
+                                ToolTip.Tip="{loc:Tr 'Switch color theme'}"
+                                AutomationProperties.Name="{loc:Tr 'Switch color theme'}">
+                                <TextBlock x:Name="ThemeToggleText" Text="Theme" />
+                            </Button>
                         </StackPanel>
                     </Grid>
                 </Border>
 
-                <!-- Main Nav Items -->
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="PrimaryNavStack" Margin="10,12" Spacing="3">
-                        <TextBlock Text="{loc:Tr 'Workspace'}" Classes="ultra-eyebrow" Margin="10,2,0,4" />
-                        <Button Classes="ultra-nav" Tag="overview" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Overview'}" />
-                        </Button>
-                        <Button Classes="ultra-nav" Tag="connections" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Connections'}" />
-                        </Button>
-                        <Button Classes="ultra-nav" Tag="groups" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Server groups'}" />
-                        </Button>
+                <!-- Page Host -->
+                <ContentControl x:Name="ContentHost" Grid.Row="1" />
 
-                        <TextBlock Text="{loc:Tr 'Players and data'}" Classes="ultra-eyebrow" Margin="10,14,0,4" />
-                        <Button Classes="ultra-nav" Tag="players" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Players'}" />
-                        </Button>
-                        <Button Classes="ultra-nav" Tag="bindings" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Bindings and whitelist'}" />
-                        </Button>
-                        <Button Classes="ultra-nav" Tag="imports" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Whitelist import'}" />
-                        </Button>
-
-                        <TextBlock Text="{loc:Tr 'Configuration and automation'}" Classes="ultra-eyebrow" Margin="10,14,0,4" />
-                        <Button Classes="ultra-nav" Tag="sections" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Connection and routing setup'}" TextWrapping="Wrap" />
-                        </Button>
-                        <Button Classes="ultra-nav" Tag="tasks" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Tasks'}" />
-                        </Button>
-                        <Button Classes="ultra-nav" Tag="actions" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Remote actions'}" />
-                        </Button>
-                        <Button Classes="ultra-nav" Tag="templates" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Templates'}" />
-                        </Button>
-                        <Button Classes="ultra-nav" Tag="plugins" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Plugins'}" />
-                        </Button>
-
-                        <TextBlock Text="{loc:Tr 'Core settings'}" Classes="ultra-eyebrow" Margin="10,14,0,4" />
-                        <Button Classes="ultra-nav" Tag="events" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Events'}" />
-                        </Button>
-                        <Button Classes="ultra-nav" Tag="logs" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Activity logs'}" />
-                        </Button>
-                    </StackPanel>
-                </ScrollViewer>
-
-                <!-- Footer Nav Items -->
-                <Border
-                    Grid.Row="2"
-                    Padding="10,10"
-                    BorderBrush="{DynamicResource UltraBorderBrush}"
-                    BorderThickness="0,1,0,0">
-                    <StackPanel x:Name="FooterNavStack" Spacing="3">
-                        <Button Classes="ultra-nav" Tag="updates" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Updates'}" />
-                        </Button>
-                        <Button Classes="ultra-nav" Tag="settings" Click="OnNavButtonClick">
-                            <TextBlock Text="{loc:Tr 'Settings'}" />
-                        </Button>
-                    </StackPanel>
+                <!-- Minimal Footer -->
+                <Border Grid.Row="2" Padding="24,6,24,10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                        <TextBlock Text="ShitBot-Team and contributors" Classes="ultra-eyebrow" />
+                        <TextBlock Grid.Column="1" Text="AGPL-3.0-only" Classes="ultra-eyebrow" />
+                    </Grid>
                 </Border>
             </Grid>
-        </Border>
-
-        <!-- Main Workspace -->
-        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
-            <!-- Top Header -->
-            <Border
-                Padding="24,14"
-                Background="{DynamicResource UltraSurfaceBrush}"
-                BorderBrush="{DynamicResource UltraBorderBrush}"
-                BorderThickness="0,0,0,1">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <StackPanel Spacing="3" VerticalAlignment="Center">
-                        <TextBlock x:Name="PageGroupText" Classes="ultra-eyebrow" />
-                        <TextBlock x:Name="PageTitleText" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <Border
-                            IsVisible="{Binding IsBusy}"
-                            Background="{DynamicResource UltraAccentSoftBrush}"
-                            CornerRadius="8"
-                            Padding="10,6"
-                            VerticalAlignment="Center">
-                            <TextBlock
-                                Text="{loc:Tr 'Working...'}"
-                                Foreground="{DynamicResource UltraAccentBrush}"
-                                FontSize="11"
-                                FontWeight="SemiBold" />
-                        </Border>
-
-                        <Border
-                            Background="{DynamicResource UltraRaisedBrush}"
-                            BorderBrush="{DynamicResource UltraBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="10,6"
-                            MaxWidth="280"
-                            VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Ellipse
-                                    Width="8"
-                                    Height="8"
-                                    Fill="{DynamicResource UltraSuccessBrush}"
-                                    IsVisible="{Binding IsConnected}"
-                                    VerticalAlignment="Center" />
-                                <Ellipse
-                                    Width="8"
-                                    Height="8"
-                                    Fill="{DynamicResource UltraMutedBrush}"
-                                    IsVisible="{Binding IsDisconnected}"
-                                    VerticalAlignment="Center" />
-                                <TextBlock
-                                    x:Name="ConnectionBadgeText"
-                                    FontSize="12"
-                                    TextTrimming="CharacterEllipsis"
-                                    VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Border>
-
-                        <Button
-                            Command="{Binding OpenWebUiCommand}"
-                            IsEnabled="{Binding CanOpenWebUi}"
-                            Classes="ultra-secondary"
-                            ToolTip.Tip="{loc:Tr 'Open WebUI in browser'}"
-                            Content="{loc:Tr 'Open WebUI'}" />
-
-                        <Button
-                            x:Name="ThemeToggleButton"
-                            Click="OnThemeClicked"
-                            Classes="ultra-secondary"
-                            ToolTip.Tip="{loc:Tr 'Switch color theme'}"
-                            AutomationProperties.Name="{loc:Tr 'Switch color theme'}">
-                            <TextBlock x:Name="ThemeToggleText" Text="Theme" />
-                        </Button>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <!-- Page Host -->
-            <ContentControl x:Name="ContentHost" Grid.Row="1" />
-
-            <!-- Status Footer -->
-            <Border
-                Grid.Row="2"
-                Padding="24,8"
-                BorderBrush="{DynamicResource UltraBorderBrush}"
-                BorderThickness="0,1,0,0">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-                    <TextBlock Text="ShitBot-Team and contributors" Classes="ultra-eyebrow" />
-                    <TextBlock Grid.Column="1" Text="AGPL-3.0-only" Classes="ultra-eyebrow" />
-                </Grid>
-            </Border>
         </Grid>
     </Grid>
 </Window>

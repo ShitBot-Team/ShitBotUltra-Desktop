@@ -185,13 +185,20 @@ public sealed partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(MainViewModel.ConnectionState))
+        if (string.IsNullOrEmpty(e.PropertyName)
+            || e.PropertyName is nameof(MainViewModel.HeaderBadgeText)
+                or nameof(MainViewModel.ConnectionState)
+                or nameof(MainViewModel.IsConnected)
+                or nameof(MainViewModel.IsReconnecting)
+                or nameof(MainViewModel.ActivePort))
+        {
             UpdateConnectionText();
+        }
     }
 
     private void UpdateConnectionText()
     {
-        ConnectionBadgeText.Text = I18n.Text(_viewModel.ConnectionState);
+        ConnectionBadgeText.Text = _viewModel.HeaderBadgeText;
     }
 
     private void UpdateHeading()

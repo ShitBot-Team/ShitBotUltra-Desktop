@@ -70,10 +70,23 @@ public sealed partial class TemplatesPage : UserControl, IDraftPage
         ViewModel.HasPreview = false;
     }
 
-    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private async void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (sender is ListBox { SelectedItem: TemplateRow row })
+        {
             ViewModel.SelectedId = row.Id;
+            if (!ViewModel.IsDirty && !ViewModel.IsBusy && !string.Equals(ViewModel.CurrentId, row.Id, StringComparison.Ordinal))
+            {
+                try
+                {
+                    await ViewModel.OpenAsync();
+                }
+                catch
+                {
+                    // RunAsync updates StatusMessage on error.
+                }
+            }
+        }
     }
 
     private void OnFileSelected(object? sender, SelectionChangedEventArgs e)

@@ -6,36 +6,37 @@
     <Application.Styles>
         <FluentTheme />
         <Style Selector="Window">
-            <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI, Microsoft YaHei, PingFang SC, sans-serif" />
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI, Segoe UI Variable Text, Segoe UI, PingFang SC, sans-serif" />
             <Setter Property="Background" Value="{DynamicResource UltraBackgroundBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource UltraForegroundBrush}" />
         </Style>
         <Style Selector="UserControl.ultra-root">
-            <Setter Property="Background" Value="{DynamicResource UltraBackgroundBrush}" />
+            <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="StackPanel.ultra-page">
-            <Setter Property="Margin" Value="28" />
+            <Setter Property="Margin" Value="22,18,22,28" />
             <Setter Property="Spacing" Value="18" />
             <Setter Property="MaxWidth" Value="1440" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
         </Style>
         <Style Selector="Border.ultra-card">
             <Setter Property="Padding" Value="22" />
-            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="CornerRadius" Value="22" />
             <Setter Property="Background" Value="{DynamicResource UltraSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource UltraBorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraGlassBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BoxShadow" Value="{DynamicResource UltraCardShadow}" />
         </Style>
         <Style Selector="Border.ultra-subcard">
-            <Setter Property="Padding" Value="14,12" />
-            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="15,13" />
+            <Setter Property="CornerRadius" Value="15" />
             <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource UltraBorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraGlassBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="TextBlock.ultra-page-title">
             <Setter Property="FontSize" Value="26" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="TextBlock.ultra-section-title">
@@ -56,86 +57,229 @@
         <Style Selector="TextBlock.ultra-eyebrow">
             <Setter Property="FontSize" Value="10" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="LetterSpacing" Value="1.2" />
+            <Setter Property="LetterSpacing" Value="0.4" />
             <Setter Property="Foreground" Value="{DynamicResource UltraMutedBrush}" />
         </Style>
+
+        <!-- Tactile Crystal Pill Buttons -->
         <Style Selector="Button.ultra-primary">
-            <Setter Property="Background" Value="{DynamicResource UltraAccentBrush}" />
+            <Setter Property="Background" Value="{DynamicResource UltraAccentGradientBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource UltraAccentInkBrush}" />
-            <Setter Property="Padding" Value="16,9" />
-            <Setter Property="MinHeight" Value="34" />
-            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="18,9" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="CornerRadius" Value="999" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraAccentRimBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.ultra-primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Opacity" Value="0.92" />
         </Style>
         <Style Selector="Button.ultra-secondary">
-            <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
+            <Setter Property="Background" Value="{DynamicResource UltraGlassControlBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource UltraForegroundBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource UltraBorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraGlassBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Padding" Value="15,8" />
             <Setter Property="MinHeight" Value="34" />
-            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="Button.ultra-secondary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource UltraSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraAccentBrush}" />
         </Style>
         <Style Selector="Button.ultra-danger">
             <Setter Property="Background" Value="{DynamicResource UltraDangerSoftBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource UltraDangerBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource UltraDangerBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Padding" Value="15,8" />
             <Setter Property="MinHeight" Value="34" />
-            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style Selector="Button.ultra-shortcut">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Padding" Value="14" />
-            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="15,13" />
+            <Setter Property="CornerRadius" Value="16" />
             <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraGlassBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.ultra-shortcut:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource UltraSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraAccentBrush}" />
+        </Style>
+
+        <!-- Modern Glass Inputs & Lists -->
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Background" Value="{DynamicResource UltraGlassInputBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource UltraBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="TextBox.ultra-mono">
-            <Setter Property="FontFamily" Value="Consolas, Cascadia Mono, Courier New, monospace" />
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Courier New, monospace" />
             <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Background" Value="{DynamicResource UltraGlassInputBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="ListBox">
+            <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraGlassBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="6" />
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Padding" Value="10,8" />
+        </Style>
+        <Style Selector="Expander">
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraGlassBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="ProgressBar">
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Foreground" Value="{DynamicResource UltraAccentBrush}" />
+            <Setter Property="Background" Value="{DynamicResource UltraTrackBrush}" />
         </Style>
     </Application.Styles>
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="UltraForegroundBrush" Color="#141824" />
-                    <SolidColorBrush x:Key="UltraBackgroundBrush" Color="#F5F6FA" />
-                    <SolidColorBrush x:Key="UltraSurfaceBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#F0F2F8" />
-                    <SolidColorBrush x:Key="UltraBorderBrush" Color="#E2E6EF" />
-                    <SolidColorBrush x:Key="UltraMutedBrush" Color="#657085" />
-                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#595ED5" />
+                    <SolidColorBrush x:Key="UltraForegroundBrush" Color="#0F172A" />
+                    <LinearGradientBrush x:Key="UltraBackgroundBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Offset="0" Color="#ECF2FC" />
+                        <GradientStop Offset="0.52" Color="#F5F8FD" />
+                        <GradientStop Offset="1" Color="#EAF3F8" />
+                    </LinearGradientBrush>
+                    <LinearGradientBrush x:Key="UltraSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0" Color="#F7FFFFFF" />
+                        <GradientStop Offset="1" Color="#EFF6FCFF" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#ECF3FCFF" />
+                    <SolidColorBrush x:Key="UltraGlassControlBrush" Color="#F5FFFFFF" />
+                    <SolidColorBrush x:Key="UltraGlassInputBrush" Color="#FCFFFFFF" />
+                    <LinearGradientBrush x:Key="UltraGlassBorderBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Offset="0" Color="#FFFFFFFF" />
+                        <GradientStop Offset="0.5" Color="#CCD5E0F2" />
+                        <GradientStop Offset="1" Color="#F2FFFFFF" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="UltraBorderBrush" Color="#C7D4E8" />
+                    <SolidColorBrush x:Key="UltraMutedBrush" Color="#475569" />
+                    <SolidColorBrush x:Key="UltraTrackBrush" Color="#2264748B" />
+                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#4F5FEF" />
+                    <LinearGradientBrush x:Key="UltraAccentGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Offset="0" Color="#6374FF" />
+                        <GradientStop Offset="1" Color="#4555E6" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="UltraAccentRimBrush" Color="#66FFFFFF" />
                     <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#EEEEFC" />
-                    <SolidColorBrush x:Key="UltraSuccessBrush" Color="#177A59" />
-                    <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="#E7F6F0" />
-                    <SolidColorBrush x:Key="UltraWarningBrush" Color="#B25E09" />
-                    <SolidColorBrush x:Key="UltraWarningSoftBrush" Color="#FDF3E4" />
-                    <SolidColorBrush x:Key="UltraDangerBrush" Color="#C42B1C" />
-                    <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="#FCECEB" />
+                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#204F5FEF" />
+                    <SolidColorBrush x:Key="UltraSuccessBrush" Color="#0F9D63" />
+                    <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="#1F10B981" />
+                    <SolidColorBrush x:Key="UltraWarningBrush" Color="#C2640A" />
+                    <SolidColorBrush x:Key="UltraWarningSoftBrush" Color="#24F59E0B" />
+                    <SolidColorBrush x:Key="UltraDangerBrush" Color="#C82829" />
+                    <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="#1FEF4444" />
+
+                    <!-- Hero Gauge & Orb Accents -->
+                    <SolidColorBrush x:Key="UltraRingCyanBrush" Color="#22B8F5" />
+                    <SolidColorBrush x:Key="UltraRingCyanTrackBrush" Color="#2622B8F5" />
+                    <SolidColorBrush x:Key="UltraRingEmeraldBrush" Color="#20C977" />
+                    <SolidColorBrush x:Key="UltraRingEmeraldTrackBrush" Color="#2620C977" />
+                    <SolidColorBrush x:Key="UltraRingCoralBrush" Color="#FF5C35" />
+                    <SolidColorBrush x:Key="UltraRingCoralTrackBrush" Color="#26FF5C35" />
+                    <SolidColorBrush x:Key="UltraRingVioletBrush" Color="#735CFF" />
+                    <SolidColorBrush x:Key="UltraRingVioletTrackBrush" Color="#24735CFF" />
+
+                    <RadialGradientBrush x:Key="UltraOrbBlueBrush">
+                        <GradientStop Offset="0" Color="#4438BDF8" />
+                        <GradientStop Offset="1" Color="#0038BDF8" />
+                    </RadialGradientBrush>
+                    <RadialGradientBrush x:Key="UltraOrbVioletBrush">
+                        <GradientStop Offset="0" Color="#38818CF8" />
+                        <GradientStop Offset="1" Color="#00818CF8" />
+                    </RadialGradientBrush>
+                    <RadialGradientBrush x:Key="UltraOrbMintBrush">
+                        <GradientStop Offset="0" Color="#3034D399" />
+                        <GradientStop Offset="1" Color="#0034D399" />
+                    </RadialGradientBrush>
+                    <BoxShadows x:Key="UltraCardShadow">0 12 30 -8 #140F172A, 0 2 8 0 #0A0F172A</BoxShadows>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="UltraForegroundBrush" Color="#F1F4FA" />
-                    <SolidColorBrush x:Key="UltraBackgroundBrush" Color="#12151E" />
-                    <SolidColorBrush x:Key="UltraSurfaceBrush" Color="#1C2130" />
-                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#252B3C" />
-                    <SolidColorBrush x:Key="UltraBorderBrush" Color="#30384C" />
-                    <SolidColorBrush x:Key="UltraMutedBrush" Color="#A7B2C8" />
-                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#7C80F2" />
+                    <SolidColorBrush x:Key="UltraForegroundBrush" Color="#F8FAFC" />
+                    <LinearGradientBrush x:Key="UltraBackgroundBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Offset="0" Color="#090D16" />
+                        <GradientStop Offset="0.52" Color="#0F1729" />
+                        <GradientStop Offset="1" Color="#0B1322" />
+                    </LinearGradientBrush>
+                    <LinearGradientBrush x:Key="UltraSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0" Color="#EB172035" />
+                        <GradientStop Offset="1" Color="#E211182A" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="UltraRaisedBrush" Color="#D91F2B44" />
+                    <SolidColorBrush x:Key="UltraGlassControlBrush" Color="#E024314D" />
+                    <SolidColorBrush x:Key="UltraGlassInputBrush" Color="#EA192237" />
+                    <LinearGradientBrush x:Key="UltraGlassBorderBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Offset="0" Color="#59FFFFFF" />
+                        <GradientStop Offset="0.55" Color="#2894A3B8" />
+                        <GradientStop Offset="1" Color="#4464748B" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="UltraBorderBrush" Color="#3E5272" />
+                    <SolidColorBrush x:Key="UltraMutedBrush" Color="#A8B7D4" />
+                    <SolidColorBrush x:Key="UltraTrackBrush" Color="#29FFFFFF" />
+                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#808EFF" />
+                    <LinearGradientBrush x:Key="UltraAccentGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Offset="0" Color="#8694FF" />
+                        <GradientStop Offset="1" Color="#5D6BF2" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="UltraAccentRimBrush" Color="#44FFFFFF" />
                     <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#2C2E4C" />
-                    <SolidColorBrush x:Key="UltraSuccessBrush" Color="#79D8AF" />
-                    <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="#1A342D" />
-                    <SolidColorBrush x:Key="UltraWarningBrush" Color="#F5B971" />
-                    <SolidColorBrush x:Key="UltraWarningSoftBrush" Color="#3A2B18" />
-                    <SolidColorBrush x:Key="UltraDangerBrush" Color="#FF8B80" />
-                    <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="#3C1F22" />
+                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#33808EFF" />
+                    <SolidColorBrush x:Key="UltraSuccessBrush" Color="#3EE39F" />
+                    <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="#2434D399" />
+                    <SolidColorBrush x:Key="UltraWarningBrush" Color="#FBBF24" />
+                    <SolidColorBrush x:Key="UltraWarningSoftBrush" Color="#26FBBF24" />
+                    <SolidColorBrush x:Key="UltraDangerBrush" Color="#FF7B7B" />
+                    <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="#26EF4444" />
+
+                    <!-- Hero Gauge & Orb Accents -->
+                    <SolidColorBrush x:Key="UltraRingCyanBrush" Color="#38BDF8" />
+                    <SolidColorBrush x:Key="UltraRingCyanTrackBrush" Color="#2938BDF8" />
+                    <SolidColorBrush x:Key="UltraRingEmeraldBrush" Color="#34D399" />
+                    <SolidColorBrush x:Key="UltraRingEmeraldTrackBrush" Color="#2934D399" />
+                    <SolidColorBrush x:Key="UltraRingCoralBrush" Color="#FF785A" />
+                    <SolidColorBrush x:Key="UltraRingCoralTrackBrush" Color="#29FF785A" />
+                    <SolidColorBrush x:Key="UltraRingVioletBrush" Color="#A78BFA" />
+                    <SolidColorBrush x:Key="UltraRingVioletTrackBrush" Color="#29A78BFA" />
+
+                    <RadialGradientBrush x:Key="UltraOrbBlueBrush">
+                        <GradientStop Offset="0" Color="#3038BDF8" />
+                        <GradientStop Offset="1" Color="#0038BDF8" />
+                    </RadialGradientBrush>
+                    <RadialGradientBrush x:Key="UltraOrbVioletBrush">
+                        <GradientStop Offset="0" Color="#2D6366F1" />
+                        <GradientStop Offset="1" Color="#006366F1" />
+                    </RadialGradientBrush>
+                    <RadialGradientBrush x:Key="UltraOrbMintBrush">
+                        <GradientStop Offset="0" Color="#2610B981" />
+                        <GradientStop Offset="1" Color="#0010B981" />
+                    </RadialGradientBrush>
+                    <BoxShadows x:Key="UltraCardShadow">0 14 36 -8 #66000000, 0 2 8 0 #33000000</BoxShadows>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

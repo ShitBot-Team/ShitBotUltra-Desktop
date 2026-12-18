@@ -10,12 +10,18 @@ public partial class SettingsViewModel : ObservableObject
 {
     private readonly DesktopSettingsStore _settingsStore;
     private readonly MainViewModel _mainViewModel;
+    private int _savedCorePort = DesktopSettings.DefaultCorePort;
     private string _savedEndpoint = string.Empty;
     private string _savedCliExecutablePath = string.Empty;
     private string _savedCliArguments = DesktopSettings.DefaultCliArguments;
     private bool _savedStartCoreOnLaunch;
     private bool _savedMinimizeToTrayOnClose;
     private string _savedLanguage = "system";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedHttpUrl))]
+    [NotifyPropertyChangedFor(nameof(FixedWebSocketUrl))]
+    private string portText = DesktopSettings.DefaultCorePort.ToString();
 
     [ObservableProperty]
     private string endpoint = "http://127.0.0.1:17880/";
@@ -54,8 +60,17 @@ public partial class SettingsViewModel : ObservableObject
     public MainViewModel Main => _mainViewModel;
     public bool CanChangeCoreToken => _mainViewModel.IsConnected;
 
+    public string FixedHttpUrl => CoreEndpoint.TryParsePort(PortText, out var p)
+        ? CoreEndpoint.FixedLocal(p).AbsoluteUri
+        : _mainViewModel.FixedEndpointUrl;
+
+    public string FixedWebSocketUrl => CoreEndpoint.TryParsePort(PortText, out var p)
+        ? CoreEndpoint.BuildWebSocketUri(CoreEndpoint.FixedLocal(p)).AbsoluteUri
+        : _mainViewModel.FixedWebSocketUrl;
+
     public bool IsDirty => HasLoaded
-        && (!string.Equals(Endpoint, _savedEndpoint, StringComparison.Ordinal)
+        && (!string.Equals(PortText.Trim(), _savedCorePort.ToString(), StringComparison.Ordinal)
+            || !string.Equals(Endpoint, _savedEndpoint, StringComparison.Ordinal)
             || !string.Equals(CliExecutablePath, _savedCliExecutablePath, StringComparison.Ordinal)
             || !string.Equals(CliArguments, _savedCliArguments, StringComparison.Ordinal)
             || StartCoreOnLaunch != _savedStartCoreOnLaunch
@@ -73,6 +88,13 @@ public partial class SettingsViewModel : ObservableObject
             if (args.PropertyName is nameof(MainViewModel.IsConnected) or nameof(MainViewModel.Status))
                 OnPropertyChanged(nameof(CanChangeCoreToken));
         };
+    }
+
+    partial void OnPortTextChanged(string value)
+    {
+        if (CoreEndpoint.TryParsePort(value, out var p))
+            Endpoint = CoreEndpoint.FixedLocal(p).AbsoluteUri;
+        OnPropertyChanged(nameof(IsDirty));
     }
 
     partial void OnEndpointChanged(string value) => OnPropertyChanged(nameof(IsDirty));
@@ -159,6 +181,37 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task ApplyPortAndReconnectAsync()
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        IsSaving = true;
+        try
+        {
+            if (!CoreEndpoint.TryParsePort(PortText, out var parsedPort))
+                throw new ArgumentException("Port must be a number between 1 and 65535.");
+            var settings = CreateSettings() with
+            {
+                CorePort = parsedPort,
+                CoreEndpoint = CoreEndpoint.FixedLocal(parsedPort).AbsoluteUri
+            };
+            await _settingsStore.SaveAsync(settings);
+            ApplySavedSettings(settings);
+            await _mainViewModel.ApplyPortAsync(parsedPort);
+            StatusMessage = $"Connected to Core on port {parsedPort}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = exception.Message;
+        }
+        finally
+        {
+            IsSaving = false;
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
     private async Task ConnectAsync()
     {
         if (IsBusy)
@@ -213,6 +266,9 @@ public partial class SettingsViewModel : ObservableObject
 
     private DesktopSettings CreateSettings()
     {
+        if (!CoreEndpoint.TryParsePort(PortText, out var parsedPort))
+            throw new ArgumentException("Port must be a number between 1 and 65535.");
+
         if (string.IsNullOrWhiteSpace(CliExecutablePath))
         {
             throw new ArgumentException("The Core host executable path is required.");
@@ -225,6 +281,7 @@ public partial class SettingsViewModel : ObservableObject
 
         return new DesktopSettings
         {
+            CorePort = parsedPort,
             CoreEndpoint = CoreEndpoint.Normalize(Endpoint),
             CliExecutablePath = Path.GetFullPath(CliExecutablePath.Trim()),
             CliArguments = string.IsNullOrWhiteSpace(CliArguments)
@@ -238,6 +295,8 @@ public partial class SettingsViewModel : ObservableObject
 
     private void ApplySavedSettings(DesktopSettings settings)
     {
+        var effectivePort = settings.EffectivePort(CoreEndpoint.LaunchPortOverride);
+        PortText = effectivePort.ToString();
         Endpoint = settings.CoreEndpoint;
         CliExecutablePath = settings.CliExecutablePath;
         CliArguments = settings.CliArguments;
@@ -245,6 +304,7 @@ public partial class SettingsViewModel : ObservableObject
         MinimizeToTrayOnClose = settings.MinimizeToTrayOnClose;
         Language = LocalizationService.NormalizePreference(settings.Language);
         LocalizationService.Current.SetPreference(Language);
+        _savedCorePort = effectivePort;
         _savedEndpoint = Endpoint;
         _savedCliExecutablePath = CliExecutablePath;
         _savedCliArguments = CliArguments;

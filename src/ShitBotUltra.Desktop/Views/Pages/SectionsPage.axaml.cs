@@ -43,7 +43,7 @@ public sealed partial class SectionsPage : UserControl, IDraftPage
         SyncSectionPicker();
         SyncStatusText();
 
-        if (App.GetService<MainViewModel>().IsConnected && (!ViewModel.HasDocument || !ViewModel.IsCurrentSession))
+        if (!ViewModel.HasDocument)
             await ViewModel.LoadAsync();
         RenderEditor();
     }
@@ -280,4 +280,12 @@ public sealed partial class SectionsPage : UserControl, IDraftPage
     private void OnApplyAdvanced(object? sender, RoutedEventArgs e) { ViewModel.ApplyAdvancedDraft(); RenderEditor(); }
     private void OnDiscardAdvanced(object? sender, RoutedEventArgs e) { ViewModel.DiscardAdvancedDraft(); RenderEditor(); }
     private async void OnSave(object? sender, RoutedEventArgs e) => await ViewModel.SaveAsync();
+
+    private async void OnSaveAndRestart(object? sender, RoutedEventArgs e)
+    {
+        await ViewModel.SaveAsync();
+        var main = App.GetService<MainViewModel>();
+        if (main.IsManagedProcess)
+            await main.RestartCoreCommand.ExecuteAsync(null);
+    }
 }

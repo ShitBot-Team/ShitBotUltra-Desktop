@@ -89,6 +89,7 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
 
     private static readonly (string English, string Chinese)[] DynamicPrefixes =
     [
+        ("Connected to Core on port ", "已连接 Core 端口："),
         ("Connected to Core ", "已连接 Core "),
         ("Instance: ", "实例："),
         ("Desktop assembly version: ", "Desktop 程序版本："),

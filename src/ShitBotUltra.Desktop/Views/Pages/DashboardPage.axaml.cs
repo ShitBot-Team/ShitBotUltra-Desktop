@@ -72,7 +72,6 @@ public sealed partial class DashboardPage : UserControl
                 SyncToggles();
                 break;
             case nameof(MainViewModel.ErrorMessage):
-            case nameof(MainViewModel.InstanceIdText):
             case nameof(MainViewModel.ConnectionModeText):
             case nameof(MainViewModel.WebUiMessage):
             case nameof(MainViewModel.ManagementUrlText):
@@ -105,7 +104,6 @@ public sealed partial class DashboardPage : UserControl
     private void SyncLocalizedTexts()
     {
         ErrorBannerText.Text = I18n.Text(ViewModel.ErrorMessage);
-        InstanceSummaryText.Text = I18n.Text(ViewModel.InstanceIdText);
         ConnectionModeBannerText.Text = I18n.Text(ViewModel.ConnectionModeText);
         WebUiStatusBannerText.Text = I18n.Text(ViewModel.WebUiMessage);
         ManagementUrlBannerText.Text = I18n.Text(ViewModel.ManagementUrlText);

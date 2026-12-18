@@ -77,7 +77,6 @@ internal static class ModalDialog
         var rootPanel = new StackPanel
         {
             Spacing = 14,
-            Margin = new Thickness(24),
             MinWidth = minWidth,
             MaxWidth = maxWidth
         };
@@ -92,6 +91,13 @@ internal static class ModalDialog
         rootPanel.Children.Add(errorText);
         rootPanel.Children.Add(buttonsPanel);
 
+        var rootCard = new Border
+        {
+            Padding = new Thickness(24),
+            Child = rootPanel
+        };
+        rootCard.Classes.Add("ultra-card");
+
         var dialog = new Window
         {
             Title = title,
@@ -99,7 +105,8 @@ internal static class ModalDialog
             SizeToContent = SizeToContent.WidthAndHeight,
             CanResize = false,
             ShowInTaskbar = false,
-            Content = rootPanel
+            Padding = new Thickness(12),
+            Content = rootCard
         };
 
         void SetBusy(bool flag)

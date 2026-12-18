@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using Microsoft.Win32.SafeHandles;
 using shitbotteam.ultra.desktop.Models;
 
@@ -7,7 +8,7 @@ namespace shitbotteam.ultra.desktop.Services;
 public enum CoreStartDisposition { StartedByDesktop, AttachedToExisting }
 
 public sealed record CoreStartResult(
-    CoreStartDisposition Disposition, Uri Endpoint, CoreInstanceInfo? Instance);
+    CoreStartDisposition Disposition, Uri Endpoint, CoreInstanceInfo? Instance, string? DesktopToken = null);
 
 public sealed class CoreProcessManager : IDisposable
 {
@@ -15,6 +16,7 @@ public sealed class CoreProcessManager : IDisposable
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
     private Process? _managedProcess;
     private Uri? _managedEndpoint;
+    private string? _managedDesktopToken;
     private SafeFileHandle? _managedJob;
     private bool _disposed;
 
@@ -34,44 +36,48 @@ public sealed class CoreProcessManager : IDisposable
             var directory = CorePaths.GetDefaultConfigDirectory();
             if (IsRunning(_managedProcess))
             {
-                var current = await CoreInstanceDiscovery.TryReadAsync(directory, _managedProcess!.Id, cancellationToken);
-                if (current is null)
-                    throw new InvalidOperationException("The managed Core is running but has not published valid instance information. Stop or wait for that process before starting another.");
-                _managedEndpoint = current.Endpoint;
-                return new(CoreStartDisposition.StartedByDesktop, current.Endpoint, current);
+                if (Equals(_managedEndpoint, endpoint) && await _apiClient.ProbeAsync(endpoint, cancellationToken))
+                {
+                    var runningInfo = await CoreInstanceDiscovery.TryReadAsync(directory, _managedProcess!.Id, cancellationToken);
+                    return new(CoreStartDisposition.StartedByDesktop, endpoint, runningInfo, _managedDesktopToken);
+                }
+                await TerminateManagedProcessAsync(_managedProcess!, TimeSpan.FromSeconds(5), cancellationToken);
+                ReleaseExitedProcess();
             }
             ReleaseExitedProcess();
-            // A local configuration directory identifies the instance even after
-            // its configured listen port changes. Never infer identity from 401.
-            if (endpoint.IsLoopback)
-            {
-                var current = await CoreInstanceDiscovery.TryReadAsync(directory, cancellationToken: cancellationToken);
-                if (current is not null && await _apiClient.ProbeAsync(current.Endpoint, cancellationToken))
-                    return new(CoreStartDisposition.AttachedToExisting, current.Endpoint, current);
-            }
+            // Connect directly to the fixed Core endpoint when it is already reachable.
             if (await _apiClient.ProbeAsync(endpoint, cancellationToken))
-                return new(CoreStartDisposition.AttachedToExisting, endpoint, null);
+            {
+                var current = endpoint.IsLoopback
+                    ? await CoreInstanceDiscovery.TryReadAsync(directory, cancellationToken: cancellationToken)
+                    : null;
+                if (current is not null && current.Endpoint.Port != endpoint.Port) current = null;
+                return new(CoreStartDisposition.AttachedToExisting, endpoint, current);
+            }
             if (!endpoint.IsLoopback || endpoint.Scheme != Uri.UriSchemeHttp)
                 throw new InvalidOperationException("Desktop starts local HTTP Core hosts only. Use advanced connection settings for an external Core.");
             if (string.IsNullOrWhiteSpace(executablePath))
                 throw new ArgumentException("A Core host executable path is required.", nameof(executablePath));
-            arguments ??= string.Empty;
-            if (arguments.Length > 2048 || arguments.Contains('\0'))
+            var effectiveArgs = BuildHostArguments(arguments, endpoint.Port);
+            if (effectiveArgs.Length > 2048 || effectiveArgs.Contains('\0'))
                 throw new ArgumentException("Core host arguments must be 2048 characters or fewer and cannot contain NUL.", nameof(arguments));
             var fullPath = Path.GetFullPath(executablePath);
             if (!File.Exists(fullPath))
                 throw new FileNotFoundException("The bundled Core executable was not found. Set a compatible host path in advanced connection settings.");
             var workingDirectory = Path.GetDirectoryName(fullPath)!;
+            var desktopToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
             var process = WindowsConsoleControl.StartHiddenConsoleProcess(
                 fullPath,
-                arguments,
+                effectiveArgs,
                 workingDirectory,
                 new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["SHITBOTULTRA_CONFIG_DIR"] = directory
+                    ["SHITBOTULTRA_CONFIG_DIR"] = directory,
+                    ["SHITBOTULTRA_DESKTOP_TOKEN"] = desktopToken
                 });
             _managedProcess = process;
             _managedEndpoint = null;
+            _managedDesktopToken = null;
             _managedJob?.Dispose();
             _managedJob = WindowsConsoleControl.TryCreateKillOnCloseJob(process);
             process.EnableRaisingEvents = true;
@@ -84,13 +90,14 @@ public sealed class CoreProcessManager : IDisposable
                     cancellationToken.ThrowIfCancellationRequested();
                     if (process.HasExited)
                         throw new InvalidOperationException($"The Core host exited before Core became ready (exit code {process.ExitCode}).");
-                    var current = await CoreInstanceDiscovery.TryReadAsync(directory, process.Id, cancellationToken);
-                    if (current is not null && await _apiClient.ProbeAsync(current.Endpoint, cancellationToken))
+                    if (await _apiClient.ProbeAsync(endpoint, cancellationToken))
                     {
-                        _managedEndpoint = current.Endpoint;
-                        return new(CoreStartDisposition.StartedByDesktop, current.Endpoint, current);
+                        var current = await CoreInstanceDiscovery.TryReadAsync(directory, process.Id, cancellationToken);
+                        _managedEndpoint = endpoint;
+                        _managedDesktopToken = desktopToken;
+                        return new(CoreStartDisposition.StartedByDesktop, endpoint, current, desktopToken);
                     }
-                    await Task.Delay(250, cancellationToken);
+                    await Task.Delay(200, cancellationToken);
                 }
                 throw new TimeoutException("Core did not publish its ready instance within 45 seconds.");
             }
@@ -212,6 +219,14 @@ public sealed class CoreProcessManager : IDisposable
         }
     }
 
+    private static string BuildHostArguments(string? baseArguments, int port)
+    {
+        var args = string.IsNullOrWhiteSpace(baseArguments) ? DesktopSettings.DefaultCliArguments : baseArguments.Trim();
+        if (port is < 1 or > 65535) return args;
+        if (args.Contains("--port", StringComparison.OrdinalIgnoreCase)) return args;
+        return $"{args} --port {port}";
+    }
+
     private static bool IsRunning(Process? process)
     {
         try { return process is not null && !process.HasExited; }
@@ -233,6 +248,7 @@ public sealed class CoreProcessManager : IDisposable
         process.Dispose();
         _managedProcess = null;
         _managedEndpoint = null;
+        _managedDesktopToken = null;
         _managedJob?.Dispose();
         _managedJob = null;
     }
@@ -259,6 +275,7 @@ public sealed class CoreProcessManager : IDisposable
             process.Dispose();
             _managedProcess = null;
             _managedEndpoint = null;
+            _managedDesktopToken = null;
         }
         _managedJob?.Dispose();
         _managedJob = null;

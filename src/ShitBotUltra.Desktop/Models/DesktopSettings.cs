@@ -2,6 +2,10 @@ namespace shitbotteam.ultra.desktop.Models;
 
 public sealed record DesktopSettings
 {
+    public const int DefaultCorePort = 17880;
+
+    public int CorePort { get; init; } = DefaultCorePort;
+
     public string CoreEndpoint { get; init; } = "http://127.0.0.1:17880/";
 
     public string CliExecutablePath { get; init; } = DesktopPaths.BundledCoreHostPath;
@@ -9,6 +13,15 @@ public sealed record DesktopSettings
     public const string DefaultCliArguments = "serve";
 
     public string CliArguments { get; init; } = DefaultCliArguments;
+
+    public int EffectivePort(int? cliPortOverride = null)
+    {
+        if (cliPortOverride is >= 1 and <= 65535) return cliPortOverride.Value;
+        if (CorePort is >= 1 and <= 65535) return CorePort;
+        if (Uri.TryCreate(CoreEndpoint, UriKind.Absolute, out var uri) && uri.Port is >= 1 and <= 65535)
+            return uri.Port;
+        return DefaultCorePort;
+    }
 
     // Fresh installs start and sign in to the bundled local host; persisted preferences win.
     public bool StartCoreOnLaunch { get; init; } = true;

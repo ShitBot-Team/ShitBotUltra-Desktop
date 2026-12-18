@@ -22,7 +22,8 @@ public partial class SectionsViewModel : ObservableObject
     ];
     private static readonly string[] Names = ["connections", "server_groups", "nodes", "routes", "commands", "tasks", "database", "binding", "rendering"];
     private readonly CoreApiClient _api;
-    private long _session = -1;
+    private readonly LocalConfigStore _configStore;
+    private readonly DesktopSettingsStore _settingsStore;
     private string _revision = "";
     private string _draftText = "";
     private JsonObject? _baseline;
@@ -37,7 +38,7 @@ public partial class SectionsViewModel : ObservableObject
     [ObservableProperty] private string createdSecretValue = "";
     [ObservableProperty] private string conversationStatus = "Receive a message in the target conversation, then refresh discovery.";
     [ObservableProperty] private string databaseProbeStatus = "";
-    [ObservableProperty] private string statusMessage = "Connect to Core to load configuration.";
+    [ObservableProperty] private string statusMessage = "Loading shared config.yaml...";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] private bool isBusy;
     [ObservableProperty] private bool isSaving;
     public ObservableCollection<ConfigurationRecordRow> Records { get; } = [];
@@ -53,11 +54,16 @@ public partial class SectionsViewModel : ObservableObject
     public bool CanFillCreatedSecret => SupportsSecrets && CurrentRecord is not null && !string.IsNullOrEmpty(CreatedSecret) && !HasAdvancedDraft;
     public bool HasAdvancedDraft => _draft is not null && DisplayFormatters.NormalizeLineEndings(SectionsText) != _draftText;
     public bool IsDirty => _baseline is not null && (HasAdvancedDraft || !JsonNode.DeepEquals(_draft, _baseline));
-    public bool IsCurrentSession => _session == _api.ConnectionVersion && _api.IsAuthenticated;
+    public bool IsCurrentSession => HasDocument;
     public JsonObject? CurrentRecord => IsCollection ? SelectedRecord?.Data : _draft?[SelectedSection] as JsonObject;
     public event Action? EditorChanged;
 
-    public SectionsViewModel(CoreApiClient api) => _api = api;
+    public SectionsViewModel(CoreApiClient api, LocalConfigStore? configStore = null, DesktopSettingsStore? settingsStore = null)
+    {
+        _api = api;
+        _configStore = configStore ?? new LocalConfigStore();
+        _settingsStore = settingsStore ?? new DesktopSettingsStore();
+    }
 
     partial void OnSelectedSectionChanged(string value)
     {
@@ -94,23 +100,20 @@ public partial class SectionsViewModel : ObservableObject
 
     public Task LoadAsync(bool discardDraft = false) => RunAsync(async () =>
     {
-        if (!_api.IsAuthenticated) { StatusMessage = "Connect to Core to load configuration."; return; }
         if (IsDirty && !discardDraft)
             throw new InvalidOperationException("An unsaved draft is open. Save it or explicitly discard it before reloading.");
-        var session = _api.ConnectionVersion;
-        var result = await _api.ManagementRequestAsync(HttpMethod.Get, "api/v1/config/sections", session)
-            ?? throw new InvalidDataException("Core returned no configuration sections.");
-        _session = session;
-        Receive(result);
-        StatusMessage = "Configuration loaded. Edit forms and save once; changed sections share one revision.";
-        await LoadConversationsCoreAsync();
+        var localDoc = await _configStore.LoadSectionsAsync();
+        Receive(localDoc.Revision, localDoc.Sections);
+        StatusMessage = localDoc.FileExists
+            ? "Loaded shared local config.yaml. Edits are saved directly to disk without HTTP calls."
+            : "Initialized default configuration draft. Saving creates local config.yaml directly.";
+        if (_api.IsAuthenticated)
+            await LoadConversationsCoreAsync();
     });
 
-    private void Receive(JsonElement result, string? preferredKey = null)
+    private void Receive(string revision, JsonObject config, string? preferredKey = null)
     {
-        _revision = result.GetProperty("revision").GetString() ?? "";
-        var config = JsonNode.Parse(result.GetProperty("config").GetRawText())?.AsObject()
-            ?? throw new InvalidDataException("Core returned invalid configuration sections.");
+        _revision = revision;
         var sections = new JsonObject();
         foreach (var name in Names)
             sections[name] = config[name]?.DeepClone() ?? (name is "database" or "binding" or "rendering" ? (JsonNode)new JsonObject() : new JsonArray());
@@ -193,11 +196,10 @@ public partial class SectionsViewModel : ObservableObject
             foreach (var name in Names)
                 if (!JsonNode.DeepEquals(current[name], _baseline![name])) changes[name] = current[name]?.DeepClone();
             if (changes.Count == 0) { StatusMessage = "No sections have changed."; return; }
-            var result = await _api.ManagementRequestAsync(HttpMethod.Patch, "api/v1/config/sections", _session, changes, _revision)
-                ?? throw new InvalidDataException("Core returned no saved configuration.");
-            Receive(result, preferredKey);
-            StatusMessage = result.TryGetProperty("restart_required", out var flag) && flag.ValueKind == JsonValueKind.True
-                ? "Configuration saved. Restart Core to activate these changes." : "Configuration saved.";
+            var settings = await _settingsStore.LoadAsync();
+            var saved = await _configStore.SaveSectionsAsync(changes, _revision, settings.CliExecutablePath);
+            Receive(saved.Revision, saved.Sections, preferredKey);
+            StatusMessage = "Configuration saved directly to local config.yaml. Restart Core to activate these changes.";
         }
         finally { IsSaving = false; }
     }
@@ -236,6 +238,11 @@ public partial class SectionsViewModel : ObservableObject
     private async Task LoadConversationsCoreAsync()
     {
         Conversations.Clear();
+        if (!_api.IsAuthenticated)
+        {
+            ConversationStatus = "Connect to Core to discover live conversations, or enter Conversation ID manually.";
+            return;
+        }
         try
         {
             var result = await _api.ManagementRequestAsync(HttpMethod.Get, "api/v1/conversations", _api.ConnectionVersion)
@@ -312,8 +319,6 @@ public partial class SectionsViewModel : ObservableObject
         if (section is not ("nodes" or "connections")) return null;
         var secret = generateRandom ? "" : rawSecret.Trim();
         if (!generateRandom && secret.Length == 0) return null;
-        if (!generateRandom && (Encoding.UTF8.GetByteCount(secret) is < 32 or > 4096 || secret.IndexOfAny(['\r', '\n', '\0']) >= 0))
-            throw new InvalidDataException("Credential content must contain 32-4096 UTF-8 bytes and no line breaks.");
 
         var rawId = (record["id"]?.ToString() ?? section).Trim();
         var baseName = UnsafeSecretCharRegex().Replace(rawId, "-").Trim('.');
@@ -321,24 +326,11 @@ public partial class SectionsViewModel : ObservableObject
             baseName = section + "-secret";
         var candidate = baseName[..Math.Min(56, baseName.Length)] + ".token";
 
-        JsonElement? result;
-        try
-        {
-            result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _session, new SecretCreateRequest(candidate, secret));
-        }
-        catch (CoreApiException ex) when (ex.Code == "REVISION_CONFLICT" || ex.StatusCode == HttpStatusCode.Conflict)
-        {
-            var alt = $"{baseName[..Math.Min(40, baseName.Length)]}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}.token";
-            result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _session, new SecretCreateRequest(alt, secret));
-        }
-
-        if (result is null) throw new InvalidDataException("Core returned no credential.");
-        var reference = result.Value.GetProperty("reference").GetString() ?? "";
-        var value = result.Value.GetProperty("value").GetString() ?? "";
-        record["token"] = reference;
-        CreatedSecret = reference;
-        CreatedSecretValue = value;
-        return value;
+        var created = await _configStore.CreateSecretAsync(candidate, secret, allowRenameOnCollision: true);
+        record["token"] = created.Reference;
+        CreatedSecret = created.Reference;
+        CreatedSecretValue = created.Value;
+        return created.Value;
     }
 
     public ConfigurationRecordRow? FindRecordRow(string section, string keyValue)
@@ -423,19 +415,10 @@ public partial class SectionsViewModel : ObservableObject
 
     public Task CreateSecretAsync(string value) => RunAsync(async () =>
     {
-        var name = SecretName;
-        if (!ValidSecretNameRegex().IsMatch(name) || name.EndsWith('.')
-            || ReservedWindowsNameRegex().IsMatch(name.Split('.')[0]))
-            throw new InvalidDataException("Choose a portable credential name without a reserved device name or trailing dot.");
-        var secret = value.Trim();
-        var minBytes = name.EndsWith(".dsn", StringComparison.OrdinalIgnoreCase) || SelectedSection == "database" ? 8 : 32;
-        if (secret.Length > 0 && (Encoding.UTF8.GetByteCount(secret) < minBytes || Encoding.UTF8.GetByteCount(secret) > 4096 || secret.IndexOfAny(['\r', '\n', '\0']) >= 0))
-            throw new InvalidDataException($"Credential content must contain {minBytes}-4096 UTF-8 bytes and no line breaks.");
-        var result = await _api.ManagementRequestAsync(HttpMethod.Post, "api/v1/secrets", _api.ConnectionVersion,
-            new SecretCreateRequest(name, secret)) ?? throw new InvalidDataException("Core returned no credential.");
-        CreatedSecret = result.GetProperty("reference").GetString() ?? "";
-        CreatedSecretValue = result.GetProperty("value").GetString() ?? "";
-        StatusMessage = "Credential created. Copy its reference to the connection form; the value is hidden by default.";
+        var created = await _configStore.CreateSecretAsync(SecretName, value, allowRenameOnCollision: false);
+        CreatedSecret = created.Reference;
+        CreatedSecretValue = created.Value;
+        StatusMessage = "Credential created directly in secrets/. Copy its reference to the connection form; the value is hidden by default.";
     });
 
     public void ClearSecret() { CreatedSecret = ""; CreatedSecretValue = ""; }
