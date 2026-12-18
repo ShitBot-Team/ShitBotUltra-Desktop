@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 
 	core "github.com/ShitBot-Team/ShitBotUltra/runtime"
 )
@@ -53,7 +54,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 }
 
 func printHelp(w io.Writer) {
-	_, _ = fmt.Fprintf(w, "%s %s\n\nUsage:\n  sbu.exe [serve] [--config-dir <directory>] [--webui | --no-webui] [--debug]\n  sbu.exe config validate [--config-dir <directory> | --file <path|->]\n  sbu.exe --version\n  sbu.exe --help\n", core.ComponentID, version)
+	_, _ = fmt.Fprintf(w, "%s %s\n\nUsage:\n  sbu.exe [serve] [--config-dir <directory>] [--port <port>] [--webui | --no-webui] [--debug]\n  sbu.exe config validate [--config-dir <directory> | --file <path|->]\n  sbu.exe --version\n  sbu.exe --help\n", core.ComponentID, version)
 }
 
 func runServe(args []string) error {
@@ -62,6 +63,7 @@ func runServe(args []string) error {
 	noWebUI := flags.Bool("no-webui", false, "disable WebUI for this Core session")
 	debug := flags.Bool("debug", false, "enable verbose debug logs (without exposing secrets)")
 	configDir := flags.String("config-dir", defaultConfigDirectory(), "Core configuration directory")
+	port := flags.Int("port", defaultPort(), "override HTTP/WebSocket listen port (1-65535)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -71,8 +73,16 @@ func runServe(args []string) error {
 	if *useWebUI && *noWebUI {
 		return errors.New("--webui and --no-webui cannot be specified together")
 	}
+	if *port < 0 || *port > 65535 {
+		return errors.New("--port must be between 1 and 65535")
+	}
 
-	options := core.Options{ConfigDir: *configDir, Version: version}
+	options := core.Options{
+		ConfigDir:    *configDir,
+		Version:      version,
+		Port:         *port,
+		DesktopToken: os.Getenv("SHITBOTULTRA_DESKTOP_TOKEN"),
+	}
 	if *debug {
 		options.Logger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	}
@@ -136,6 +146,15 @@ func runConfig(args []string, stdin io.Reader, stdout io.Writer) error {
 		return errInvalidConfig
 	}
 	return nil
+}
+
+func defaultPort() int {
+	if raw := os.Getenv("SHITBOTULTRA_PORT"); raw != "" {
+		if port, err := strconv.Atoi(raw); err == nil && port > 0 && port <= 65535 {
+			return port
+		}
+	}
+	return 0
 }
 
 func defaultConfigDirectory() string {

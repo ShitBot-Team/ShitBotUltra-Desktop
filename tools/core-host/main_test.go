@@ -71,7 +71,13 @@ http:
 	if err := run([]string{"--help"}, strings.NewReader(""), &out); err != nil {
 		t.Fatalf("--help failed: %v", err)
 	}
-	if !strings.Contains(out.String(), "--debug") {
-		t.Fatalf("expected --debug flag in help output, got %q", out.String())
+	if !strings.Contains(out.String(), "--debug") || !strings.Contains(out.String(), "--port") {
+		t.Fatalf("expected --debug and --port flags in help output, got %q", out.String())
+	}
+	if err := runServe([]string{"--port", "70000"}); err == nil {
+		t.Fatal("expected out-of-range --port to fail")
+	}
+	if err := runServe([]string{"--port", "18080", "--webui", "--no-webui"}); err == nil {
+		t.Fatal("expected --port flag to parse cleanly alongside conflicting WebUI flags")
 	}
 }
