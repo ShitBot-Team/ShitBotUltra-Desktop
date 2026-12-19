@@ -48,7 +48,8 @@ public sealed partial class TemplatesPage : UserControl, IDraftPage
         if (string.IsNullOrEmpty(e.PropertyName)
             || e.PropertyName is nameof(TemplatesViewModel.StatusMessage)
                 or nameof(TemplatesViewModel.BrowserStatusSummary)
-                or nameof(TemplatesViewModel.BrowserTaskText))
+                or nameof(TemplatesViewModel.BrowserTaskText)
+                or nameof(TemplatesViewModel.IsBrowserDownloading))
         {
             SyncLocalizedTexts();
         }
@@ -58,7 +59,9 @@ public sealed partial class TemplatesPage : UserControl, IDraftPage
     {
         StatusBannerText.Text = I18n.Text(ViewModel.StatusMessage);
         BrowserStatusBannerText.Text = I18n.Text(ViewModel.BrowserStatusSummary);
-        BrowserTaskBannerText.Text = I18n.Text(ViewModel.BrowserTaskText);
+        var taskText = I18n.Text(ViewModel.BrowserTaskText);
+        BrowserTaskBannerText.Text = taskText;
+        BrowserTaskBannerText.IsVisible = ViewModel.IsBrowserDownloading || !string.IsNullOrWhiteSpace(taskText);
     }
 
     private void ClearPreview()
@@ -189,15 +192,9 @@ public sealed partial class TemplatesPage : UserControl, IDraftPage
         catch (Exception ex) { ViewModel.StatusMessage = ex.Message; }
     }
 
-    private async void OnRefreshBrowser(object? sender, RoutedEventArgs e) => await ViewModel.RefreshBrowserStateAsync();
-    private async void OnLoadBrowserVersions(object? sender, RoutedEventArgs e) => await ViewModel.LoadBrowserVersionsAsync();
-    private async void OnDownloadBrowser(object? sender, RoutedEventArgs e) => await ViewModel.DownloadBrowserAsync();
-    private async void OnCancelBrowserDownload(object? sender, RoutedEventArgs e) => await ViewModel.CancelBrowserDownloadAsync();
-    private async void OnProbeApplyBrowser(object? sender, RoutedEventArgs e) => await ViewModel.ProbeAndApplyBrowserAsync();
-
-    private async void OnUninstallBrowser(object? sender, RoutedEventArgs e)
+    private async void OnManageRendererClicked(object? sender, RoutedEventArgs e)
     {
-        if (await ConfirmAsync("Uninstall managed ChromeHeadlessShell?", "Core will remove the managed ChromeHeadlessShell directory and clear its configured browser path.", "Uninstall"))
-            await ViewModel.UninstallBrowserAsync();
+        if (App.MainWindowInstance is { } mainWindow)
+            await mainWindow.NavigateAsync("rendering");
     }
 }

@@ -954,7 +954,8 @@ public sealed record ConnectionRow(
     string SinceText = "",
     string LastError = "",
     bool IsOnline = false,
-    bool IsWarning = false)
+    bool IsWarning = false,
+    string RawId = "")
 {
     public bool ShowWarning => !IsOnline && IsWarning;
     public bool IsOffline => !IsOnline && !IsWarning;
@@ -996,7 +997,8 @@ public sealed record ConnectionRow(
             sinceText,
             "",
             connected,
-            false);
+            false,
+            id);
     }
 
     public static ConnectionRow FromAdapter(JsonElement adapter)
@@ -1030,7 +1032,8 @@ public sealed record ConnectionRow(
             sinceText,
             lastError,
             isOnline,
-            isWarning);
+            isWarning,
+            id);
     }
 
     private static string ReadString(JsonElement element, string name, string fallback)

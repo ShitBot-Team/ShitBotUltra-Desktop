@@ -1,0 +1,103 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:shitbotteam.ultra.desktop.Views.Controls"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.NodesPage"
+    x:DataType="vm:MainViewModel"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <!-- Header -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{loc:Tr 'Minecraft servers'}" Classes="ultra-page-title" />
+                    <TextBlock
+                        Text="{loc:Tr 'Configure game servers, login gate, allowed actions, and monitor live bridge status.'}"
+                        Classes="ultra-muted" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                    <Button
+                        Content="{loc:Tr '+ Add game server'}"
+                        Click="OnAddServerClicked"
+                        Classes="ultra-primary" />
+                    <Button
+                        Content="{loc:Tr 'Refresh status'}"
+                        Command="{Binding RefreshCommand}"
+                        IsEnabled="{Binding IsNotBusy}"
+                        Classes="ultra-secondary" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Section Save / Draft Toolbar -->
+            <controls:SectionToolbar x:Name="ToolbarControl" />
+
+            <!-- Summary Counters Bar -->
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <Border Classes="ultra-card" Padding="18,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{loc:Tr 'Configured'}" Classes="ultra-eyebrow" />
+                        <TextBlock x:Name="ConfiguredCountText" Text="0" FontSize="24" FontWeight="Bold" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="ultra-card" Padding="18,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{loc:Tr 'Connected'}" Classes="ultra-eyebrow" />
+                        <TextBlock
+                            x:Name="ConnectedCountText"
+                            Text="0"
+                            FontSize="24"
+                            FontWeight="Bold"
+                            Foreground="{DynamicResource UltraSuccessBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="ultra-card" Padding="18,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{loc:Tr 'Authority nodes'}" Classes="ultra-eyebrow" />
+                        <TextBlock
+                            x:Name="AuthorityCountText"
+                            Text="0"
+                            FontSize="24"
+                            FontWeight="Bold"
+                            Foreground="{DynamicResource UltraAccentBrush}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Search & Status Filter Chips -->
+            <Border Classes="ultra-card" Padding="16,14">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBox
+                        x:Name="SearchBox"
+                        Watermark="{loc:Tr 'Search node ID, network or server ID...'}"
+                        TextChanged="OnSearchTextChanged" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button
+                            x:Name="FilterAllChip"
+                            Content="{loc:Tr 'All'}"
+                            Tag="all"
+                            Click="OnFilterChipClicked"
+                            Classes="ultra-chip ultra-chip-active" />
+                        <Button
+                            x:Name="FilterOnlineChip"
+                            Content="{loc:Tr 'Online'}"
+                            Tag="online"
+                            Click="OnFilterChipClicked"
+                            Classes="ultra-chip" />
+                        <Button
+                            x:Name="FilterOfflineChip"
+                            Content="{loc:Tr 'Offline'}"
+                            Tag="offline"
+                            Click="OnFilterChipClicked"
+                            Classes="ultra-chip" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Server Cards -->
+            <StackPanel x:Name="NodesCardsHost" Spacing="12" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

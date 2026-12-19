@@ -163,8 +163,15 @@ public partial class App : Application
         services.AddSingleton<ActionsViewModel>();
 
         services.AddTransient<DashboardPage>();
+        services.AddTransient<NodesPage>();
+        services.AddTransient<AdaptersPage>();
+        services.AddTransient<RoutesPage>();
         services.AddTransient<GroupsPage>();
-        services.AddTransient<ConnectionsPage>();
+        services.AddTransient<BindingRulesPage>();
+        services.AddTransient<PasswordResetPage>();
+        services.AddTransient<CommandsPage>();
+        services.AddTransient<RenderingPage>();
+        services.AddTransient<DatabasePage>();
         services.AddTransient<EventsPage>();
         services.AddTransient<SettingsPage>();
         services.AddTransient<LogsPage>();
@@ -172,7 +179,6 @@ public partial class App : Application
         services.AddTransient<TemplatesPage>();
         services.AddTransient<ImportsPage>();
         services.AddTransient<UpdatesPage>();
-        services.AddTransient<SectionsPage>();
         services.AddTransient<TasksPage>();
         services.AddTransient<PlayersPage>();
         services.AddTransient<BindingsPage>();

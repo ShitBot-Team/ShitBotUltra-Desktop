@@ -4,4 +4,5 @@ namespace shitbotteam.ultra.desktop.Views.Pages;
 public interface IDraftPage
 {
     bool HasUnsavedChanges { get; }
+    bool SharesConfigDraft => false;
 }

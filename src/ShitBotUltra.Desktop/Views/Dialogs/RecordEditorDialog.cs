@@ -219,14 +219,17 @@ internal static class RecordEditorDialog
         Window owner,
         SectionsViewModel sections,
         string section,
-        ConfigurationRecordRow? existingRow = null)
+        ConfigurationRecordRow? existingRow = null,
+        JsonObject? initialDraft = null)
     {
         var i18n = LocalizationService.Current;
         var isEdit = existingRow is not null;
         var persisted = existingRow?.Persisted == true;
         var draft = isEdit
             ? (JsonObject)existingRow!.Data.DeepClone()
-            : sections.CreateModalDraft(section);
+            : initialDraft is not null
+                ? (JsonObject)initialDraft.DeepClone()
+                : sections.CreateModalDraft(section);
 
         var rendering = false;
         var rawSecret = "";
@@ -416,28 +419,31 @@ internal static class RecordEditorDialog
             topRow.Children.Add(title);
 
             var badgeStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            badgeStack.Children.Add(new Border
+            var protoBadge = new Border
             {
-                Background = Brush(active ? "UltraSurfaceBrush" : "UltraRaisedBrush"),
                 CornerRadius = new CornerRadius(5),
                 Padding = new Thickness(7, 2),
                 Child = new TextBlock { Text = proto.Id, FontSize = 11 }
-            });
+            };
+            protoBadge.Bind(Border.BackgroundProperty, protoBadge.GetResourceObservable(active ? "UltraSurfaceBrush" : "UltraRaisedBrush"));
+            badgeStack.Children.Add(protoBadge);
             if (active)
             {
-                badgeStack.Children.Add(new Border
+                var selectedText = new TextBlock
                 {
-                    Background = Brush("UltraAccentBrush"),
+                    Text = i18n.Text("Selected"),
+                    FontSize = 11,
+                    FontWeight = FontWeight.SemiBold
+                };
+                selectedText.Bind(TextBlock.ForegroundProperty, selectedText.GetResourceObservable("UltraAccentInkBrush"));
+                var selectedBadge = new Border
+                {
                     CornerRadius = new CornerRadius(5),
                     Padding = new Thickness(7, 2),
-                    Child = new TextBlock
-                    {
-                        Text = i18n.Text("Selected"),
-                        Foreground = Brush("UltraAccentInkBrush"),
-                        FontSize = 11,
-                        FontWeight = FontWeight.SemiBold
-                    }
-                });
+                    Child = selectedText
+                };
+                selectedBadge.Bind(Border.BackgroundProperty, selectedBadge.GetResourceObservable("UltraAccentBrush"));
+                badgeStack.Children.Add(selectedBadge);
             }
             Grid.SetColumn(badgeStack, 1);
             topRow.Children.Add(badgeStack);
@@ -460,11 +466,11 @@ internal static class RecordEditorDialog
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Padding = new Thickness(12, 10),
                 CornerRadius = new CornerRadius(10),
-                Background = Brush(active ? "UltraAccentSoftBrush" : "UltraSurfaceBrush"),
-                BorderBrush = Brush(active ? "UltraAccentBrush" : "UltraBorderBrush"),
                 BorderThickness = new Thickness(active ? 2 : 1),
                 IsEnabled = !persisted
             };
+            button.Bind(Button.BackgroundProperty, button.GetResourceObservable(active ? "UltraAccentSoftBrush" : "UltraSurfaceBrush"));
+            button.Bind(Button.BorderBrushProperty, button.GetResourceObservable(active ? "UltraAccentBrush" : "UltraBorderBrush"));
             button.Click += (_, _) =>
             {
                 if (persisted || string.Equals(draft["type"]?.ToString(), proto.Id, StringComparison.Ordinal)) return;
@@ -750,11 +756,4 @@ internal static class RecordEditorDialog
         ("tasks", true) => "Edit scheduled task",
         _ => isEdit ? "Edit record" : "Add record"
     };
-
-    private static IBrush Brush(string key) =>
-        Application.Current is { } app
-        && app.TryFindResource(key, app.ActualThemeVariant, out var value)
-        && value is IBrush brush
-            ? brush
-            : Brushes.Transparent;
 }

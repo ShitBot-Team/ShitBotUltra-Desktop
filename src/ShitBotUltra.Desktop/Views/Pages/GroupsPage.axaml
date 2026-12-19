@@ -1,8 +1,10 @@
 <UserControl
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:shitbotteam.ultra.desktop.Views.Controls"
     xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
     xmlns:models="using:shitbotteam.ultra.desktop.Models"
+    xmlns:pages="using:shitbotteam.ultra.desktop.Views.Pages"
     xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
     x:Class="shitbotteam.ultra.desktop.Views.Pages.GroupsPage"
     x:DataType="vm:GroupsViewModel"
@@ -20,38 +22,77 @@
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
                     <Button
-                        Content="{loc:Tr 'Edit in sections'}"
-                        Click="OnOpenSectionsClicked"
-                        Classes="ultra-secondary" />
-                    <Button
                         Content="{loc:Tr 'Refresh'}"
                         Click="OnRefreshClicked"
                         IsEnabled="{Binding CanEdit}"
-                        Classes="ultra-primary" />
+                        Classes="ultra-secondary" />
                 </StackPanel>
             </Grid>
 
-            <!-- Status Banner -->
+            <!-- Section Save / Draft Toolbar -->
+            <controls:SectionToolbar x:Name="ToolbarControl" />
+
+            <!-- Live Status Banner -->
             <Border Classes="ultra-card" Padding="14,10">
-                <TextBlock Text="{Binding StatusMessage}" FontWeight="Medium" TextWrapping="Wrap" />
+                <TextBlock x:Name="StatusBannerText" FontWeight="Medium" TextWrapping="Wrap" />
             </Border>
 
-            <Grid ColumnDefinitions="300,*" ColumnSpacing="16">
-                <!-- Left: Server Group List + Isolation Summary -->
-                <Border Classes="ultra-card">
+            <Grid ColumnDefinitions="320,*" ColumnSpacing="16">
+                <!-- Left: Server Group List + CRUD + Isolation Summary -->
+                <Border Classes="ultra-card" VerticalAlignment="Top">
                     <StackPanel Spacing="12">
                         <TextBlock Text="{loc:Tr 'Server groups'}" Classes="ultra-section-title" />
+
+                        <WrapPanel Orientation="Horizontal">
+                            <Button
+                                Content="{loc:Tr '+ New group'}"
+                                Click="OnNewGroupClicked"
+                                Classes="ultra-primary"
+                                Padding="12,7"
+                                Margin="0,0,6,6" />
+                            <Button
+                                x:Name="EditGroupButton"
+                                Content="{loc:Tr 'Edit'}"
+                                Click="OnEditGroupClicked"
+                                Classes="ultra-secondary"
+                                Padding="12,7"
+                                Margin="0,0,6,6" />
+                            <Button
+                                x:Name="RemoveGroupButton"
+                                Content="{loc:Tr 'Remove'}"
+                                Click="OnRemoveGroupClicked"
+                                Classes="ultra-danger"
+                                Padding="12,7"
+                                Margin="0,0,0,6" />
+                        </WrapPanel>
+
                         <ListBox
-                            ItemsSource="{Binding Groups}"
-                            SelectedItem="{Binding SelectedGroup, Mode=TwoWay}"
+                            x:Name="GroupMasterList"
+                            SelectionChanged="OnMasterGroupSelectionChanged"
+                            DoubleTapped="OnMasterGroupDoubleTapped"
                             MinHeight="240"
-                            MaxHeight="420">
+                            MaxHeight="440">
                             <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="models:ServerGroupDetail">
-                                    <StackPanel Spacing="3" Margin="4,6">
-                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                        <TextBlock Text="{Binding SummaryLine}" Classes="ultra-muted" FontSize="11" TextWrapping="Wrap" />
-                                    </StackPanel>
+                                <DataTemplate x:DataType="pages:GroupMasterEntry">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="4,6">
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Subtitle}" Classes="ultra-muted" FontSize="11" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Border
+                                            Grid.Column="1"
+                                            IsVisible="{Binding HasBadge}"
+                                            Background="{DynamicResource UltraAccentSoftBrush}"
+                                            CornerRadius="999"
+                                            Padding="8,3"
+                                            VerticalAlignment="Center">
+                                            <TextBlock
+                                                Text="{Binding BadgeText}"
+                                                Foreground="{DynamicResource UltraAccentBrush}"
+                                                FontSize="10"
+                                                FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
@@ -66,54 +107,93 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Right: Isolated Blacklist + Command Diagnostics & Simulation -->
+                <!-- Right: 3 Segmented Tab Pills + Active Workspace -->
                 <StackPanel Grid.Column="1" Spacing="16">
-                    <!-- Blacklist Card -->
-                    <Border Classes="ultra-card">
+                    <!-- Segmented Tab Strip -->
+                    <Border Classes="ultra-card" Padding="14,12">
+                        <WrapPanel Orientation="Horizontal">
+                            <Button
+                                x:Name="TabBlacklistChip"
+                                Content="{loc:Tr 'Isolated blacklist'}"
+                                Tag="blacklist"
+                                Click="OnTabChipClicked"
+                                Margin="0,0,8,4"
+                                Classes="ultra-chip ultra-chip-active" />
+                            <Button
+                                x:Name="TabPolicyChip"
+                                Content="{loc:Tr 'Group policy &amp; binding'}"
+                                Tag="policy"
+                                Click="OnTabChipClicked"
+                                Margin="0,0,8,4"
+                                Classes="ultra-chip" />
+                            <Button
+                                x:Name="TabCommandsChip"
+                                Content="{loc:Tr 'Command health &amp; simulator'}"
+                                Tag="commands"
+                                Click="OnTabChipClicked"
+                                Margin="0,0,0,4"
+                                Classes="ultra-chip" />
+                        </WrapPanel>
+                    </Border>
+
+                    <!-- Draft-only Live Notice (shown on live tabs when group isn't in running Core yet) -->
+                    <Border
+                        x:Name="DraftOnlyNotice"
+                        IsVisible="False"
+                        Background="{DynamicResource UltraWarningSoftBrush}"
+                        BorderBrush="{DynamicResource UltraWarningBrush}"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        Padding="14,10">
+                        <TextBlock
+                            Text="{loc:Tr 'This group is staged in config.yaml only. Save &amp; restart Core to manage its live blacklist and commands.'}"
+                            Foreground="{DynamicResource UltraWarningBrush}"
+                            FontSize="12"
+                            TextWrapping="Wrap" />
+                    </Border>
+
+                    <!-- Tab 1: Isolated Blacklist -->
+                    <Border x:Name="BlacklistTabPanel" Classes="ultra-card">
                         <StackPanel Spacing="14">
                             <TextBlock Text="{loc:Tr 'Isolated blacklist'}" Classes="ultra-section-title" />
 
+                        <StackPanel IsEnabled="{Binding HasSelectedGroup}" Spacing="14">
                             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
                                 <TextBox
                                     Text="{Binding BlacklistPlayerName, Mode=TwoWay}"
-                                    Watermark="{loc:Tr 'Player name'}"
-                                    IsEnabled="{Binding CanEdit}" />
+                                    Watermark="{loc:Tr 'Player name'}" />
                                 <TextBox
                                     Grid.Column="1"
                                     Text="{Binding BlacklistPlayerUuid, Mode=TwoWay}"
-                                    Watermark="{loc:Tr 'Player UUID (optional)'}"
-                                    IsEnabled="{Binding CanEdit}" />
+                                    Watermark="{loc:Tr 'Player UUID (optional)'}" />
                                 <TextBox
                                     Grid.Column="2"
                                     Text="{Binding BlacklistReason, Mode=TwoWay}"
-                                    Watermark="{loc:Tr 'Reason (optional)'}"
-                                    IsEnabled="{Binding CanEdit}" />
+                                    Watermark="{loc:Tr 'Reason (optional)'}" />
                             </Grid>
 
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <CheckBox
                                     Content="{loc:Tr 'Kick online player immediately'}"
-                                    IsChecked="{Binding BlacklistKick, Mode=TwoWay}"
-                                    IsEnabled="{Binding CanEdit}" />
+                                    IsChecked="{Binding BlacklistKick, Mode=TwoWay}" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                                     <Button
                                         Content="{loc:Tr 'Remove selected'}"
                                         Click="OnRemoveBlacklistClicked"
-                                        IsEnabled="{Binding CanEdit}"
                                         Classes="ultra-danger" />
                                     <Button
                                         Content="{loc:Tr 'Add to blacklist'}"
                                         Click="OnAddBlacklistClicked"
-                                        IsEnabled="{Binding CanEdit}"
                                         Classes="ultra-primary" />
                                 </StackPanel>
                             </Grid>
+                        </StackPanel>
 
                             <ListBox
                                 ItemsSource="{Binding Blacklist}"
                                 SelectedItem="{Binding SelectedBlacklist, Mode=TwoWay}"
                                 IsVisible="{Binding HasBlacklist}"
-                                MaxHeight="240">
+                                MaxHeight="300">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="models:BlacklistEntry">
                                         <Grid ColumnDefinitions="*,Auto" Margin="4,6" ColumnSpacing="12">
@@ -133,8 +213,28 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Command Health & Dry-Run Simulator Card -->
-                    <Border Classes="ultra-card">
+                    <!-- Tab 2: Group Policy & Binding (Draft Inline Editor) -->
+                    <Border x:Name="PolicyTabPanel" Classes="ultra-card" IsVisible="False">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock Text="{loc:Tr 'Group policy &amp; binding'}" Classes="ultra-section-title" />
+                                <Border
+                                    x:Name="PolicyGroupIdBadge"
+                                    Grid.Column="1"
+                                    IsVisible="False"
+                                    Background="{DynamicResource UltraRaisedBrush}"
+                                    CornerRadius="999"
+                                    Padding="10,4"
+                                    VerticalAlignment="Center">
+                                    <TextBlock x:Name="PolicyGroupIdText" FontSize="11" FontWeight="SemiBold" />
+                                </Border>
+                            </Grid>
+                            <StackPanel x:Name="PolicyContentHost" Spacing="14" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Tab 3: Command Health & Dry-Run Simulator -->
+                    <Border x:Name="CommandsTabPanel" Classes="ultra-card" IsVisible="False">
                         <StackPanel Spacing="14">
                             <TextBlock Text="{loc:Tr 'Command health &amp; simulator'}" Classes="ultra-section-title" />
 
@@ -162,7 +262,7 @@
                             </ItemsControl>
                             <TextBlock Text="{loc:Tr 'No commands matched this server group.'}" Classes="ultra-muted" IsVisible="{Binding NoDiagnostics}" />
 
-                            <Border Classes="ultra-subcard">
+                            <Border Classes="ultra-subcard" IsEnabled="{Binding HasSelectedGroup}">
                                 <StackPanel Spacing="10">
                                     <TextBlock Text="{loc:Tr 'Dry-run command simulator'}" FontWeight="SemiBold" FontSize="13" />
                                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">

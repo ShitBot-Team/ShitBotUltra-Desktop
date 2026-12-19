@@ -648,6 +648,81 @@ static async Task CheckSbuHeaderTokenlessLoopbackAndNewEndpointsAsync()
     Console.WriteLine("[PASS] CheckSbuHeaderTokenlessLoopbackAndNewEndpointsAsync");
 }
 
+static async Task CheckDesktopConfigWorkflowAndUiContractsAsync()
+{
+    LocalizationService.Current.SetPreference("zh-CN");
+    Assert(LocalizationService.Current.Text("Connection management") == "连接管理", "Expected Connection management translation");
+    Assert(LocalizationService.Current.Text("Binding & security") == "绑定与安全", "Expected Binding & security translation");
+    Assert(LocalizationService.Current.Text("Custom commands") == "自定义命令", "Expected Custom commands translation");
+    Assert(LocalizationService.Current.Text("Synced with config.yaml") == "已同步 config.yaml", "Expected Synced with config.yaml translation");
+    Assert(LocalizationService.Current.Text("Saved") == "已保存", "Expected Saved translation");
+    Assert(LocalizationService.Current.Text("Edit record") == "编辑记录", "Expected Edit record translation");
+
+    using var doc = JsonDocument.Parse("""{"id":"srv-1","network_id":"main","server_id":"survival","connected":true}""");
+    var nodeRow = ConnectionRow.FromNode(doc.RootElement);
+    Assert(nodeRow.RawId == "srv-1" && nodeRow.IsOnline, "Expected ConnectionRow.FromNode RawId");
+
+    var dir = Path.Combine(Path.GetTempPath(), "sbu-vm-workflow-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var store = new LocalConfigStore(dir);
+        using var http = new HttpClient(new StubHttpMessageHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)));
+        var api = new CoreApiClient(http);
+        var vm = new shitbotteam.ultra.desktop.ViewModels.SectionsViewModel(api, store);
+        await vm.EnsureLoadedAsync();
+        Assert(vm.HasDocument, "Expected EnsureLoadedAsync to initialize draft");
+
+        vm.ApplySmtpPreset("qq");
+        Assert(vm.IsDirty && vm.GetSectionObject("password_reset")?["smtp"]?["host"]?.ToString() == "smtp.qq.com",
+            "Expected ApplySmtpPreset(qq) to set smtp.qq.com");
+
+        await vm.SaveDatabaseSecretAsync("database.dsn", "postgres://user:pass@127.0.0.1:5432/ultra");
+        Assert(vm.GetSectionObject("database")?["dsn"]?.ToString() == "file:database.dsn" && vm.CreatedSecretValue == "",
+            "Expected SaveDatabaseSecretAsync to store file:database.dsn and clear CreatedSecretValue");
+
+        vm.DiscardDraftChanges();
+        Assert(!vm.IsDirty, "Expected DiscardDraftChanges to reset dirty flag");
+
+        vm.AddRecordTo("server_groups");
+        var grpRows = vm.GetCollectionRows("server_groups");
+        Assert(grpRows.Count == 1, "Expected added group row");
+        Assert(vm.ToggleBoolean("server_groups", grpRows[0].Data, "whitelist_enabled"), "Expected ToggleBoolean to succeed");
+
+        // Regression check: CommitRecordModalAsync rollback + retry with the same existingRow must not duplicate.
+        await store.SaveSectionsAsync(new JsonObject { ["binding"] = new JsonObject { ["enabled"] = false } }, "new");
+        var existingRow = grpRows[0];
+        var editedClone = (JsonObject)existingRow.Data.DeepClone();
+        editedClone["id"] = "group-1"; // keep ID
+        editedClone["notes"] = "retry-notes";
+        var failedOnConflict = false;
+        try { await vm.CommitRecordModalAsync("server_groups", editedClone, existingRow, "", false, saveNow: true); }
+        catch (InvalidDataException) { failedOnConflict = true; }
+        Assert(failedOnConflict, "Expected stale revision SaveNow to fail and trigger draft rollback");
+        await vm.CommitRecordModalAsync("server_groups", editedClone, existingRow, "", false, saveNow: false);
+        var rowsAfterRetry = vm.GetCollectionRows("server_groups");
+        Assert(rowsAfterRetry.Count == 1
+            && rowsAfterRetry[0].Data["notes"]?.ToString() == "retry-notes"
+            && vm.LastCommittedRecordKey == "group-1",
+            "Expected CommitRecordModalAsync retry after rollback to update in place without duplicating");
+
+        var staleSettingsVm = new shitbotteam.ultra.desktop.ViewModels.SectionsViewModel(api, store);
+        await staleSettingsVm.EnsureLoadedAsync();
+        staleSettingsVm.AddRecordTo("server_groups");
+        var rowToEdit = staleSettingsVm.GetCollectionRows("server_groups")[0];
+        var renameClone = (JsonObject)rowToEdit.Data.DeepClone();
+        renameClone["id"] = "renamed-group";
+        await staleSettingsVm.CommitRecordModalAsync("server_groups", renameClone, rowToEdit, "", false, saveNow: false);
+        var afterRename = staleSettingsVm.GetCollectionRows("server_groups");
+        Assert(afterRename.Count == 1 && afterRename[0].Data["id"]?.ToString() == "renamed-group" && staleSettingsVm.LastCommittedRecordKey == "renamed-group",
+            "Expected CommitRecordModalAsync rename to replace row cleanly without duplicating");
+    }
+    finally
+    {
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+    }
+    Console.WriteLine("[PASS] CheckDesktopConfigWorkflowAndUiContractsAsync");
+}
+
 CheckLocalization();
 await CheckCredentialReaderAsync();
 CheckContractsAndFormatters();
@@ -659,6 +734,7 @@ await CheckLoopbackTokenReloadOnUnauthorizedAsync();
 CheckDesktopSettingsAndWhatsChanged();
 await CheckPendingWhatsChangedPersistenceAsync();
 await CheckSbuHeaderTokenlessLoopbackAndNewEndpointsAsync();
+await CheckDesktopConfigWorkflowAndUiContractsAsync();
 Assert(DisplayFormatters.EventTitle("admin_token.changed") == "管理员口令已更新", "Expected admin_token.changed localization");
 Console.WriteLine("ALL_DESKTOP_CHECKS_PASSED");
 

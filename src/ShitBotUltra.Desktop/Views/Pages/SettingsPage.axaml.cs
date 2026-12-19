@@ -213,4 +213,9 @@ public sealed partial class SettingsPage : UserControl, IDraftPage
                 : $"Admin token updated (save a copy): {updated}";
         }
     }
+
+    private async void OnOpenAdvancedJsonClicked(object? sender, RoutedEventArgs e)
+    {
+        await AdvancedJsonDialog.ShowAsync(ModalDialog.RequireOwner(), App.GetService<SectionsViewModel>());
+    }
 }

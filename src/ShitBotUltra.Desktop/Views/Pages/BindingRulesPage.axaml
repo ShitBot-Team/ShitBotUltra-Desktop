@@ -1,0 +1,108 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:shitbotteam.ultra.desktop.Views.Controls"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.BindingRulesPage"
+    x:DataType="vm:SectionsViewModel"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <TextBlock
+                Text="{loc:Tr 'Configure global player account binding limits, verification code lifetimes, and unbind kick behavior. Server groups can override these defaults.'}"
+                Classes="ultra-muted" />
+
+            <controls:SectionToolbar x:Name="ToolbarControl" />
+
+            <Border
+                IsVisible="{Binding HasAdvancedDraft}"
+                Background="{DynamicResource UltraWarningSoftBrush}"
+                BorderBrush="{DynamicResource UltraWarningBrush}"
+                BorderThickness="1"
+                CornerRadius="14"
+                Padding="14,10">
+                <TextBlock
+                    Text="{loc:Tr 'Apply or discard the advanced JSON draft before editing forms.'}"
+                    Foreground="{DynamicResource UltraWarningBrush}"
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    TextWrapping="Wrap" />
+            </Border>
+
+            <StackPanel x:Name="FormRoot" Spacing="18">
+                <!-- Behavior Switches Card -->
+                <Border Classes="ultra-card">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="{loc:Tr 'Binding behavior'}" Classes="ultra-section-title" />
+                            <TextBlock
+                                Text="{loc:Tr 'Control whether verification binding is enforced globally and whether revoking a binding kicks online players.'}"
+                                Classes="ultra-muted" />
+                        </StackPanel>
+
+                        <Grid x:Name="SwitchCardsGrid" ColumnDefinitions="*,*" ColumnSpacing="14" RowSpacing="12">
+                            <Border Classes="ultra-subcard">
+                                <StackPanel Spacing="6">
+                                    <ToggleSwitch
+                                        x:Name="EnabledSwitch"
+                                        Content="{loc:Tr 'Enable bindings'}"
+                                        OnContent=""
+                                        OffContent=""
+                                        FontWeight="SemiBold"
+                                        IsCheckedChanged="OnEnabledSwitchChanged" />
+                                    <TextBlock
+                                        Text="{loc:Tr 'Require players to link their chat account before joining protected servers.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="11" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Classes="ultra-subcard">
+                                <StackPanel Spacing="6">
+                                    <ToggleSwitch
+                                        x:Name="KickOnUnbindSwitch"
+                                        Content="{loc:Tr 'Kick player on unbind'}"
+                                        OnContent=""
+                                        OffContent=""
+                                        FontWeight="SemiBold"
+                                        IsCheckedChanged="OnKickOnUnbindSwitchChanged" />
+                                    <TextBlock
+                                        Text="{loc:Tr 'Disconnect an online player immediately when their binding is revoked.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="11" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Verification & Limits Card -->
+                <Border Classes="ultra-card">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="{loc:Tr 'Verification &amp; limits'}" Classes="ultra-section-title" />
+                            <TextBlock
+                                Text="{loc:Tr 'Set verification code expiration, rate-limiting thresholds, and how many game accounts one chat identity can bind.'}"
+                                Classes="ultra-muted" />
+                        </StackPanel>
+
+                        <Grid
+                            x:Name="NumericFieldsGrid"
+                            ColumnSpacing="18"
+                            RowSpacing="14"
+                            SizeChanged="OnNumericGridSizeChanged" />
+
+                        <TextBlock
+                            x:Name="ShapeErrorText"
+                            IsVisible="False"
+                            Foreground="{DynamicResource UltraDangerBrush}"
+                            FontSize="12"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

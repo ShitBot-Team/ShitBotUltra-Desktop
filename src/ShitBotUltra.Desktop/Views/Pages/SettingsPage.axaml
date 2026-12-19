@@ -251,6 +251,10 @@
                             Click="OnChangeAdminTokenClicked"
                             IsEnabled="{Binding CanChangeCoreToken}"
                             Classes="ultra-secondary" />
+                        <Button
+                            Content="{loc:Tr 'Advanced section JSON'}"
+                            Click="OnOpenAdvancedJsonClicked"
+                            Classes="ultra-secondary" />
                     </StackPanel>
                 </StackPanel>
             </Border>

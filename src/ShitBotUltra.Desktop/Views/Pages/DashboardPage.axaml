@@ -557,8 +557,8 @@
                             Text="{loc:Tr 'No game networks configured yet. Add a Minecraft server node and restart Core to get started.'}"
                             Classes="ultra-muted" />
                         <Button
-                            Content="{loc:Tr 'Configure servers and bots'}"
-                            Tag="sections"
+                            Content="{loc:Tr 'Add game server'}"
+                            Tag="nodes"
                             Click="OnNavigateClicked"
                             Classes="ultra-primary"
                             HorizontalAlignment="Left" />
@@ -574,13 +574,16 @@
                             <TextBlock Text="{loc:Tr 'Live servers &amp; bots'}" Classes="ultra-section-title" />
                             <Button
                                 Grid.Column="1"
-                                Content="{loc:Tr 'View all'}"
-                                Tag="connections"
+                                Content="{loc:Tr 'Manage servers'}"
+                                Tag="nodes"
                                 Click="OnNavigateClicked"
                                 Classes="ultra-secondary" />
                         </Grid>
 
-                        <TextBlock Text="{loc:Tr 'Game nodes'}" FontWeight="SemiBold" FontSize="13" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{loc:Tr 'Game nodes'}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="{loc:Tr 'Open servers'}" Tag="nodes" Click="OnNavigateClicked" Classes="ultra-chip" />
+                        </Grid>
                         <ItemsControl ItemsSource="{Binding NodeRows}" IsVisible="{Binding HasNodes}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:ConnectionRow">
@@ -605,7 +608,10 @@
                         </ItemsControl>
                         <TextBlock Text="{loc:Tr 'No game servers configured.'}" Classes="ultra-muted" IsVisible="{Binding NoNodes}" />
 
-                        <TextBlock Text="{loc:Tr 'Bot adapters'}" FontWeight="SemiBold" FontSize="13" Margin="0,6,0,0" />
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                            <TextBlock Text="{loc:Tr 'Bot adapters'}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="{loc:Tr 'Open adapters'}" Tag="adapters" Click="OnNavigateClicked" Classes="ultra-chip" />
+                        </Grid>
                         <ItemsControl ItemsSource="{Binding AdapterRows}" IsVisible="{Binding HasAdapters}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:ConnectionRow">
@@ -640,53 +646,65 @@
                     <Border Classes="ultra-card">
                         <StackPanel Spacing="14">
                             <TextBlock Text="{loc:Tr 'Daily shortcuts'}" Classes="ultra-section-title" />
-                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
-                                <Button Tag="sections" Click="OnNavigateClicked" Classes="ultra-shortcut">
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                                <Button Tag="nodes" Click="OnNavigateClicked" Classes="ultra-shortcut">
                                     <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Connect servers and robots'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Nodes, official QQ, conversations and routing'}" Classes="ultra-muted" FontSize="11" />
+                                        <TextBlock Text="{loc:Tr 'Game servers'}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{loc:Tr 'Live node status, actions and credentials'}" Classes="ultra-muted" FontSize="11" />
                                     </StackPanel>
                                 </Button>
-                                <Button Grid.Column="1" Tag="groups" Click="OnNavigateClicked" Classes="ultra-shortcut">
+                                <Button Grid.Column="1" Tag="adapters" Click="OnNavigateClicked" Classes="ultra-shortcut">
+                                    <StackPanel Spacing="3">
+                                        <TextBlock Text="{loc:Tr 'Bot adapters'}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{loc:Tr 'OneBot, official QQ, Discord and switches'}" Classes="ultra-muted" FontSize="11" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Row="1" Tag="routes" Click="OnNavigateClicked" Classes="ultra-shortcut">
+                                    <StackPanel Spacing="3">
+                                        <TextBlock Text="{loc:Tr 'Message routes'}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{loc:Tr 'Discovered chats, forwarding toggles and prefixes'}" Classes="ultra-muted" FontSize="11" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Row="1" Grid.Column="1" Tag="groups" Click="OnNavigateClicked" Classes="ultra-shortcut">
                                     <StackPanel Spacing="3">
                                         <TextBlock Text="{loc:Tr 'Server groups'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Blacklist isolation, command diagnostics &amp; simulation'}" Classes="ultra-muted" FontSize="11" />
+                                        <TextBlock Text="{loc:Tr 'Blacklist isolation, policies &amp; simulator'}" Classes="ultra-muted" FontSize="11" />
                                     </StackPanel>
                                 </Button>
-                                <Button Grid.Row="1" Tag="bindings" Click="OnNavigateClicked" Classes="ultra-shortcut">
+                                <Button Grid.Row="2" Tag="bindings" Click="OnNavigateClicked" Classes="ultra-shortcut">
                                     <StackPanel Spacing="3">
                                         <TextBlock Text="{loc:Tr 'Bindings and whitelist'}" FontWeight="SemiBold" />
                                         <TextBlock Text="{loc:Tr 'Manage access for every game network'}" Classes="ultra-muted" FontSize="11" />
                                     </StackPanel>
                                 </Button>
-                                <Button Grid.Row="1" Grid.Column="1" Tag="players" Click="OnNavigateClicked" Classes="ultra-shortcut">
+                                <Button Grid.Row="2" Grid.Column="1" Tag="players" Click="OnNavigateClicked" Classes="ultra-shortcut">
                                     <StackPanel Spacing="3">
                                         <TextBlock Text="{loc:Tr 'Players and inventory'}" FontWeight="SemiBold" />
                                         <TextBlock Text="{loc:Tr 'Sessions, play time and saved snapshots'}" Classes="ultra-muted" FontSize="11" />
                                     </StackPanel>
                                 </Button>
-                                <Button Grid.Row="2" Tag="tasks" Click="OnNavigateClicked" Classes="ultra-shortcut">
+                                <Button Grid.Row="3" Tag="commands" Click="OnNavigateClicked" Classes="ultra-shortcut">
+                                    <StackPanel Spacing="3">
+                                        <TextBlock Text="{loc:Tr 'Custom commands'}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{loc:Tr 'Command templates, role pills and variables'}" Classes="ultra-muted" FontSize="11" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Row="3" Grid.Column="1" Tag="password_reset" Click="OnNavigateClicked" Classes="ultra-shortcut">
+                                    <StackPanel Spacing="3">
+                                        <TextBlock Text="{loc:Tr 'Password reset'}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{loc:Tr 'Self-service password reset &amp; SMTP mail'}" Classes="ultra-muted" FontSize="11" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Row="4" Tag="tasks" Click="OnNavigateClicked" Classes="ultra-shortcut">
                                     <StackPanel Spacing="3">
                                         <TextBlock Text="{loc:Tr 'Tasks'}" FontWeight="SemiBold" />
                                         <TextBlock Text="{loc:Tr 'Schedules, one-off runs and execution history'}" Classes="ultra-muted" FontSize="11" />
                                     </StackPanel>
                                 </Button>
-                                <Button Grid.Row="2" Grid.Column="1" Tag="templates" Click="OnNavigateClicked" Classes="ultra-shortcut">
+                                <Button Grid.Row="4" Grid.Column="1" Tag="rendering" Click="OnNavigateClicked" Classes="ultra-shortcut">
                                     <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Templates'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Edit, preview and publish image templates'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Row="3" Tag="plugins" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Plugins'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Local packages, versions and scoped permissions'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Row="3" Grid.Column="1" Tag="imports" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Whitelist import'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Preview and import JSON / YAML / CSV entries'}" Classes="ultra-muted" FontSize="11" />
+                                        <TextBlock Text="{loc:Tr 'Renderer settings'}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{loc:Tr 'ChromeHeadlessShell, concurrency &amp; templates'}" Classes="ultra-muted" FontSize="11" />
                                     </StackPanel>
                                 </Button>
                             </Grid>

@@ -1,0 +1,179 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:shitbotteam.ultra.desktop.Views.Controls"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:models="using:shitbotteam.ultra.desktop.Models"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.RenderingPage"
+    x:DataType="vm:TemplatesViewModel"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <StackPanel Spacing="6">
+                <TextBlock
+                    Text="{loc:Tr 'Manage the headless ChromeHeadlessShell runtime, render concurrency, and default image templates.'}"
+                    Classes="ultra-muted" />
+                <TextBlock x:Name="StatusBannerText" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <controls:SectionToolbar x:Name="ToolbarControl" />
+
+            <Border
+                x:Name="AdvancedDraftBanner"
+                IsVisible="False"
+                Background="{DynamicResource UltraWarningSoftBrush}"
+                BorderBrush="{DynamicResource UltraWarningBrush}"
+                BorderThickness="1"
+                CornerRadius="14"
+                Padding="14,10">
+                <TextBlock
+                    Text="{loc:Tr 'Apply or discard the advanced JSON draft before editing forms.'}"
+                    Foreground="{DynamicResource UltraWarningBrush}"
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    TextWrapping="Wrap" />
+            </Border>
+
+            <!-- Headless Browser Management Card -->
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{loc:Tr 'Headless browser (ChromeHeadlessShell)'}" Classes="ultra-section-title" />
+                    <TextBlock x:Name="BrowserStatusBannerText" TextWrapping="Wrap" />
+                    <SelectableTextBlock
+                        Text="{Binding ManagedBrowserSummary}"
+                        IsVisible="{Binding HasManagedBrowser}"
+                        Classes="ultra-muted"
+                        FontSize="12"
+                        TextWrapping="Wrap" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Download source'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding BrowserSources}"
+                                SelectedValueBinding="{CompiledBinding Id, DataType=models:IdentityOption}"
+                                SelectedValue="{Binding BrowserSource, Mode=TwoWay}"
+                                HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:IdentityOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="{loc:Tr 'Refresh status'}"
+                            Click="OnRefreshBrowser"
+                            IsEnabled="{Binding CanProbeBrowser}"
+                            VerticalAlignment="Bottom"
+                            Classes="ultra-secondary" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding ShowBrowserVersionPicker}">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'ChromeHeadlessShell version (blank = latest Stable)'}" FontWeight="SemiBold" FontSize="12" />
+                            <ComboBox
+                                ItemsSource="{Binding BrowserVersions}"
+                                SelectedValueBinding="{CompiledBinding Version, DataType=models:BrowserVersionOption}"
+                                SelectedValue="{Binding SelectedBrowserVersion, Mode=TwoWay}"
+                                HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:BrowserVersionOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="{loc:Tr 'Fetch versions'}"
+                            Click="OnLoadBrowserVersions"
+                            IsEnabled="{Binding CanProbeBrowser}"
+                            VerticalAlignment="Bottom"
+                            Classes="ultra-secondary" />
+                    </Grid>
+
+                    <StackPanel Spacing="10" IsVisible="{Binding IsCustomBrowserSource}">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Custom HTTPS ZIP URL'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding CustomBrowserUrl, Mode=TwoWay}" Watermark="https://..." />
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Expected SHA-256 (optional)'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding CustomBrowserSha256, Mode=TwoWay}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            Content="{loc:Tr 'Download &amp; enable'}"
+                            Click="OnDownloadBrowser"
+                            IsEnabled="{Binding CanStartBrowserDownload}"
+                            Classes="ultra-primary" />
+                        <Button
+                            Content="{loc:Tr 'Cancel download'}"
+                            Click="OnCancelBrowserDownload"
+                            IsEnabled="{Binding CanCancelBrowserDownload}"
+                            Classes="ultra-secondary" />
+                        <Button
+                            Content="{loc:Tr 'Uninstall managed browser'}"
+                            Click="OnUninstallBrowser"
+                            IsEnabled="{Binding CanUninstallBrowser}"
+                            Classes="ultra-danger" />
+                    </StackPanel>
+
+                    <ProgressBar
+                        Minimum="0"
+                        Maximum="100"
+                        Value="{Binding BrowserProgress}"
+                        IsIndeterminate="{Binding IsBrowserProgressIndeterminate}"
+                        IsVisible="{Binding IsBrowserDownloading}"
+                        Height="5" />
+                    <TextBlock x:Name="BrowserTaskBannerText" Classes="ultra-muted" TextWrapping="Wrap" IsVisible="False" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{loc:Tr 'Local Chrome / Chromium executable path (optional override)'}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Text="{Binding BrowserPathInput, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="{loc:Tr 'Probe CDP &amp; apply'}"
+                            Click="OnProbeApplyBrowser"
+                            IsEnabled="{Binding CanProbeBrowser}"
+                            VerticalAlignment="Bottom"
+                            Classes="ultra-secondary" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Renderer Settings & Template Mapping Card -->
+            <Border x:Name="RenderingFormCard" Classes="ultra-card">
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="{loc:Tr 'Renderer settings &amp; template mapping'}" Classes="ultra-section-title" />
+                        <TextBlock
+                            Text="{loc:Tr 'Configure render concurrency, queue limits, timeouts, browser executable overrides, and the default template IDs used for each image command.'}"
+                            Classes="ultra-muted" />
+                    </StackPanel>
+
+                    <Grid
+                        x:Name="RenderingFieldsGrid"
+                        ColumnSpacing="18"
+                        RowSpacing="14"
+                        SizeChanged="OnRenderingGridSizeChanged" />
+
+                    <TextBlock
+                        x:Name="ShapeErrorText"
+                        IsVisible="False"
+                        Foreground="{DynamicResource UltraDangerBrush}"
+                        FontSize="12"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

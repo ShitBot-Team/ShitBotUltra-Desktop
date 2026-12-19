@@ -1,0 +1,109 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:shitbotteam.ultra.desktop.Views.Controls"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.AdaptersPage"
+    x:DataType="vm:MainViewModel"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <!-- Header -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{loc:Tr 'Bot adapters'}" Classes="ultra-page-title" />
+                    <TextBlock
+                        Text="{loc:Tr 'Configure OneBot v11, QQ Official Bot and Discord adapters, credentials, and live connection health.'}"
+                        Classes="ultra-muted" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                    <Button
+                        Content="{loc:Tr '+ Add bot adapter'}"
+                        Click="OnAddAdapterClicked"
+                        Classes="ultra-primary" />
+                    <Button
+                        Content="{loc:Tr 'Refresh status'}"
+                        Command="{Binding RefreshCommand}"
+                        IsEnabled="{Binding IsNotBusy}"
+                        Classes="ultra-secondary" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Section Save / Draft Toolbar -->
+            <controls:SectionToolbar x:Name="ToolbarControl" />
+
+            <!-- Summary Counters Bar -->
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <Border Classes="ultra-card" Padding="18,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{loc:Tr 'Configured'}" Classes="ultra-eyebrow" />
+                        <TextBlock x:Name="ConfiguredCountText" Text="0" FontSize="24" FontWeight="Bold" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="ultra-card" Padding="18,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{loc:Tr 'Enabled'}" Classes="ultra-eyebrow" />
+                        <TextBlock
+                            x:Name="EnabledCountText"
+                            Text="0"
+                            FontSize="24"
+                            FontWeight="Bold"
+                            Foreground="{DynamicResource UltraAccentBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="ultra-card" Padding="18,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{loc:Tr 'Connected'}" Classes="ultra-eyebrow" />
+                        <TextBlock
+                            x:Name="ConnectedCountText"
+                            Text="0"
+                            FontSize="24"
+                            FontWeight="Bold"
+                            Foreground="{DynamicResource UltraSuccessBrush}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Search & Protocol Filter Chips -->
+            <Border Classes="ultra-card" Padding="16,14">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBox
+                        x:Name="SearchBox"
+                        Watermark="{loc:Tr 'Search adapter ID, account or endpoint...'}"
+                        TextChanged="OnSearchTextChanged" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button
+                            x:Name="FilterAllChip"
+                            Content="{loc:Tr 'All'}"
+                            Tag="all"
+                            Click="OnFilterChipClicked"
+                            Classes="ultra-chip ultra-chip-active" />
+                        <Button
+                            x:Name="FilterOneBotChip"
+                            Content="OneBot v11"
+                            Tag="onebot.v11"
+                            Click="OnFilterChipClicked"
+                            Classes="ultra-chip" />
+                        <Button
+                            x:Name="FilterOfficialChip"
+                            Content="{loc:Tr 'QQ Official Bot'}"
+                            Tag="qq.official"
+                            Click="OnFilterChipClicked"
+                            Classes="ultra-chip" />
+                        <Button
+                            x:Name="FilterDiscordChip"
+                            Content="{loc:Tr 'Discord Bot'}"
+                            Tag="discord"
+                            Click="OnFilterChipClicked"
+                            Classes="ultra-chip" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Adapter Cards -->
+            <StackPanel x:Name="AdaptersCardsHost" Spacing="12" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

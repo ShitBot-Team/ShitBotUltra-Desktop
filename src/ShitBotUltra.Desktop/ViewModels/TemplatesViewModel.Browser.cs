@@ -10,6 +10,7 @@ public partial class TemplatesViewModel
 {
     private BrowserState? _lastBrowserState;
     private readonly List<BrowserVersionItem> _rawBrowserVersions = [];
+    private bool _refreshingSourceLanguage;
 
     public ObservableCollection<BrowserVersionOption> BrowserVersions { get; } = [];
 
@@ -63,6 +64,7 @@ public partial class TemplatesViewModel
 
     partial void OnBrowserSourceChanged(string value)
     {
+        if (_refreshingSourceLanguage || string.IsNullOrEmpty(value)) return;
         BrowserVersions.Clear();
         _rawBrowserVersions.Clear();
         SelectedBrowserVersion = "";
@@ -71,8 +73,17 @@ public partial class TemplatesViewModel
     private void OnBrowserLanguageChanged()
     {
         var currentSource = BrowserSource;
-        OnPropertyChanged(nameof(BrowserSources));
-        BrowserSource = currentSource;
+        _refreshingSourceLanguage = true;
+        try
+        {
+            OnPropertyChanged(nameof(BrowserSources));
+            if (!string.IsNullOrEmpty(currentSource))
+                BrowserSource = currentSource;
+        }
+        finally
+        {
+            _refreshingSourceLanguage = false;
+        }
         RebuildBrowserVersionOptions();
         if (_lastBrowserState is not null) ApplyBrowserState(_lastBrowserState);
     }

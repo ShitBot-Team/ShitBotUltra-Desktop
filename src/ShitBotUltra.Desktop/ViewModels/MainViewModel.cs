@@ -137,6 +137,16 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     public ObservableCollection<DashboardNetworkRow> NetworkRows { get; } = [];
     public ObservableCollection<NodeTelemetryRow> VisibleServerTelemetryRows { get; } = [];
     public ObservableCollection<string> HiddenTelemetryNodeIds { get; } = [];
+    public event Action? ConnectionsUpdated;
+
+    public ConnectionRow? FindLiveNode(string id) =>
+        NodeRows.FirstOrDefault(row => string.Equals(row.RawId, id, StringComparison.Ordinal));
+
+    public ConnectionRow? FindLiveAdapter(string id) =>
+        AdapterRows.FirstOrDefault(row => string.Equals(row.RawId, id, StringComparison.Ordinal));
+
+    public NodeTelemetryRow? FindNodeTelemetry(string id) =>
+        VisibleServerTelemetryRows.FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.Ordinal));
     public bool IsConnected => Status is not null && _apiClient.IsAuthenticated;
     public bool IsDisconnected => !IsConnected;
     public bool IsReconnecting => !IsConnected && (EventStreamState == "Reconnecting" || ConnectionState == "Reconnecting");
@@ -809,6 +819,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(NoNodes));
         OnPropertyChanged(nameof(HasAdapters));
         OnPropertyChanged(nameof(NoAdapters));
+        ConnectionsUpdated?.Invoke();
     }
 
     private void OnLanguageChanged()

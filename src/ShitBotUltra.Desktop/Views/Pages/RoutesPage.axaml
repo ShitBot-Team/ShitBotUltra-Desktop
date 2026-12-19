@@ -1,0 +1,83 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:shitbotteam.ultra.desktop.Views.Controls"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.RoutesPage"
+    x:DataType="vm:SectionsViewModel"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <!-- Header -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{loc:Tr 'Message routes'}" Classes="ultra-page-title" />
+                    <TextBlock
+                        Text="{loc:Tr 'Connect bot conversations to Minecraft server nodes, prefixes, and forwarding rules.'}"
+                        Classes="ultra-muted" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                    <Button
+                        Content="{loc:Tr '+ Add message route'}"
+                        Click="OnAddRouteClicked"
+                        Classes="ultra-primary" />
+                    <Button
+                        Content="{loc:Tr 'Discover conversations'}"
+                        Click="OnDiscoverClicked"
+                        Classes="ultra-secondary" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Section Save / Draft Toolbar -->
+            <controls:SectionToolbar x:Name="ToolbarControl" />
+
+            <!-- Summary Counters Bar -->
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <Border Classes="ultra-card" Padding="18,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{loc:Tr 'Configured'}" Classes="ultra-eyebrow" />
+                        <TextBlock x:Name="ConfiguredCountText" Text="0" FontSize="24" FontWeight="Bold" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="ultra-card" Padding="18,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{loc:Tr 'Commands enabled'}" Classes="ultra-eyebrow" />
+                        <TextBlock
+                            x:Name="CommandsEnabledCountText"
+                            Text="0"
+                            FontSize="24"
+                            FontWeight="Bold"
+                            Foreground="{DynamicResource UltraAccentBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="ultra-card" Padding="18,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{loc:Tr 'Notifications enabled'}" Classes="ultra-eyebrow" />
+                        <TextBlock
+                            x:Name="NotificationsEnabledCountText"
+                            Text="0"
+                            FontSize="24"
+                            FontWeight="Bold"
+                            Foreground="{DynamicResource UltraSuccessBrush}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Search & Adapter Filter Chips -->
+            <Border Classes="ultra-card" Padding="16,14">
+                <StackPanel Spacing="10">
+                    <TextBox
+                        x:Name="SearchBox"
+                        Watermark="{loc:Tr 'Search route ID, adapter, conversation or node...'}"
+                        TextChanged="OnSearchTextChanged" />
+                    <WrapPanel x:Name="AdapterChipsHost" Orientation="Horizontal" />
+                </StackPanel>
+            </Border>
+
+            <!-- Route Cards -->
+            <StackPanel x:Name="RoutesCardsHost" Spacing="12" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

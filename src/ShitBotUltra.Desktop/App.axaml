@@ -112,6 +112,42 @@
             <Setter Property="Background" Value="{DynamicResource UltraSurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource UltraAccentBrush}" />
         </Style>
+        <Style Selector="Button.ultra-chip">
+            <Setter Property="Background" Value="{DynamicResource UltraGlassControlBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource UltraForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraGlassBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="Button.ultra-chip:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource UltraSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraAccentBrush}" />
+        </Style>
+        <Style Selector="Button.ultra-chip.ultra-chip-active">
+            <Setter Property="Background" Value="{DynamicResource UltraAccentSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource UltraAccentBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraAccentBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.ultra-chip.ultra-chip-active /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource UltraAccentSoftBrush}" />
+        </Style>
+        <Style Selector="Button.ultra-nav-group">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,7,8,4" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+        <Style Selector="Button.ultra-nav-group:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
+        </Style>
 
         <!-- Modern Glass Inputs & Lists -->
         <Style Selector="TextBox">

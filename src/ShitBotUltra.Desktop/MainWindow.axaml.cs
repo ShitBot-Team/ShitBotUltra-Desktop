@@ -17,15 +17,27 @@ namespace shitbotteam.ultra.desktop;
 
 public sealed partial class MainWindow : Window
 {
+    private sealed record NavGroupEntry(
+        string Id,
+        Button HeaderButton,
+        StackPanel ItemsPanel,
+        PathIcon Chevron,
+        string[] PageIds);
+
     private readonly IServiceProvider _services;
     private readonly MainViewModel _viewModel;
     private readonly SettingsViewModel _settingsViewModel;
     private readonly LogsViewModel _logsViewModel;
+    private readonly SectionsViewModel _sectionsViewModel;
+    private readonly EventsViewModel _eventsViewModel;
     private readonly CoreLogService _logService;
     private readonly DesktopUpdateService _desktopUpdates;
     private readonly DesktopSettingsStore _settingsStore;
     private readonly Dictionary<string, UserControl> _pages = new(StringComparer.Ordinal);
     private readonly List<Button> _navButtons = [];
+    private readonly List<NavGroupEntry> _navGroups = [];
+    private readonly HashSet<string> _collapsedGroups = new(StringComparer.Ordinal);
+    private Flyout? _activityFlyout;
     private TrayIconService? _trayIcon;
     private string _currentPageId = "overview";
     private bool _selecting;
@@ -37,6 +49,8 @@ public sealed partial class MainWindow : Window
     private readonly BlurEffect _ambientBlurEffect = new() { Radius = DesktopSettings.DefaultGlassBlurRadius };
     private static readonly Geometry CollapseChevronGeometry = Geometry.Parse("M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z");
     private static readonly Geometry ExpandChevronGeometry = Geometry.Parse("M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z");
+    private static readonly Geometry GroupExpandedGeometry = Geometry.Parse("M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z");
+    private static readonly Geometry GroupCollapsedGeometry = Geometry.Parse("M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z");
 
     public LocalizationService I18n => LocalizationService.Current;
     public MainViewModel ViewModel => _viewModel;
@@ -47,6 +61,8 @@ public sealed partial class MainWindow : Window
         _viewModel = services.GetRequiredService<MainViewModel>();
         _settingsViewModel = services.GetRequiredService<SettingsViewModel>();
         _logsViewModel = services.GetRequiredService<LogsViewModel>();
+        _sectionsViewModel = services.GetRequiredService<SectionsViewModel>();
+        _eventsViewModel = services.GetRequiredService<EventsViewModel>();
         _logService = services.GetRequiredService<CoreLogService>();
         _desktopUpdates = services.GetRequiredService<DesktopUpdateService>();
         _settingsStore = services.GetRequiredService<DesktopSettingsStore>();
@@ -60,7 +76,18 @@ public sealed partial class MainWindow : Window
         var logoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Logo.png");
         if (File.Exists(logoPath)) BrandLogoImage.Source = new Bitmap(logoPath);
 
-        _navButtons.AddRange(PrimaryNavStack.Children.OfType<Button>());
+        _navGroups.AddRange([
+            new("workspace", GroupHeader_workspace, GroupItems_workspace, GroupChevron_workspace, ["overview", "events", "logs"]),
+            new("connections", GroupHeader_connections, GroupItems_connections, GroupChevron_connections, ["nodes", "adapters", "routes"]),
+            new("data", GroupHeader_data, GroupItems_data, GroupChevron_data, ["players", "bindings", "imports"]),
+            new("binding_security", GroupHeader_binding_security, GroupItems_binding_security, GroupChevron_binding_security, ["groups", "binding_rules", "password_reset"]),
+            new("automation", GroupHeader_automation, GroupItems_automation, GroupChevron_automation, ["commands", "actions", "tasks"]),
+            new("extensions", GroupHeader_extensions, GroupItems_extensions, GroupChevron_extensions, ["plugins", "templates", "rendering"]),
+            new("system", GroupHeader_system, GroupItems_system, GroupChevron_system, ["database"])
+        ]);
+
+        foreach (var group in _navGroups)
+            _navButtons.AddRange(group.ItemsPanel.Children.OfType<Button>());
         _navButtons.AddRange(FooterNavStack.Children.OfType<Button>().Where(b => !ReferenceEquals(b, SidebarCollapseButton)));
 
         try
@@ -76,15 +103,20 @@ public sealed partial class MainWindow : Window
 
         _settingsViewModel.SettingsApplied += OnSettingsApplied;
         _settingsViewModel.GlassAppearanceChanged += OnGlassAppearanceChanged;
+        _sectionsViewModel.DraftChanged += UpdateHeaderDraftIndicator;
+        _sectionsViewModel.PropertyChanged += OnSectionsPropertyChanged;
         I18n.LanguageChanged += OnLanguageChanged;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         PropertyChanged += OnWindowPropertyChanged;
         _desktopUpdates.ConfirmExitRequested += OnConfirmUpdateExitAsync;
         _desktopUpdates.ExitRequested += OnUpdateExitRequested;
+        _activityFlyout = ConnectionBadgeButton.Flyout as Flyout;
+        if (_activityFlyout is not null) _activityFlyout.Opening += OnActivityFlyoutOpening;
 
         ShowPage("overview");
         SelectNavigation("overview");
         UpdateConnectionText();
+        UpdateHeaderDraftIndicator();
         UpdateThemeLabel();
         ApplyCurrentGlassAppearance();
 
@@ -103,11 +135,34 @@ public sealed partial class MainWindow : Window
         await CheckStartupWhatsChangedAsync();
     }
 
+    private void OnGroupHeaderClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string groupId }) return;
+        if (!_collapsedGroups.Add(groupId))
+            _collapsedGroups.Remove(groupId);
+        SyncGroupStates();
+    }
+
+    private void SyncGroupStates()
+    {
+        foreach (var group in _navGroups)
+        {
+            var groupCollapsed = _collapsedGroups.Contains(group.Id);
+            group.HeaderButton.IsVisible = !_sidebarCollapsed;
+            group.ItemsPanel.IsVisible = _sidebarCollapsed || !groupCollapsed;
+            group.Chevron.Data = groupCollapsed ? GroupCollapsedGeometry : GroupExpandedGeometry;
+        }
+    }
+
     private async void OnNavButtonClick(object? sender, RoutedEventArgs e)
     {
         if (_selecting || sender is not Button { Tag: string pageId }) return;
         await NavigateAsync(pageId);
     }
+
+    private static bool IsSharedConfigRoute(string pageId) => pageId is
+        "nodes" or "adapters" or "routes" or "groups" or "binding_rules"
+        or "password_reset" or "commands" or "rendering" or "database" or "tasks";
 
     public async Task NavigateAsync(string pageId)
     {
@@ -120,7 +175,8 @@ public sealed partial class MainWindow : Window
         _navigating = true;
         try
         {
-            if (HasDraft() && !await ConfirmDiscardAsync("Leave this page?", "This page has unsaved changes. Leave it and keep the draft in this Desktop session?"))
+            var canShareDraft = ContentHost.Content is IDraftPage { SharesConfigDraft: true } && IsSharedConfigRoute(pageId);
+            if (!canShareDraft && HasDraft() && !await ConfirmDiscardAsync("Leave this page?", "This page has unsaved changes. Leave it and keep the draft in this Desktop session?"))
             {
                 SelectNavigation(_currentPageId);
                 return;
@@ -139,6 +195,10 @@ public sealed partial class MainWindow : Window
         _selecting = true;
         try
         {
+            var parentGroup = _navGroups.FirstOrDefault(g => g.PageIds.Contains(id));
+            if (parentGroup is not null && _collapsedGroups.Remove(parentGroup.Id))
+                SyncGroupStates();
+
             foreach (var button in _navButtons)
             {
                 button.Classes.Set("ultra-nav-active", button.Tag as string == id);
@@ -157,18 +217,24 @@ public sealed partial class MainWindow : Window
             page = pageId switch
             {
                 "overview" => CreateDashboard(),
-                "connections" => _services.GetRequiredService<ConnectionsPage>(),
-                "groups" => _services.GetRequiredService<GroupsPage>(),
-                "players" => _services.GetRequiredService<PlayersPage>(),
-                "bindings" => _services.GetRequiredService<BindingsPage>(),
-                "actions" => _services.GetRequiredService<ActionsPage>(),
-                "sections" => _services.GetRequiredService<SectionsPage>(),
-                "tasks" => _services.GetRequiredService<TasksPage>(),
-                "imports" => _services.GetRequiredService<ImportsPage>(),
-                "templates" => _services.GetRequiredService<TemplatesPage>(),
-                "plugins" => _services.GetRequiredService<PluginsPage>(),
                 "events" => _services.GetRequiredService<EventsPage>(),
                 "logs" => _services.GetRequiredService<LogsPage>(),
+                "nodes" => _services.GetRequiredService<NodesPage>(),
+                "adapters" => _services.GetRequiredService<AdaptersPage>(),
+                "routes" => _services.GetRequiredService<RoutesPage>(),
+                "players" => _services.GetRequiredService<PlayersPage>(),
+                "bindings" => _services.GetRequiredService<BindingsPage>(),
+                "imports" => _services.GetRequiredService<ImportsPage>(),
+                "groups" => _services.GetRequiredService<GroupsPage>(),
+                "binding_rules" => _services.GetRequiredService<BindingRulesPage>(),
+                "password_reset" => _services.GetRequiredService<PasswordResetPage>(),
+                "commands" => _services.GetRequiredService<CommandsPage>(),
+                "actions" => _services.GetRequiredService<ActionsPage>(),
+                "tasks" => _services.GetRequiredService<TasksPage>(),
+                "plugins" => _services.GetRequiredService<PluginsPage>(),
+                "templates" => _services.GetRequiredService<TemplatesPage>(),
+                "rendering" => _services.GetRequiredService<RenderingPage>(),
+                "database" => _services.GetRequiredService<DatabasePage>(),
                 "updates" => _services.GetRequiredService<UpdatesPage>(),
                 "settings" => _services.GetRequiredService<SettingsPage>(),
                 _ => throw new ArgumentException("Unknown Desktop page.", nameof(pageId))
@@ -193,8 +259,23 @@ public sealed partial class MainWindow : Window
     {
         UpdateHeading();
         UpdateConnectionText();
+        UpdateHeaderDraftIndicator();
         UpdateThemeLabel();
         UpdateSidebarToggleCopy();
+    }
+
+    private void OnSectionsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName)
+            || e.PropertyName is nameof(SectionsViewModel.SectionsText) or nameof(SectionsViewModel.HasDocument))
+        {
+            UpdateHeaderDraftIndicator();
+        }
+    }
+
+    private void UpdateHeaderDraftIndicator()
+    {
+        HeaderDraftDot.IsVisible = _sectionsViewModel.IsDirty;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -215,22 +296,247 @@ public sealed partial class MainWindow : Window
         ConnectionBadgeText.Text = _viewModel.HeaderBadgeText;
     }
 
+    private void OnActivityFlyoutOpening(object? sender, EventArgs e) => BuildActivityFlyoutContent();
+
+    private void BuildActivityFlyoutContent()
+    {
+        ActivityFlyoutBody.Children.Clear();
+
+        var headerGrid = new Grid { ColumnSpacing = 10 };
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+
+        var title = new TextBlock
+        {
+            Text = I18n.Text("Core status & activity"),
+            FontSize = 15,
+            FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(title, 0);
+        headerGrid.Children.Add(title);
+
+        var statusText = new TextBlock
+        {
+            FontSize = 11,
+            FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        statusText.Bind(TextBlock.ForegroundProperty, statusText.GetResourceObservable(_viewModel.IsConnected ? "UltraSuccessBrush" : "UltraMutedBrush"));
+        statusText.Text = _viewModel.CoreStateText;
+
+        var portBadge = new Border
+        {
+            CornerRadius = new CornerRadius(999),
+            Padding = new Thickness(9, 3),
+            Child = statusText
+        };
+        portBadge.Bind(Border.BackgroundProperty, portBadge.GetResourceObservable(_viewModel.IsConnected ? "UltraSuccessSoftBrush" : "UltraRaisedBrush"));
+        Grid.SetColumn(portBadge, 1);
+        headerGrid.Children.Add(portBadge);
+        ActivityFlyoutBody.Children.Add(headerGrid);
+
+        // Quick host actions card
+        var hostStack = new StackPanel { Spacing = 8 };
+        var endpointText = new TextBlock
+        {
+            Text = $"{_viewModel.FixedEndpointUrl} · {_viewModel.UptimeText}",
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap
+        };
+        endpointText.Classes.Add("ultra-muted");
+        hostStack.Children.Add(endpointText);
+
+        var hostButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var reconnectBtn = new Button
+        {
+            Content = I18n.Text("Reconnect"),
+            IsEnabled = _viewModel.IsNotBusy
+        };
+        reconnectBtn.Classes.Add("ultra-secondary");
+        reconnectBtn.Click += async (_, _) =>
+        {
+            _activityFlyout?.Hide();
+            await _viewModel.StartCoreCommand.ExecuteAsync(null);
+        };
+        hostButtons.Children.Add(reconnectBtn);
+
+        if (_viewModel.IsManagedProcess)
+        {
+            var restartBtn = new Button
+            {
+                Content = I18n.Text("Restart Core"),
+                IsEnabled = _viewModel.IsNotBusy
+            };
+            restartBtn.Classes.Add("ultra-secondary");
+            restartBtn.Click += async (_, _) =>
+            {
+                _activityFlyout?.Hide();
+                await _viewModel.RestartCoreCommand.ExecuteAsync(null);
+            };
+            hostButtons.Children.Add(restartBtn);
+        }
+        hostStack.Children.Add(hostButtons);
+        var hostCard = new Border { Child = hostStack };
+        hostCard.Classes.Add("ultra-subcard");
+        ActivityFlyoutBody.Children.Add(hostCard);
+
+        // Shared config.yaml draft summary
+        if (_sectionsViewModel.HasDocument)
+        {
+            var draftStack = new StackPanel { Spacing = 8 };
+            var draftStatus = new TextBlock
+            {
+                Text = I18n.Text(_sectionsViewModel.IsDirty ? "Unsaved changes in config.yaml" : "Synced with config.yaml"),
+                FontWeight = FontWeight.SemiBold,
+                FontSize = 12
+            };
+            draftStatus.Bind(TextBlock.ForegroundProperty, draftStatus.GetResourceObservable(_sectionsViewModel.IsDirty ? "UltraWarningBrush" : "UltraSuccessBrush"));
+            draftStack.Children.Add(draftStatus);
+
+            if (!string.IsNullOrWhiteSpace(_sectionsViewModel.StatusMessage))
+            {
+                var detailText = new TextBlock
+                {
+                    Text = I18n.Text(_sectionsViewModel.StatusMessage),
+                    FontSize = 11,
+                    TextWrapping = TextWrapping.Wrap
+                };
+                detailText.Classes.Add("ultra-muted");
+                draftStack.Children.Add(detailText);
+            }
+
+            if (_sectionsViewModel.IsDirty)
+            {
+                var draftActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                var saveBtn = new Button
+                {
+                    Content = I18n.Text("Save"),
+                    IsEnabled = !_sectionsViewModel.IsBusy
+                };
+                saveBtn.Classes.Add("ultra-primary");
+                saveBtn.Click += async (_, _) =>
+                {
+                    await _sectionsViewModel.SaveAsync();
+                    BuildActivityFlyoutContent();
+                };
+                var discardBtn = new Button
+                {
+                    Content = I18n.Text("Undo changes"),
+                    IsEnabled = !_sectionsViewModel.IsBusy
+                };
+                discardBtn.Classes.Add("ultra-secondary");
+                discardBtn.Click += (_, _) =>
+                {
+                    _sectionsViewModel.DiscardDraftChanges();
+                    BuildActivityFlyoutContent();
+                };
+                draftActions.Children.Add(saveBtn);
+                draftActions.Children.Add(discardBtn);
+                draftStack.Children.Add(draftActions);
+            }
+            var draftCard = new Border { Child = draftStack };
+            draftCard.Classes.Add("ultra-subcard");
+            ActivityFlyoutBody.Children.Add(draftCard);
+        }
+
+        // Recent Core events preview (EasyBot notification popover feel)
+        var eventsHeader = new Grid { ColumnSpacing = 8 };
+        eventsHeader.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+        eventsHeader.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+        eventsHeader.Children.Add(new TextBlock
+        {
+            Text = I18n.Text("Recent events"),
+            FontWeight = FontWeight.SemiBold,
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        var viewEventsBtn = new Button { Content = I18n.Text("View all") };
+        viewEventsBtn.Classes.Add("ultra-chip");
+        viewEventsBtn.Click += async (_, _) =>
+        {
+            _activityFlyout?.Hide();
+            await NavigateAsync("events");
+        };
+        Grid.SetColumn(viewEventsBtn, 1);
+        eventsHeader.Children.Add(viewEventsBtn);
+        ActivityFlyoutBody.Children.Add(eventsHeader);
+
+        var recentEvents = _eventsViewModel.Events
+            .Where(ev => !string.Equals(ev.Type, "connections", StringComparison.Ordinal))
+            .Take(4)
+            .ToList();
+        if (recentEvents.Count == 0)
+            recentEvents = _eventsViewModel.Events.Take(4).ToList();
+
+        if (recentEvents.Count == 0)
+        {
+            var emptyEv = new TextBlock
+            {
+                Text = I18n.Text("No recent events yet."),
+                FontSize = 12
+            };
+            emptyEv.Classes.Add("ultra-muted");
+            ActivityFlyoutBody.Children.Add(emptyEv);
+        }
+        else
+        {
+            var eventList = new StackPanel { Spacing = 6 };
+            foreach (var ev in recentEvents)
+            {
+                var rowPanel = new StackPanel { Spacing = 2 };
+                var topLine = new Grid { ColumnSpacing = 8 };
+                topLine.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+                topLine.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+                var evTitle = new TextBlock { Text = ev.Title, FontWeight = FontWeight.SemiBold, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
+                var evTime = new TextBlock { Text = ev.TimeDisplay, FontSize = 11 };
+                evTime.Classes.Add("ultra-muted");
+                Grid.SetColumn(evTitle, 0);
+                Grid.SetColumn(evTime, 1);
+                topLine.Children.Add(evTitle);
+                topLine.Children.Add(evTime);
+                rowPanel.Children.Add(topLine);
+                if (!string.IsNullOrWhiteSpace(ev.Summary))
+                {
+                    var summaryText = new TextBlock
+                    {
+                        Text = ev.Summary,
+                        FontSize = 11,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    };
+                    summaryText.Classes.Add("ultra-muted");
+                    rowPanel.Children.Add(summaryText);
+                }
+                var evBorder = new Border { Padding = new Thickness(10, 7), Child = rowPanel };
+                evBorder.Classes.Add("ultra-subcard");
+                eventList.Children.Add(evBorder);
+            }
+            ActivityFlyoutBody.Children.Add(eventList);
+        }
+    }
+
     private void UpdateHeading()
     {
         var (title, group) = _currentPageId switch
         {
-            "connections" => ("Connections", "Workspace"),
-            "groups" => ("Server groups", "Workspace"),
-            "players" => ("Players", "Players and data"),
-            "bindings" => ("Bindings and whitelist", "Players and data"),
-            "imports" => ("Whitelist import", "Players and data"),
-            "sections" => ("Connection and routing setup", "Configuration and automation"),
-            "tasks" => ("Tasks", "Configuration and automation"),
-            "actions" => ("Remote actions", "Configuration and automation"),
-            "templates" => ("Templates", "Configuration and automation"),
-            "plugins" => ("Plugins", "Configuration and automation"),
-            "events" => ("Events", "Core settings"),
-            "logs" => ("Activity logs", "Core settings"),
+            "events" => ("Events", "Workspace"),
+            "logs" => ("Activity logs", "Workspace"),
+            "nodes" => ("Game servers", "Connection management"),
+            "adapters" => ("Bot adapters", "Connection management"),
+            "routes" => ("Message routes", "Connection management"),
+            "players" => ("Players", "Data management"),
+            "bindings" => ("Bindings and whitelist", "Data management"),
+            "imports" => ("Whitelist import", "Data management"),
+            "groups" => ("Server groups", "Binding & security"),
+            "binding_rules" => ("Binding rules", "Binding & security"),
+            "password_reset" => ("Password reset", "Binding & security"),
+            "commands" => ("Custom commands", "Commands & automation"),
+            "actions" => ("Remote actions", "Commands & automation"),
+            "tasks" => ("Tasks", "Commands & automation"),
+            "plugins" => ("Plugins", "Extensions & rendering"),
+            "templates" => ("Templates", "Extensions & rendering"),
+            "rendering" => ("Renderer settings", "Extensions & rendering"),
+            "database" => ("Database storage", "System settings"),
             "updates" => ("Updates", "Desktop"),
             "settings" => ("Settings", "Desktop"),
             _ => ("Overview", "Workspace")
@@ -348,8 +654,7 @@ public sealed partial class MainWindow : Window
             BrandHeaderGrid.ColumnDefinitions[1].Width = collapsed ? new GridLength(0) : GridLength.Star;
         BrandHeaderBorder.Padding = collapsed ? new Thickness(0, 12) : new Thickness(16, 12);
 
-        foreach (var header in PrimaryNavStack.Children.OfType<TextBlock>())
-            header.IsVisible = !collapsed;
+        SyncGroupStates();
 
         foreach (var button in _navButtons.Append(SidebarCollapseButton))
         {
@@ -550,11 +855,14 @@ public sealed partial class MainWindow : Window
     {
         _settingsViewModel.SettingsApplied -= OnSettingsApplied;
         _settingsViewModel.GlassAppearanceChanged -= OnGlassAppearanceChanged;
+        _sectionsViewModel.DraftChanged -= UpdateHeaderDraftIndicator;
+        _sectionsViewModel.PropertyChanged -= OnSectionsPropertyChanged;
         I18n.LanguageChanged -= OnLanguageChanged;
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         PropertyChanged -= OnWindowPropertyChanged;
         _desktopUpdates.ConfirmExitRequested -= OnConfirmUpdateExitAsync;
         _desktopUpdates.ExitRequested -= OnUpdateExitRequested;
+        if (_activityFlyout is not null) _activityFlyout.Opening -= OnActivityFlyoutOpening;
         Closing -= OnWindowClosing;
 
         foreach (var page in _pages.Values)

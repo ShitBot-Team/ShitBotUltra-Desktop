@@ -119,94 +119,192 @@
                         </Grid>
                     </Border>
 
-                    <!-- Main Nav Items -->
+                    <!-- Collapsible EasyBot-Aligned Accordion Domain Navigation -->
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel x:Name="PrimaryNavStack" Margin="8,8" Spacing="1">
-                            <TextBlock Text="{loc:Tr 'Workspace'}" Classes="ultra-eyebrow" Margin="10,2,0,2" />
-                            <Button Classes="ultra-nav" Tag="overview" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Overview'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
-                                    <TextBlock Text="{loc:Tr 'Overview'}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button Classes="ultra-nav" Tag="connections" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Connections'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" />
-                                    <TextBlock Text="{loc:Tr 'Connections'}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button Classes="ultra-nav" Tag="groups" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Server groups'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                                    <TextBlock Text="{loc:Tr 'Server groups'}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-
-                            <TextBlock Text="{loc:Tr 'Players and data'}" Classes="ultra-eyebrow" Margin="10,8,0,2" />
-                            <Button Classes="ultra-nav" Tag="players" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Players'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
-                                    <TextBlock Text="{loc:Tr 'Players'}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button Classes="ultra-nav" Tag="bindings" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Bindings and whitelist'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
-                                    <TextBlock Text="{loc:Tr 'Bindings and whitelist'}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button Classes="ultra-nav" Tag="imports" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Whitelist import'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-                                    <TextBlock Text="{loc:Tr 'Whitelist import'}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-
-                            <TextBlock Text="{loc:Tr 'Configuration and automation'}" Classes="ultra-eyebrow" Margin="10,8,0,2" />
-                            <Button Classes="ultra-nav" Tag="sections" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Connection and routing setup'}">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                    <PathIcon Data="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" />
-                                    <TextBlock Grid.Column="1" Text="{loc:Tr 'Connection and routing setup'}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <StackPanel x:Name="PrimaryNavStack" Margin="8,6" Spacing="2">
+                            <!-- Group 1: Workspace -->
+                            <Button x:Name="GroupHeader_workspace" Classes="ultra-nav-group" Tag="workspace" Click="OnGroupHeaderClick">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Text="{loc:Tr 'Workspace'}" Classes="ultra-eyebrow" VerticalAlignment="Center" />
+                                    <PathIcon x:Name="GroupChevron_workspace" Grid.Column="1" Width="12" Height="12" Foreground="{DynamicResource UltraMutedBrush}" Data="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
                                 </Grid>
                             </Button>
-                            <Button Classes="ultra-nav" Tag="tasks" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Tasks'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
-                                    <TextBlock Text="{loc:Tr 'Tasks'}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button Classes="ultra-nav" Tag="actions" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Remote actions'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M7 2v11h3v9l7-12h-4l4-8z" />
-                                    <TextBlock Text="{loc:Tr 'Remote actions'}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button Classes="ultra-nav" Tag="templates" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Templates'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
-                                    <TextBlock Text="{loc:Tr 'Templates'}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button Classes="ultra-nav" Tag="plugins" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Plugins'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z" />
-                                    <TextBlock Text="{loc:Tr 'Plugins'}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
+                            <StackPanel x:Name="GroupItems_workspace" Spacing="1">
+                                <Button Classes="ultra-nav" Tag="overview" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Overview'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
+                                        <TextBlock Text="{loc:Tr 'Overview'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="events" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Events'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z" />
+                                        <TextBlock Text="{loc:Tr 'Events'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="logs" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Activity logs'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" />
+                                        <TextBlock Text="{loc:Tr 'Activity logs'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
 
-                            <TextBlock Text="{loc:Tr 'Core settings'}" Classes="ultra-eyebrow" Margin="10,8,0,2" />
-                            <Button Classes="ultra-nav" Tag="events" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Events'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z" />
-                                    <TextBlock Text="{loc:Tr 'Events'}" VerticalAlignment="Center" />
-                                </StackPanel>
+                            <!-- Group 2: Connection management -->
+                            <Button x:Name="GroupHeader_connections" Classes="ultra-nav-group" Tag="connections" Click="OnGroupHeaderClick">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Text="{loc:Tr 'Connection management'}" Classes="ultra-eyebrow" VerticalAlignment="Center" />
+                                    <PathIcon x:Name="GroupChevron_connections" Grid.Column="1" Width="12" Height="12" Foreground="{DynamicResource UltraMutedBrush}" Data="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
+                                </Grid>
                             </Button>
-                            <Button Classes="ultra-nav" Tag="logs" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Activity logs'}">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Data="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" />
-                                    <TextBlock Text="{loc:Tr 'Activity logs'}" VerticalAlignment="Center" />
-                                </StackPanel>
+                            <StackPanel x:Name="GroupItems_connections" Spacing="1">
+                                <Button Classes="ultra-nav" Tag="nodes" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Game servers'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M4 5h16v4H4V5zm0 5h16v4H4v-4zm0 5h16v4H4v-4zm2-8v1h2V7H6zm0 5v1h2v-1H6zm0 5v1h2v-1H6z" />
+                                        <TextBlock Text="{loc:Tr 'Game servers'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="adapters" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Bot adapters'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" />
+                                        <TextBlock Text="{loc:Tr 'Bot adapters'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="routes" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Message routes'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M19 15l-6 6-1.42-1.42L15.17 16H4V4h2v10h9.17l-3.59-3.58L13 9l6 6z" />
+                                        <TextBlock Text="{loc:Tr 'Message routes'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- Group 3: Data management -->
+                            <Button x:Name="GroupHeader_data" Classes="ultra-nav-group" Tag="data" Click="OnGroupHeaderClick">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Text="{loc:Tr 'Data management'}" Classes="ultra-eyebrow" VerticalAlignment="Center" />
+                                    <PathIcon x:Name="GroupChevron_data" Grid.Column="1" Width="12" Height="12" Foreground="{DynamicResource UltraMutedBrush}" Data="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
+                                </Grid>
                             </Button>
+                            <StackPanel x:Name="GroupItems_data" Spacing="1">
+                                <Button Classes="ultra-nav" Tag="players" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Players'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
+                                        <TextBlock Text="{loc:Tr 'Players'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="bindings" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Bindings and whitelist'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
+                                        <TextBlock Text="{loc:Tr 'Bindings and whitelist'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="imports" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Whitelist import'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                                        <TextBlock Text="{loc:Tr 'Whitelist import'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- Group 4: Binding & security -->
+                            <Button x:Name="GroupHeader_binding_security" Classes="ultra-nav-group" Tag="binding_security" Click="OnGroupHeaderClick">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Text="{loc:Tr 'Binding &amp; security'}" Classes="ultra-eyebrow" VerticalAlignment="Center" />
+                                    <PathIcon x:Name="GroupChevron_binding_security" Grid.Column="1" Width="12" Height="12" Foreground="{DynamicResource UltraMutedBrush}" Data="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
+                                </Grid>
+                            </Button>
+                            <StackPanel x:Name="GroupItems_binding_security" Spacing="1">
+                                <Button Classes="ultra-nav" Tag="groups" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Server groups'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                                        <TextBlock Text="{loc:Tr 'Server groups'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="binding_rules" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Binding rules'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z" />
+                                        <TextBlock Text="{loc:Tr 'Binding rules'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="password_reset" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Password reset'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" />
+                                        <TextBlock Text="{loc:Tr 'Password reset'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- Group 5: Commands & automation -->
+                            <Button x:Name="GroupHeader_automation" Classes="ultra-nav-group" Tag="automation" Click="OnGroupHeaderClick">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Text="{loc:Tr 'Commands &amp; automation'}" Classes="ultra-eyebrow" VerticalAlignment="Center" />
+                                    <PathIcon x:Name="GroupChevron_automation" Grid.Column="1" Width="12" Height="12" Foreground="{DynamicResource UltraMutedBrush}" Data="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
+                                </Grid>
+                            </Button>
+                            <StackPanel x:Name="GroupItems_automation" Spacing="1">
+                                <Button Classes="ultra-nav" Tag="commands" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Custom commands'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-2-1h-6v-2h6v2zM7.5 17l-1.41-1.41L8.67 13l-2.59-2.59L7.5 9l4 4-4 4z" />
+                                        <TextBlock Text="{loc:Tr 'Custom commands'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="actions" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Remote actions'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M7 2v11h3v9l7-12h-4l4-8z" />
+                                        <TextBlock Text="{loc:Tr 'Remote actions'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="tasks" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Tasks'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+                                        <TextBlock Text="{loc:Tr 'Tasks'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- Group 6: Extensions & rendering -->
+                            <Button x:Name="GroupHeader_extensions" Classes="ultra-nav-group" Tag="extensions" Click="OnGroupHeaderClick">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Text="{loc:Tr 'Extensions &amp; rendering'}" Classes="ultra-eyebrow" VerticalAlignment="Center" />
+                                    <PathIcon x:Name="GroupChevron_extensions" Grid.Column="1" Width="12" Height="12" Foreground="{DynamicResource UltraMutedBrush}" Data="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
+                                </Grid>
+                            </Button>
+                            <StackPanel x:Name="GroupItems_extensions" Spacing="1">
+                                <Button Classes="ultra-nav" Tag="plugins" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Plugins'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z" />
+                                        <TextBlock Text="{loc:Tr 'Plugins'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="templates" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Templates'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
+                                        <TextBlock Text="{loc:Tr 'Templates'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ultra-nav" Tag="rendering" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Renderer settings'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z" />
+                                        <TextBlock Text="{loc:Tr 'Renderer settings'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- Group 7: System -->
+                            <Button x:Name="GroupHeader_system" Classes="ultra-nav-group" Tag="system" Click="OnGroupHeaderClick">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Text="{loc:Tr 'System settings'}" Classes="ultra-eyebrow" VerticalAlignment="Center" />
+                                    <PathIcon x:Name="GroupChevron_system" Grid.Column="1" Width="12" Height="12" Foreground="{DynamicResource UltraMutedBrush}" Data="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
+                                </Grid>
+                            </Button>
+                            <StackPanel x:Name="GroupItems_system" Spacing="1">
+                                <Button Classes="ultra-nav" Tag="database" Click="OnNavButtonClick" ToolTip.Tip="{loc:Tr 'Database storage'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="M12 3C7.58 3 4 4.79 4 7v10c0 2.21 3.58 4 8 4s8-1.79 8-4V7c0-2.21-3.58-4-8-4zm0 2c3.31 0 6 1.12 6 2s-2.69 2-6 2-6-1.12-6-2 2.69-2 6-2zm0 14c-3.31 0-6-1.12-6-2v-2.23c1.61.78 3.72 1.23 6 1.23s4.39-.45 6-1.23V17c0 .88-2.69 2-6 2zm0-5c-3.31 0-6-1.12-6-2V9.77C7.61 10.55 9.72 11 12 11s4.39-.45 6-1.23V12c0 .88-2.69 2-6 2z" />
+                                        <TextBlock Text="{loc:Tr 'Database storage'}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
 
@@ -277,15 +375,25 @@
                                     FontWeight="SemiBold" />
                             </Border>
 
-                            <!-- Clean Live Status Capsule (No UUID / Commit Hash) -->
-                            <Border
-                                Background="{DynamicResource UltraRaisedBrush}"
-                                BorderBrush="{DynamicResource UltraGlassBorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="999"
-                                Padding="13,7"
-                                MaxWidth="280"
-                                VerticalAlignment="Center">
+                            <!-- Clickable Live Status & Activity Center Pill (Flyout popover like EasyBot) -->
+                            <Button
+                                x:Name="ConnectionBadgeButton"
+                                Classes="ultra-secondary"
+                                MaxWidth="300"
+                                ToolTip.Tip="{loc:Tr 'Click to view status, config draft and recent events'}">
+                                <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedRight">
+                                        <Border
+                                            Width="360"
+                                            Padding="16"
+                                            CornerRadius="18"
+                                            Background="{DynamicResource UltraSurfaceBrush}"
+                                            BorderBrush="{DynamicResource UltraGlassBorderBrush}"
+                                            BorderThickness="1">
+                                            <StackPanel x:Name="ActivityFlyoutBody" Spacing="12" />
+                                        </Border>
+                                    </Flyout>
+                                </Button.Flyout>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Ellipse
                                         Width="8"
@@ -311,8 +419,15 @@
                                         FontWeight="SemiBold"
                                         TextTrimming="CharacterEllipsis"
                                         VerticalAlignment="Center" />
+                                    <Ellipse
+                                        x:Name="HeaderDraftDot"
+                                        Width="7"
+                                        Height="7"
+                                        Fill="{DynamicResource UltraWarningBrush}"
+                                        IsVisible="False"
+                                        VerticalAlignment="Center" />
                                 </StackPanel>
-                            </Border>
+                            </Button>
 
                             <Button
                                 Command="{Binding OpenWebUiCommand}"

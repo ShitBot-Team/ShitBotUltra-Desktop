@@ -1,0 +1,377 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:shitbotteam.ultra.desktop.Views.Controls"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.CommandsPage"
+    x:DataType="vm:SectionsViewModel"
+    Classes="ultra-root">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                <TextBlock
+                    Text="{loc:Tr 'Define custom chat commands, insert validated placeholders, bind target game nodes, and manage caller role permissions.'}"
+                    Classes="ultra-muted"
+                    VerticalAlignment="Center" />
+                <Button
+                    x:Name="NewCommandHeaderButton"
+                    Grid.Column="1"
+                    Content="{loc:Tr '+ New command'}"
+                    Classes="ultra-primary"
+                    Click="OnNewCommandClick" />
+            </Grid>
+
+            <controls:SectionToolbar x:Name="ToolbarControl" />
+
+            <Border
+                IsVisible="{Binding HasAdvancedDraft}"
+                Background="{DynamicResource UltraWarningSoftBrush}"
+                BorderBrush="{DynamicResource UltraWarningBrush}"
+                BorderThickness="1"
+                CornerRadius="14"
+                Padding="14,10">
+                <TextBlock
+                    Text="{loc:Tr 'Apply or discard the advanced JSON draft before editing forms.'}"
+                    Foreground="{DynamicResource UltraWarningBrush}"
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    TextWrapping="Wrap" />
+            </Border>
+
+            <Grid x:Name="FormRoot" ColumnDefinitions="300,*" ColumnSpacing="16">
+                <!-- Left Master Pane -->
+                <Border Classes="ultra-card" Padding="16">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock
+                                Text="{loc:Tr 'Conversation commands'}"
+                                FontSize="15"
+                                FontWeight="SemiBold"
+                                VerticalAlignment="Center" />
+                            <Border
+                                Grid.Column="1"
+                                Background="{DynamicResource UltraRaisedBrush}"
+                                CornerRadius="999"
+                                Padding="9,3"
+                                VerticalAlignment="Center">
+                                <TextBlock
+                                    x:Name="CommandCountBadge"
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource UltraMutedBrush}" />
+                            </Border>
+                        </Grid>
+
+                        <TextBox
+                            x:Name="SearchBox"
+                            Watermark="{loc:Tr 'Filter commands or templates...'}"
+                            TextChanged="OnSearchTextChanged" />
+
+                        <ListBox
+                            x:Name="CommandsList"
+                            MinHeight="280"
+                            MaxHeight="540"
+                            SelectionChanged="OnCommandsSelectionChanged"
+                            DoubleTapped="OnCommandsDoubleTapped" />
+
+                        <TextBlock
+                            x:Name="ListEmptyText"
+                            IsVisible="False"
+                            Classes="ultra-muted"
+                            FontSize="12"
+                            HorizontalAlignment="Center"
+                            TextAlignment="Center"
+                            Margin="6,8" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Button
+                                Content="{loc:Tr '+ New command'}"
+                                Classes="ultra-secondary"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Click="OnNewCommandClick" />
+                            <Button
+                                x:Name="ListRemoveButton"
+                                Grid.Column="1"
+                                Content="{loc:Tr 'Remove'}"
+                                Classes="ultra-danger"
+                                IsEnabled="False"
+                                Click="OnRemoveSelectedClick" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Right Detail Pane -->
+                <StackPanel Grid.Column="1" Spacing="14">
+                    <!-- Empty State -->
+                    <Border
+                        x:Name="EmptyStateCard"
+                        Classes="ultra-card"
+                        Padding="32,42">
+                        <StackPanel Spacing="12" HorizontalAlignment="Center">
+                            <TextBlock
+                                Text="{loc:Tr 'No command selected'}"
+                                Classes="ultra-section-title"
+                                HorizontalAlignment="Center" />
+                            <TextBlock
+                                Text="{loc:Tr 'Choose a command on the left to edit it live, or create a new custom command.'}"
+                                Classes="ultra-muted"
+                                HorizontalAlignment="Center"
+                                TextAlignment="Center" />
+                            <Button
+                                Content="{loc:Tr '+ New command'}"
+                                Classes="ultra-primary"
+                                HorizontalAlignment="Center"
+                                Margin="0,6,0,0"
+                                Click="OnNewCommandClick" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Inline Live Editor Card -->
+                    <Border
+                        x:Name="EditorCard"
+                        Classes="ultra-card"
+                        IsVisible="False">
+                        <StackPanel Spacing="16">
+                            <!-- Command Header -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel Spacing="4" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock
+                                            x:Name="SelectedCommandTitle"
+                                            Classes="ultra-section-title"
+                                            FontSize="20"
+                                            FontWeight="Bold" />
+                                        <Border
+                                            x:Name="SelectedStatePill"
+                                            Background="{DynamicResource UltraRaisedBrush}"
+                                            CornerRadius="999"
+                                            Padding="9,3"
+                                            VerticalAlignment="Center">
+                                            <TextBlock
+                                                x:Name="SelectedStateText"
+                                                FontSize="11"
+                                                FontWeight="SemiBold"
+                                                Foreground="{DynamicResource UltraMutedBrush}" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock
+                                        x:Name="SelectedCommandSubtitle"
+                                        Classes="ultra-muted"
+                                        FontSize="12" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button
+                                        Content="{loc:Tr 'Edit ID / modal'}"
+                                        Classes="ultra-secondary"
+                                        Click="OnEditModalClick" />
+                                    <Button
+                                        Content="{loc:Tr 'Remove'}"
+                                        Classes="ultra-danger"
+                                        Click="OnRemoveSelectedClick" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Core Routing & Limits Grid -->
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="14">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{loc:Tr 'Server group ID (optional)'}" FontSize="12" FontWeight="SemiBold" />
+                                    <TextBox
+                                        x:Name="GroupIdTextBox"
+                                        Watermark="main"
+                                        TextChanged="OnGroupIdTextChanged" />
+                                    <TextBlock
+                                        Text="{loc:Tr 'Optional target group override; defaults to the node network_id.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="11" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <TextBlock Text="{loc:Tr 'Target node'}" FontSize="12" FontWeight="SemiBold" />
+                                    <ComboBox
+                                        x:Name="NodeIdCombo"
+                                        HorizontalAlignment="Stretch"
+                                        SelectionChanged="OnNodeIdSelectionChanged" />
+                                    <TextBlock
+                                        Text="{loc:Tr 'Only nodes allowing command.execute are listed here.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="11" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="1" Spacing="6">
+                                    <TextBlock Text="{loc:Tr 'Cooldown (seconds)'}" FontSize="12" FontWeight="SemiBold" />
+                                    <TextBox
+                                        x:Name="CooldownTextBox"
+                                        Watermark="10"
+                                        TextChanged="OnCooldownTextChanged" />
+                                    <TextBlock
+                                        x:Name="CooldownErrorText"
+                                        IsVisible="False"
+                                        Foreground="{DynamicResource UltraDangerBrush}"
+                                        FontSize="11" />
+                                </StackPanel>
+
+                                <Border Grid.Row="1" Grid.Column="1" Classes="ultra-subcard" VerticalAlignment="Top">
+                                    <StackPanel Spacing="6">
+                                        <ToggleSwitch
+                                            x:Name="RequireBindingSwitch"
+                                            Content="{loc:Tr 'Require exactly one bound player'}"
+                                            OnContent=""
+                                            OffContent=""
+                                            FontWeight="SemiBold"
+                                            IsCheckedChanged="OnRequireBindingChanged" />
+                                        <TextBlock
+                                            Text="{loc:Tr 'Enable binding requirement before using the {player} placeholder.'}"
+                                            Classes="ultra-muted"
+                                            FontSize="11" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Allowed Route IDs -->
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{loc:Tr 'Allowed route IDs (optional)'}" FontSize="12" FontWeight="SemiBold" />
+                                <Border Classes="ultra-subcard">
+                                    <StackPanel Spacing="8">
+                                        <WrapPanel x:Name="RouteIdsPanel" Orientation="Horizontal" />
+                                        <TextBlock
+                                            x:Name="NoRoutesHint"
+                                            IsVisible="False"
+                                            Text="{loc:Tr 'No routes configured yet. Leave empty to allow any command-enabled route reaching this node.'}"
+                                            Classes="ultra-muted"
+                                            FontSize="11" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock
+                                    Text="{loc:Tr 'Leave empty to allow on any command-enabled route reaching this node.'}"
+                                    Classes="ultra-muted"
+                                    FontSize="11" />
+                            </StackPanel>
+
+                            <!-- Game Command Template + Variable Insert Chips -->
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <TextBlock
+                                        Text="{loc:Tr 'Game command template'}"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        VerticalAlignment="Center" />
+                                    <WrapPanel Grid.Column="1" Orientation="Horizontal">
+                                        <TextBlock
+                                            Text="{loc:Tr 'Insert variable:'}"
+                                            Classes="ultra-muted"
+                                            FontSize="11"
+                                            VerticalAlignment="Center"
+                                            Margin="0,0,8,0" />
+                                        <Button
+                                            Content="{}{player}"
+                                            Classes="ultra-chip"
+                                            Padding="10,4"
+                                            Margin="0,0,6,0"
+                                            Tag="{}{player}"
+                                            Click="OnInsertVariableClick" />
+                                        <Button
+                                            Content="{}{0}"
+                                            Classes="ultra-chip"
+                                            Padding="10,4"
+                                            Margin="0,0,6,0"
+                                            Tag="{}{0}"
+                                            Click="OnInsertVariableClick" />
+                                        <Button
+                                            Content="{}{1}"
+                                            Classes="ultra-chip"
+                                            Padding="10,4"
+                                            Margin="0,0,6,0"
+                                            Tag="{}{1}"
+                                            Click="OnInsertVariableClick" />
+                                        <Button
+                                            Content="{}{2}"
+                                            Classes="ultra-chip"
+                                            Padding="10,4"
+                                            Tag="{}{2}"
+                                            Click="OnInsertVariableClick" />
+                                    </WrapPanel>
+                                </Grid>
+
+                                <TextBox
+                                    x:Name="TemplateTextBox"
+                                    Classes="ultra-mono"
+                                    Watermark="say {player}: {0}"
+                                    TextChanged="OnTemplateTextChanged" />
+
+                                <TextBlock
+                                    Text="{loc:Tr 'Use {0}, {1} for validated arguments and {player} only when binding is required. Do not add a leading slash.'}"
+                                    Classes="ultra-muted"
+                                    FontSize="11" />
+
+                                <Border
+                                    x:Name="TemplateWarningBanner"
+                                    IsVisible="False"
+                                    Background="{DynamicResource UltraWarningSoftBrush}"
+                                    BorderBrush="{DynamicResource UltraWarningBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="12,8">
+                                    <TextBlock
+                                        x:Name="TemplateWarningText"
+                                        Foreground="{DynamicResource UltraWarningBrush}"
+                                        FontSize="12"
+                                        TextWrapping="Wrap" />
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Argument Regex Patterns -->
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{loc:Tr 'Argument patterns (one per line)'}" FontSize="12" FontWeight="SemiBold" />
+                                <TextBox
+                                    x:Name="ArgumentsTextBox"
+                                    Classes="ultra-mono"
+                                    AcceptsReturn="True"
+                                    TextWrapping="NoWrap"
+                                    MinHeight="96"
+                                    TextChanged="OnArgumentsTextChanged" />
+                                <TextBlock
+                                    Text="{loc:Tr 'Core validates each argument using Go regular expressions.'}"
+                                    Classes="ultra-muted"
+                                    FontSize="11" />
+                            </StackPanel>
+
+                            <!-- Role Permission Pills -->
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{loc:Tr 'Allowed roles'}" FontSize="12" FontWeight="SemiBold" />
+                                <WrapPanel x:Name="RolePillsPanel" Orientation="Horizontal" />
+                                <Button
+                                    x:Name="MigrateAdminRoleButton"
+                                    IsVisible="False"
+                                    Content="{loc:Tr 'Replace legacy admin role with moderator'}"
+                                    Classes="ultra-secondary"
+                                    HorizontalAlignment="Left"
+                                    Click="OnMigrateAdminRoleClick" />
+                                <Border
+                                    Background="{DynamicResource UltraAccentSoftBrush}"
+                                    BorderBrush="{DynamicResource UltraAccentBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="12,9">
+                                    <TextBlock
+                                        x:Name="RolesSummaryText"
+                                        Foreground="{DynamicResource UltraAccentBrush}"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        TextWrapping="Wrap" />
+                                </Border>
+                                <TextBlock
+                                    Text="{loc:Tr 'Built-in adapters normalize administrators to moderator. No selected role means all users.'}"
+                                    Classes="ultra-muted"
+                                    FontSize="11" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

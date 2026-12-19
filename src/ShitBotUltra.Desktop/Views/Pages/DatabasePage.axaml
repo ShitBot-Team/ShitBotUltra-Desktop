@@ -1,0 +1,312 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:shitbotteam.ultra.desktop.Views.Controls"
+    xmlns:loc="using:shitbotteam.ultra.desktop.Services.Localization"
+    xmlns:vm="using:shitbotteam.ultra.desktop.ViewModels"
+    x:Class="shitbotteam.ultra.desktop.Views.Pages.DatabasePage"
+    x:DataType="vm:SectionsViewModel"
+    Classes="ultra-root">
+
+    <UserControl.Styles>
+        <Style Selector="Button.ultra-driver-card">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Background" Value="{DynamicResource UltraRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraGlassBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.ultra-driver-card:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource UltraSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraAccentBrush}" />
+        </Style>
+        <Style Selector="Button.ultra-driver-card.ultra-driver-active">
+            <Setter Property="Background" Value="{DynamicResource UltraAccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraAccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.ultra-driver-card.ultra-driver-active /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource UltraAccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UltraAccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="ultra-page">
+            <TextBlock
+                Text="{loc:Tr 'Select the Core database engine, store connection strings securely in secrets/, tune pooling limits, and verify connectivity before saving.'}"
+                Classes="ultra-muted" />
+
+            <controls:SectionToolbar x:Name="ToolbarControl" />
+
+            <Border
+                IsVisible="{Binding HasAdvancedDraft}"
+                Background="{DynamicResource UltraWarningSoftBrush}"
+                BorderBrush="{DynamicResource UltraWarningBrush}"
+                BorderThickness="1"
+                CornerRadius="14"
+                Padding="14,10">
+                <TextBlock
+                    Text="{loc:Tr 'Apply or discard the advanced JSON draft before editing forms.'}"
+                    Foreground="{DynamicResource UltraWarningBrush}"
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    TextWrapping="Wrap" />
+            </Border>
+
+            <StackPanel x:Name="FormRoot" Spacing="18">
+                <!-- Driver Picker Cards -->
+                <Border Classes="ultra-card">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="{loc:Tr 'Database driver'}" Classes="ultra-section-title" />
+                            <TextBlock
+                                Text="{loc:Tr 'Switch engines and restart Core to apply.'}"
+                                Classes="ultra-muted" />
+                        </StackPanel>
+
+                        <Grid
+                            x:Name="DriverCardsGrid"
+                            ColumnSpacing="14"
+                            RowSpacing="12"
+                            SizeChanged="OnDriverCardsGridSizeChanged">
+                            <Button
+                                x:Name="SqliteCardButton"
+                                Classes="ultra-driver-card"
+                                Click="OnSelectSqliteClick">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBlock
+                                            Text="{loc:Tr 'SQLite (built-in)'}"
+                                            FontSize="15"
+                                            FontWeight="SemiBold"
+                                            TextWrapping="Wrap"
+                                            VerticalAlignment="Center" />
+                                        <Border
+                                            x:Name="SqliteSelectedBadge"
+                                            Grid.Column="1"
+                                            IsVisible="False"
+                                            Background="{DynamicResource UltraAccentBrush}"
+                                            CornerRadius="999"
+                                            Padding="8,2"
+                                            VerticalAlignment="Center">
+                                            <TextBlock
+                                                Text="{loc:Tr 'Selected'}"
+                                                Foreground="{DynamicResource UltraAccentInkBrush}"
+                                                FontSize="10"
+                                                FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+                                    <Border
+                                        Background="{DynamicResource UltraSurfaceBrush}"
+                                        CornerRadius="6"
+                                        Padding="7,2"
+                                        HorizontalAlignment="Left">
+                                        <TextBlock Text="sqlite" FontSize="11" FontWeight="Medium" />
+                                    </Border>
+                                    <TextBlock
+                                        Text="{loc:Tr 'Zero-config embedded local database file. Recommended for single-host setups.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="11" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button
+                                x:Name="MysqlCardButton"
+                                Classes="ultra-driver-card"
+                                Click="OnSelectMysqlClick">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBlock
+                                            Text="{loc:Tr 'MySQL'}"
+                                            FontSize="15"
+                                            FontWeight="SemiBold"
+                                            VerticalAlignment="Center" />
+                                        <Border
+                                            x:Name="MysqlSelectedBadge"
+                                            Grid.Column="1"
+                                            IsVisible="False"
+                                            Background="{DynamicResource UltraAccentBrush}"
+                                            CornerRadius="999"
+                                            Padding="8,2"
+                                            VerticalAlignment="Center">
+                                            <TextBlock
+                                                Text="{loc:Tr 'Selected'}"
+                                                Foreground="{DynamicResource UltraAccentInkBrush}"
+                                                FontSize="10"
+                                                FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+                                    <Border
+                                        Background="{DynamicResource UltraSurfaceBrush}"
+                                        CornerRadius="6"
+                                        Padding="7,2"
+                                        HorizontalAlignment="Left">
+                                        <TextBlock Text="mysql" FontSize="11" FontWeight="Medium" />
+                                    </Border>
+                                    <TextBlock
+                                        Text="{loc:Tr 'MySQL / MariaDB network database for multi-host deployments.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="11" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button
+                                x:Name="PostgresCardButton"
+                                Classes="ultra-driver-card"
+                                Click="OnSelectPostgresClick">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBlock
+                                            Text="{loc:Tr 'PostgreSQL'}"
+                                            FontSize="15"
+                                            FontWeight="SemiBold"
+                                            VerticalAlignment="Center" />
+                                        <Border
+                                            x:Name="PostgresSelectedBadge"
+                                            Grid.Column="1"
+                                            IsVisible="False"
+                                            Background="{DynamicResource UltraAccentBrush}"
+                                            CornerRadius="999"
+                                            Padding="8,2"
+                                            VerticalAlignment="Center">
+                                            <TextBlock
+                                                Text="{loc:Tr 'Selected'}"
+                                                Foreground="{DynamicResource UltraAccentInkBrush}"
+                                                FontSize="10"
+                                                FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+                                    <Border
+                                        Background="{DynamicResource UltraSurfaceBrush}"
+                                        CornerRadius="6"
+                                        Padding="7,2"
+                                        HorizontalAlignment="Left">
+                                        <TextBlock Text="postgres" FontSize="11" FontWeight="Medium" />
+                                    </Border>
+                                    <TextBlock
+                                        Text="{loc:Tr 'Production relational database with strong concurrency and JSON support.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="11" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- DSN & Connection Pool Card -->
+                <Border Classes="ultra-card">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="{loc:Tr 'Connection settings'}" Classes="ultra-section-title" />
+                            <TextBlock
+                                Text="{loc:Tr 'Configure the database connection string reference and connection pool limits.'}"
+                                Classes="ultra-muted" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{loc:Tr 'Database DSN / file: reference'}" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox
+                                x:Name="DsnTextBox"
+                                Classes="ultra-mono"
+                                Watermark="file:database.dsn"
+                                TextChanged="OnDsnTextChanged" />
+                            <Border
+                                x:Name="DsnHintBanner"
+                                Background="{DynamicResource UltraRaisedBrush}"
+                                BorderBrush="{DynamicResource UltraGlassBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="12,9">
+                                <TextBlock
+                                    x:Name="DsnHintText"
+                                    Classes="ultra-muted"
+                                    FontSize="11" />
+                            </Border>
+                        </StackPanel>
+
+                        <Grid
+                            x:Name="PoolFieldsGrid"
+                            ColumnSpacing="18"
+                            RowSpacing="14"
+                            SizeChanged="OnPoolFieldsGridSizeChanged" />
+
+                        <!-- Quick database.dsn secret helper -->
+                        <Border Classes="ultra-subcard">
+                            <StackPanel Spacing="10">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="{loc:Tr 'Quick database.dsn secret'}" FontSize="14" FontWeight="SemiBold" />
+                                    <TextBlock
+                                        Text="{loc:Tr 'Write a connection string (8+ characters) into secrets/ as a portable file: reference and fill it into the DSN field above.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="11" />
+                                </StackPanel>
+
+                                <Grid ColumnDefinitions="190,*,Auto" ColumnSpacing="10">
+                                    <TextBox
+                                        x:Name="SecretNameBox"
+                                        Classes="ultra-mono"
+                                        Text="database.dsn"
+                                        Watermark="database.dsn" />
+                                    <TextBox
+                                        x:Name="SecretValueBox"
+                                        Grid.Column="1"
+                                        PasswordChar="●"
+                                        Watermark="{loc:Tr 'Paste MySQL / PostgreSQL DSN (8+ chars)'}" />
+                                    <Button
+                                        Grid.Column="2"
+                                        Content="{loc:Tr 'Create secret &amp; fill DSN'}"
+                                        Classes="ultra-secondary"
+                                        Click="OnCreateSecretAndFillClick" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock
+                            x:Name="ShapeErrorText"
+                            IsVisible="False"
+                            Foreground="{DynamicResource UltraDangerBrush}"
+                            FontSize="12"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Database Connection Check Card -->
+                <Border Classes="ultra-card">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <StackPanel Spacing="3" VerticalAlignment="Center">
+                                <TextBlock Text="{loc:Tr 'Database connection check'}" Classes="ultra-section-title" />
+                                <TextBlock
+                                    Text="{loc:Tr 'Verify connectivity to the configured SQLite, PostgreSQL, or MySQL / MariaDB instance before saving.'}"
+                                    Classes="ultra-muted" />
+                            </StackPanel>
+                            <Button
+                                Grid.Column="1"
+                                Content="{loc:Tr 'Test database connection'}"
+                                Classes="ultra-primary"
+                                VerticalAlignment="Center"
+                                Click="OnTestDatabaseClick" />
+                        </Grid>
+
+                        <Border
+                            IsVisible="{Binding HasDatabaseProbeStatus}"
+                            Background="{DynamicResource UltraRaisedBrush}"
+                            BorderBrush="{DynamicResource UltraGlassBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="12,10">
+                            <SelectableTextBlock
+                                Text="{Binding DatabaseProbeStatus}"
+                                FontSize="12"
+                                TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -62,7 +62,15 @@ public partial class SectionsViewModel : ObservableObject
     public bool IsDirty => _baseline is not null && (HasAdvancedDraft || !JsonNode.DeepEquals(_draft, _baseline));
     public bool IsCurrentSession => HasDocument;
     public JsonObject? CurrentRecord => IsCollection ? SelectedRecord?.Data : _draft?[SelectedSection] as JsonObject;
+    public string LastCommittedRecordKey { get; private set; } = "";
     public event Action? EditorChanged;
+    public event Action? DraftChanged;
+
+    private void RaiseDraftAndEditorChanged()
+    {
+        EditorChanged?.Invoke();
+        DraftChanged?.Invoke();
+    }
 
     public SectionsViewModel(CoreApiClient api, LocalConfigStore? configStore = null, DesktopSettingsStore? settingsStore = null)
     {
@@ -140,7 +148,156 @@ public partial class SectionsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSingleObject));
         OnPropertyChanged(nameof(IsDatabaseSection));
         OnPropertyChanged(nameof(IsPasswordResetSection));
-        EditorChanged?.Invoke();
+        RaiseDraftAndEditorChanged();
+    }
+
+    public async Task EnsureLoadedAsync()
+    {
+        if (!HasDocument && !IsBusy)
+            await LoadAsync();
+    }
+
+    public IReadOnlyList<ConfigurationRecordRow> GetCollectionRows(string section)
+    {
+        if (_draft?[section] is not JsonArray items) return [];
+        var key = section == "commands" ? "name" : "id";
+        var persistedSet = _persisted.GetValueOrDefault(section);
+        return items.OfType<JsonObject>()
+            .Select(item => new ConfigurationRecordRow(
+                item,
+                persistedSet?.Contains(item[key]?.ToString() ?? "") == true,
+                key,
+                section))
+            .ToArray();
+    }
+
+    public JsonObject? GetSectionObject(string section) => _draft?[section] as JsonObject;
+
+    public bool SetSectionField(string section, JsonObject record, ConfigurationField field, object value)
+    {
+        try
+        {
+            RequireForm();
+            var rebuild = WriteFieldValue(section, record, field, value);
+            if (SelectedRecord is not null && ReferenceEquals(SelectedRecord.Data, record))
+                SelectedRecord.RefreshLabel();
+            SynchronizeSource();
+            if (rebuild) RaiseDraftAndEditorChanged();
+            else DraftChanged?.Invoke();
+            return rebuild;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+            return false;
+        }
+    }
+
+    public bool ToggleBoolean(string section, JsonObject record, string path)
+    {
+        try
+        {
+            RequireForm();
+            var field = new ConfigurationField(path, path, ConfigurationFieldKind.Boolean);
+            var next = !ReadFieldChecked(record, field);
+            WriteFieldValue(section, record, field, next);
+            if (SelectedRecord is not null && ReferenceEquals(SelectedRecord.Data, record))
+                SelectedRecord.RefreshLabel();
+            SynchronizeSource();
+            DraftChanged?.Invoke();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+            return false;
+        }
+    }
+
+    public void AddRecordTo(string section, JsonObject? template = null)
+    {
+        try
+        {
+            RequireForm();
+            var array = _draft![section] as JsonArray ?? throw new InvalidOperationException("This section does not contain a record collection.");
+            var data = template ?? CreateRecord(section);
+            array.Add((JsonNode)data);
+            if (section == SelectedSection) RefreshRecords(data[section == "commands" ? "name" : "id"]?.ToString());
+            SynchronizeSource();
+            RaiseDraftAndEditorChanged();
+        }
+        catch (Exception ex) { StatusMessage = ex.Message; }
+    }
+
+    public void RemoveRecordFrom(string section, ConfigurationRecordRow row)
+    {
+        try
+        {
+            RequireForm();
+            var array = _draft![section] as JsonArray ?? throw new InvalidOperationException("This section does not contain a record collection.");
+            array.Remove(row.Data);
+            if (section == SelectedSection) RefreshRecords();
+            SynchronizeSource();
+            RaiseDraftAndEditorChanged();
+        }
+        catch (Exception ex) { StatusMessage = ex.Message; }
+    }
+
+    public void DiscardDraftChanges()
+    {
+        if (_baseline is null) return;
+        _draft = (JsonObject)_baseline.DeepClone();
+        SynchronizeSource();
+        RefreshRecords();
+        StatusMessage = "Discarded unsaved edits in the current draft.";
+        RaiseDraftAndEditorChanged();
+    }
+
+    public void ApplySmtpPreset(string preset)
+    {
+        try
+        {
+            RequireForm();
+            var pr = _draft!["password_reset"] as JsonObject ?? new JsonObject();
+            _draft["password_reset"] = pr;
+            var smtp = pr["smtp"] as JsonObject ?? new JsonObject();
+            pr["smtp"] = smtp;
+            switch (preset)
+            {
+                case "qq":
+                    smtp["enabled"] = true;
+                    smtp["host"] = "smtp.qq.com";
+                    smtp["port"] = 465;
+                    smtp["security"] = "ssl";
+                    smtp["recipient_domain"] = "qq.com";
+                    StatusMessage = "Applied QQ Mail preset (smtp.qq.com:465 SSL). Enter your email and QQ authorization code below.";
+                    break;
+                case "163":
+                    smtp["enabled"] = true;
+                    smtp["host"] = "smtp.163.com";
+                    smtp["port"] = 465;
+                    smtp["security"] = "ssl";
+                    smtp["recipient_domain"] = "163.com";
+                    StatusMessage = "Applied 163 Mail preset (smtp.163.com:465 SSL). Enter your email and authorization code below.";
+                    break;
+                default:
+                    smtp["enabled"] = true;
+                    smtp["port"] = 587;
+                    smtp["security"] = "starttls";
+                    StatusMessage = "Applied custom STARTTLS preset (port 587). Enter SMTP host and credentials.";
+                    break;
+            }
+            SynchronizeSource();
+            RaiseDraftAndEditorChanged();
+        }
+        catch (Exception ex) { StatusMessage = ex.Message; }
+    }
+
+    public async Task SaveAndRestartCoreAsync(Func<Task>? restartCoreAsync = null)
+    {
+        await SaveAsync();
+        if (IsDirty || restartCoreAsync is null) return;
+        await restartCoreAsync();
     }
 
     private void RefreshRecords(string? preferredKey = null)
@@ -177,7 +334,7 @@ public partial class SectionsViewModel : ObservableObject
             SynchronizeSource();
             RefreshRecords();
             StatusMessage = "Advanced JSON copied to the forms. Save to persist the configuration.";
-            EditorChanged?.Invoke();
+            RaiseDraftAndEditorChanged();
         }
         catch (Exception ex) { StatusMessage = ex.Message; }
     }
@@ -187,7 +344,7 @@ public partial class SectionsViewModel : ObservableObject
         SectionsText = _draftText;
         OnPropertyChanged(nameof(HasAdvancedDraft));
         OnPropertyChanged(nameof(IsDirty));
-        EditorChanged?.Invoke();
+        RaiseDraftAndEditorChanged();
     }
 
     public Task SaveAsync() => RunAsync(() => SaveCoreAsync());
@@ -224,7 +381,7 @@ public partial class SectionsViewModel : ObservableObject
             var row = new ConfigurationRecordRow(data, false, SelectedSection == "commands" ? "name" : "id", SelectedSection);
             Records.Add(row); SelectedRecord = row;
             SynchronizeSource();
-            EditorChanged?.Invoke();
+            RaiseDraftAndEditorChanged();
         }
         catch (Exception ex) { StatusMessage = ex.Message; }
     }
@@ -238,7 +395,7 @@ public partial class SectionsViewModel : ObservableObject
             _draft![SelectedSection]!.AsArray().Remove(SelectedRecord.Data);
             Records.Remove(SelectedRecord); SelectedRecord = Records.FirstOrDefault();
             SynchronizeSource();
-            EditorChanged?.Invoke();
+            RaiseDraftAndEditorChanged();
         }
         catch (Exception ex) { StatusMessage = ex.Message; }
     }
@@ -280,7 +437,7 @@ public partial class SectionsViewModel : ObservableObject
             if (SelectedSection != "routes" || CurrentRecord is null) return;
             ApplyConversation(CurrentRecord, choice);
             SelectedRecord?.RefreshLabel();
-            SynchronizeSource(); EditorChanged?.Invoke();
+            SynchronizeSource(); RaiseDraftAndEditorChanged();
         }
         catch (Exception ex) { StatusMessage = ex.Message; }
     }
@@ -312,7 +469,8 @@ public partial class SectionsViewModel : ObservableObject
             var rebuild = WriteFieldValue(SelectedSection, record, field, value);
             SelectedRecord?.RefreshLabel();
             SynchronizeSource();
-            if (rebuild) EditorChanged?.Invoke();
+            if (rebuild) RaiseDraftAndEditorChanged();
+            else DraftChanged?.Invoke();
         }
         catch (Exception ex) { StatusMessage = ex.Message; }
     }
@@ -365,6 +523,7 @@ public partial class SectionsViewModel : ObservableObject
         var candidate = (JsonObject)modalRecord.DeepClone();
         await ResolveInlineSecretAsync(section, candidate, rawSecret, generateRandom);
 
+        var existingKey = existingRow?.Data[key]?.ToString();
         var prevDraft = (JsonObject)_draft!.DeepClone();
         try
         {
@@ -380,9 +539,17 @@ public partial class SectionsViewModel : ObservableObject
                 {
                     if (ReferenceEquals(array[i], existingRow.Data)) { idx = i; break; }
                 }
+                if (idx < 0 && !string.IsNullOrEmpty(existingKey))
+                {
+                    for (var i = 0; i < array.Count; i++)
+                    {
+                        if (string.Equals(array[i]?[key]?.ToString(), existingKey, StringComparison.Ordinal)) { idx = i; break; }
+                    }
+                }
                 if (idx >= 0) array[idx] = candidate;
-                else array.Add((JsonNode)candidate);
+                else throw new InvalidOperationException("The edited record no longer exists in this draft.");
             }
+            LastCommittedRecordKey = recordId;
             SynchronizeSource();
             var preferredKey = section == SelectedSection ? recordId : null;
             if (saveNow)
@@ -392,7 +559,7 @@ public partial class SectionsViewModel : ObservableObject
             else
             {
                 if (section == SelectedSection) RefreshRecords(preferredKey);
-                EditorChanged?.Invoke();
+                RaiseDraftAndEditorChanged();
                 StatusMessage = "Changes staged in draft. Save changed sections to persist.";
             }
         }
@@ -401,7 +568,7 @@ public partial class SectionsViewModel : ObservableObject
             _draft = prevDraft;
             SynchronizeSource();
             RefreshRecords();
-            EditorChanged?.Invoke();
+            RaiseDraftAndEditorChanged();
             throw;
         }
     }
@@ -436,7 +603,7 @@ public partial class SectionsViewModel : ObservableObject
         CreatedSecret = created.Reference;
         CreatedSecretValue = "";
         SynchronizeSource();
-        EditorChanged?.Invoke();
+        RaiseDraftAndEditorChanged();
         SmtpProbeStatus = LocalizationService.Current.IsChinese
             ? $"SMTP 凭据已写入 secrets/ 并填入引用 {created.Reference}。保存配置后生效。"
             : $"SMTP secret saved to secrets/ as {created.Reference}. Save configuration to persist.";
@@ -491,6 +658,24 @@ public partial class SectionsViewModel : ObservableObject
         StatusMessage = SmtpProbeStatus;
     });
 
+    public Task SaveDatabaseSecretAsync(string secretName, string rawValue) => RunAsync(async () =>
+    {
+        RequireForm();
+        var raw = rawValue.Trim();
+        if (string.IsNullOrEmpty(raw))
+            throw new InvalidDataException("Enter the database DSN value first (at least 8 characters).");
+        var targetName = string.IsNullOrWhiteSpace(secretName) ? "database.dsn" : secretName.Trim();
+        var created = await _configStore.CreateSecretAsync(targetName, raw, allowRenameOnCollision: false);
+        var db = _draft!["database"] as JsonObject ?? new JsonObject();
+        _draft["database"] = db;
+        WritePath(db, "dsn", JsonValue.Create(created.Reference));
+        CreatedSecret = created.Reference;
+        CreatedSecretValue = "";
+        SynchronizeSource();
+        RaiseDraftAndEditorChanged();
+        StatusMessage = "Credential reference filled into the current record. Save configuration to persist.";
+    });
+
     public Task CreateSecretAsync(string value) => RunAsync(async () =>
     {
         var created = await _configStore.CreateSecretAsync(SecretName, value, allowRenameOnCollision: false);
@@ -516,7 +701,7 @@ public partial class SectionsViewModel : ObservableObject
             WritePath(CurrentRecord, targetField, JsonValue.Create(CreatedSecret));
             SelectedRecord?.RefreshLabel();
             SynchronizeSource();
-            EditorChanged?.Invoke();
+            RaiseDraftAndEditorChanged();
             StatusMessage = "Credential reference filled into the current record. Save configuration to persist.";
         }
         catch (Exception ex) { StatusMessage = ex.Message; }

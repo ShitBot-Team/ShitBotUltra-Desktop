@@ -32,6 +32,7 @@ public partial class GroupsViewModel : ManagementViewModel
     public ObservableCollection<ServerGroupDetail> Groups { get; } = [];
     public ObservableCollection<BlacklistEntry> Blacklist { get; } = [];
     public ObservableCollection<CommandDiagnostic> Diagnostics { get; } = [];
+    public event Action? GroupsReloaded;
     public IdentityOption[] RoleChoices { get; } =
     [
         new("member", "Member"),
@@ -91,6 +92,7 @@ public partial class GroupsViewModel : ManagementViewModel
         Session = session;
         SelectedGroup = Groups.FirstOrDefault(g => g.Id == previousId) ?? Groups.FirstOrDefault();
         if (SelectedGroup is not null) await LoadGroupWorkspaceCoreAsync(SelectedGroup.Id);
+        GroupsReloaded?.Invoke();
         StatusMessage = LocalizationService.Current.Text("Server groups and isolation policies loaded.");
     });
 

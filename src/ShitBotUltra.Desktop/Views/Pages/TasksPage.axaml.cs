@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using shitbotteam.ultra.desktop.Models;
 using shitbotteam.ultra.desktop.Services;
 using shitbotteam.ultra.desktop.ViewModels;
+using shitbotteam.ultra.desktop.Views.Controls;
 using shitbotteam.ultra.desktop.Views.Dialogs;
 
 namespace shitbotteam.ultra.desktop.Views.Pages;
@@ -14,6 +15,7 @@ public sealed partial class TasksPage : UserControl, IDraftPage
     public LocalizationService I18n => LocalizationService.Current;
     public TasksViewModel ViewModel { get; }
     private readonly SectionsViewModel _sections;
+    private bool _subscribed;
     public bool HasUnsavedChanges => ViewModel.IsExecuting || ViewModel.HasUncertainResult;
 
     public TasksPage(TasksViewModel viewModel, SectionsViewModel sections)
@@ -29,16 +31,22 @@ public sealed partial class TasksPage : UserControl, IDraftPage
 
     private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
-        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
-        I18n.LanguageChanged += SyncLocalizedTexts;
+        if (!_subscribed)
+        {
+            ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            I18n.LanguageChanged += SyncLocalizedTexts;
+            _subscribed = true;
+        }
         SyncLocalizedTexts();
         if (!ViewModel.HasSnapshot) await ViewModel.RefreshAsync();
     }
 
     private void OnUnloaded(object? sender, RoutedEventArgs e)
     {
+        if (!_subscribed) return;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         I18n.LanguageChanged -= SyncLocalizedTexts;
+        _subscribed = false;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -98,7 +106,8 @@ public sealed partial class TasksPage : UserControl, IDraftPage
 
     private async void OnTaskDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (!string.IsNullOrWhiteSpace(ViewModel.SelectedId)) await OpenTaskModalAsync(createNew: false);
+        if (DesktopUiHelpers.IsListBoxItemDoubleTap(e) && !string.IsNullOrWhiteSpace(ViewModel.SelectedId))
+            await OpenTaskModalAsync(createNew: false);
     }
 
     private void OnSelected(object? sender, SelectionChangedEventArgs e)
