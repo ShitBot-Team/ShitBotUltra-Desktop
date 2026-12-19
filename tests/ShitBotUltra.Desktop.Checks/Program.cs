@@ -58,6 +58,8 @@ static void CheckLocalization()
     Assert(i18n.Text("Core's live configuration changed while offline. Reload and merge before saving.") == "离线期间 Core 的实时配置已发生变更，请重新加载并合并后再保存。", "Expected offline-to-live conflict translation");
     Assert(i18n.Text("This Core instance was not started by this Desktop session. Restart it from its own host.") == "此 Core 实例并非由当前 Desktop 会话启动，请在其所属宿主中重启。", "Expected non-managed restart error translation");
     Assert(i18n.Text("This group is not yet loaded in the live runtime snapshot. Click Refresh to sync.") == "该群组尚未出现在实时运行快照中，请点击刷新以同步。", "Expected live snapshot pending group notice translation");
+    Assert(i18n.Text("Auto refresh (WS 2s)") == "实时自动刷新 (WS 2s)", "Expected Auto refresh (WS 2s) translation");
+    Assert(i18n.Text("Auto-refresh telemetry live over WebSocket (2s) while connected") == "连接 Core 后通过 WebSocket 实时自动刷新遥测数据 (2s)", "Expected WS 2s auto-refresh tooltip translation");
     Assert(i18n.Text("Removal changes this draft only. Core rejects saving if another record still references it.") == "移除仅修改当前草稿。若其他记录仍引用此记录，Core 会拒绝保存。", "Expected restored draft removal translation");
     Assert(i18n.Text("The schedule uses the running Core snapshot. Configuration edits require a Core restart; a manual run does not move the next scheduled time.") == "调度采用 Core 运行快照。修改配置后须重启；手动执行不会改变下次计划时间。", "Expected restored tasks restart translation");
     Assert(i18n.Text("Policy edits stay in the draft until you click Save in the toolbar above. Restart Core to activate changes.") == "策略修改会保存在草稿中，点击上方工具栏“保存”并重启 Core 后生效。", "Expected restored group policy draft translation");
@@ -1072,7 +1074,133 @@ CheckDesktopSettingsAndWhatsChanged();
 await CheckPendingWhatsChangedPersistenceAsync();
 await CheckSbuHeaderTokenlessLoopbackAndNewEndpointsAsync();
 await CheckDesktopConfigWorkflowAndUiContractsAsync();
+static async Task CheckLiveTelemetryStreamAsync()
+{
+    const string telemetryJson = """
+    {
+      "host_metrics": {
+        "uptime_seconds": 125,
+        "os": "windows",
+        "arch": "amd64",
+        "num_cpu": 8,
+        "cpu_percent": 14.5,
+        "memory_rss_bytes": 67108864,
+        "heap_alloc_bytes": 12582912,
+        "sys_bytes": 41943040,
+        "goroutines": 42,
+        "database_driver": "sqlite"
+      },
+      "nodes": [
+        {
+          "id": "survival",
+          "network_id": "main",
+          "server_id": "survival",
+          "connected": true,
+          "platform": "paper",
+          "since": "2026-12-19T08:00:00Z",
+          "capabilities": ["chat.send"],
+          "telemetry": {
+            "online_players": 4,
+            "max_players": 40,
+            "tps": 19.9,
+            "mspt": 8.4,
+            "used_memory_bytes": 1073741824,
+            "max_memory_bytes": 2147483648,
+            "cpu_percent": 22.1
+          }
+        }
+      ],
+      "adapters": [
+        { "id": "bot-1", "type": "onebot.v11", "state": "connected" }
+      ]
+    }
+    """;
+
+    var parsed = JsonSerializer.Deserialize(telemetryJson, CoreJsonContext.Default.CoreTelemetryPayload);
+    Assert(parsed?.HostMetrics?.UptimeSeconds == 125 && parsed.HostMetrics.Goroutines == 42, "Expected CoreTelemetryPayload HostMetrics parsed");
+    Assert(parsed?.Nodes?.Count == 1 && parsed.Nodes[0].Telemetry?.OnlinePlayers == 4, "Expected CoreTelemetryPayload Nodes parsed");
+    Assert(parsed?.Adapters?.Count == 1 && ConnectionRow.FromAdapter(parsed.Adapters[0]).IsOnline, "Expected CoreTelemetryPayload Adapters parsed");
+    var nodeConnRow = ConnectionRow.FromNodeStatus(parsed!.Nodes![0]);
+    Assert(nodeConnRow.RawId == "survival" && nodeConnRow.IsOnline, "Expected ConnectionRow.FromNodeStatus online row");
+
+    // End-to-end CoreEventStreamService test: WS returns 404 -> falls back to SSE stream emitting telemetry + config.saved.
+    var compactTelemetry = telemetryJson.Replace("\r", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal);
+    using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    listener.Start();
+    var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+    using var serverCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+    var serverTask = Task.Run(async () =>
+    {
+        for (var i = 0; i < 4 && !serverCts.IsCancellationRequested; i++)
+        {
+            using var client = await listener.AcceptTcpClientAsync(serverCts.Token);
+            using var stream = client.GetStream();
+            var buf = new byte[4096];
+            var n = await stream.ReadAsync(buf, serverCts.Token);
+            var reqText = System.Text.Encoding.ASCII.GetString(buf, 0, n);
+            if (reqText.Contains("/api/v1/ws", StringComparison.Ordinal))
+            {
+                var resp404 = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes(resp404), serverCts.Token);
+            }
+            else if (reqText.Contains("/api/v1/events", StringComparison.Ordinal))
+            {
+                var body = $"id: 0\nevent: telemetry\ndata: {compactTelemetry}\n\nid: 1\nevent: config.saved\ndata: {{\"restart_required\":false}}\n\n";
+                var resp200 = $"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n{body}";
+                await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(resp200), serverCts.Token);
+                await stream.FlushAsync(serverCts.Token);
+                break;
+            }
+        }
+    });
+
+    using var http = new HttpClient();
+    var api = new CoreApiClient(http);
+    api.Configure(CoreEndpoint.FixedLocal(port), null, allowLocalTokenReload: false);
+    await using var eventStream = new CoreEventStreamService(api);
+    var telemetryPayloads = new List<string>();
+    var receivedEvents = new List<CoreEvent>();
+    var gotConfigSaved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    eventStream.TelemetryReceived += data =>
+    {
+        telemetryPayloads.Add(data);
+        throw new InvalidOperationException("telemetry subscriber error must not kill stream");
+    };
+    eventStream.EventReceived += ev =>
+    {
+        receivedEvents.Add(ev);
+        if (ev.Type == "config.saved") gotConfigSaved.TrySetResult();
+    };
+
+    await eventStream.StartAsync();
+    await gotConfigSaved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    await eventStream.StopAsync();
+    serverCts.Cancel();
+    try { await serverTask; } catch (OperationCanceledException) { }
+
+    Assert(telemetryPayloads.Count == 1, $"Expected 1 TelemetryReceived callback, got {telemetryPayloads.Count}");
+    Assert(receivedEvents.Count == 1 && receivedEvents[0].Type == "config.saved",
+        $"Expected only config.saved in EventReceived, got: {string.Join(", ", receivedEvents.Select(e => e.Type))}");
+    var snapshot = eventStream.Snapshot();
+    Assert(snapshot.Count == 1 && snapshot[0].Type == "config.saved",
+        $"Expected telemetry excluded from EventStream Snapshot history, got: {string.Join(", ", snapshot.Select(e => e.Type))}");
+
+    var prevHost = new CoreHostMetrics { CpuPercent = 12.5, MemoryRssBytes = 100 };
+    var mergedKeepCpu = shitbotteam.ultra.desktop.ViewModels.MainViewModel.MergeHostMetrics(
+        prevHost, new CoreHostMetrics { CpuPercent = null, MemoryRssBytes = 200 });
+    Assert(mergedKeepCpu?.CpuPercent == 12.5 && mergedKeepCpu.MemoryRssBytes == 200,
+        "Expected MergeHostMetrics to preserve previous non-null CpuPercent when next.CpuPercent is null");
+    var mergedUpdateCpu = shitbotteam.ultra.desktop.ViewModels.MainViewModel.MergeHostMetrics(
+        prevHost, new CoreHostMetrics { CpuPercent = 31.2, MemoryRssBytes = 250 });
+    Assert(mergedUpdateCpu?.CpuPercent == 31.2 && mergedUpdateCpu.MemoryRssBytes == 250,
+        "Expected MergeHostMetrics to apply non-null next.CpuPercent");
+
+    Console.WriteLine("[PASS] CheckLiveTelemetryStreamAsync");
+}
+
 await CheckLiveHttpSectionsAndInstantCrudAsync();
+await CheckLiveTelemetryStreamAsync();
 Assert(DisplayFormatters.EventTitle("admin_token.changed") == "管理员口令已更新", "Expected admin_token.changed localization");
 Console.WriteLine("ALL_DESKTOP_CHECKS_PASSED");
 

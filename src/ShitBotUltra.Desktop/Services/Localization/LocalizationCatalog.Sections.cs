@@ -298,6 +298,8 @@ public sealed partial class LocalizationService
         ["Arguments (space-separated)"] = "参数列表（空格分隔）",
         ["Auto refresh (15s)"] = "每 15 秒自动刷新",
         ["Auto-refresh telemetry every 15 seconds while connected"] = "连接 Core 后每 15 秒自动刷新遥测数据",
+        ["Auto refresh (WS 2s)"] = "实时自动刷新 (WS 2s)",
+        ["Auto-refresh telemetry live over WebSocket (2s) while connected"] = "连接 Core 后通过 WebSocket 实时自动刷新遥测数据 (2s)",
         ["Blacklist isolation, command diagnostics & simulation"] = "群组黑名单隔离、指令诊断与模拟执行",
         ["Bound identities"] = "已绑定账号",
         ["Caller ID"] = "触发者 ID",

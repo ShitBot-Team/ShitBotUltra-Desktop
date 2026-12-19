@@ -87,7 +87,7 @@ public sealed partial class AdaptersPage : UserControl, IDraftPage
     private void OnMainPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (string.IsNullOrEmpty(e.PropertyName)
-            || e.PropertyName is nameof(MainViewModel.Dashboard) or nameof(MainViewModel.IsConnected))
+            || e.PropertyName is nameof(MainViewModel.IsConnected))
         {
             RebuildCards();
         }

@@ -299,6 +299,18 @@ public sealed record CoreConnectionsSnapshot
     public List<JsonElement> Adapters { get; init; } = [];
 }
 
+public sealed record CoreTelemetryPayload
+{
+    [JsonPropertyName("host_metrics")]
+    public CoreHostMetrics? HostMetrics { get; init; }
+
+    [JsonPropertyName("nodes")]
+    public List<NodeStatusInfo>? Nodes { get; init; }
+
+    [JsonPropertyName("adapters")]
+    public List<JsonElement>? Adapters { get; init; }
+}
+
 public sealed record CoreConfigurationDocument
 {
     [JsonPropertyName("text")]
@@ -984,6 +996,43 @@ public sealed record ConnectionRow(
     public bool IsOffline => !IsOnline && !IsWarning;
     public bool HasError => !string.IsNullOrWhiteSpace(LastError);
     public bool HasCapabilities => !string.IsNullOrWhiteSpace(CapabilitiesText);
+
+    public static ConnectionRow FromNodeStatus(NodeStatusInfo node)
+    {
+        var id = string.IsNullOrWhiteSpace(node.Id) ? "unknown" : node.Id;
+        var network = node.NetworkId ?? "";
+        var server = node.ServerId ?? "";
+        var platform = node.Platform ?? "";
+        var connected = node.Connected;
+        var state = Services.DisplayFormatters.ConnectionStateLabel(connected ? "online" : "offline");
+        var displayName = !string.IsNullOrWhiteSpace(server) && !string.Equals(server, id, StringComparison.Ordinal)
+            ? $"{server} ({id})"
+            : id;
+        var subtitle = string.Join(" · ", new[]
+        {
+            string.IsNullOrWhiteSpace(platform) ? "Minecraft" : platform,
+            string.IsNullOrWhiteSpace(network) ? "" : (Services.LocalizationService.Current.IsChinese ? $"网络: {network}" : $"Network: {network}")
+        }.Where(s => !string.IsNullOrEmpty(s)));
+
+        var capabilities = node.Capabilities is { Length: > 0 } ? node.Capabilities : (node.AllowedActions ?? []);
+        var capText = string.Join(" · ", capabilities.Where(s => !string.IsNullOrEmpty(s)).Select(Services.DisplayFormatters.CapabilityLabel).Where(s => !string.IsNullOrEmpty(s)));
+        var sinceText = connected && !string.IsNullOrWhiteSpace(node.Since)
+            ? Services.DisplayFormatters.FormatTimestamp(node.Since)
+            : "";
+
+        return new ConnectionRow(
+            Services.LocalizationService.Current.Text("Game server"),
+            displayName,
+            state,
+            string.Join(" · ", new[] { subtitle, sinceText }.Where(s => !string.IsNullOrEmpty(s))),
+            subtitle,
+            capText,
+            sinceText,
+            "",
+            connected,
+            false,
+            id);
+    }
 
     public static ConnectionRow FromNode(JsonElement node)
     {

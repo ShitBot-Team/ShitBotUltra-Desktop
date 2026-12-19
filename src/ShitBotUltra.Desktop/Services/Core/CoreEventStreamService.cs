@@ -17,6 +17,7 @@ public sealed class CoreEventStreamService : IAsyncDisposable
     }
 
     public event Action<CoreEvent>? EventReceived;
+    public event Action<string>? TelemetryReceived;
     public event Action<string>? StateChanged;
     public event Action? HistoryCleared;
     public event Action? ConnectionDropped;
@@ -102,6 +103,12 @@ public sealed class CoreEventStreamService : IAsyncDisposable
                 await foreach (var value in stream)
                 {
                     if (session != _apiClient.ConnectionVersion) break;
+                    if (string.Equals(value.Type, "telemetry", StringComparison.Ordinal))
+                    {
+                        try { TelemetryReceived?.Invoke(value.Data); }
+                        catch { /* Subscriber errors must not tear down the event stream. */ }
+                        continue;
+                    }
                     if (!string.IsNullOrWhiteSpace(value.Id))
                     {
                         lastEventId = value.Id;

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using shitbotteam.ultra.desktop.Models;
@@ -131,6 +132,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     private int activePort = DesktopSettings.DefaultCorePort;
 
     private CoreConnectionsSnapshot? _lastConnections;
+    private CoreHostMetrics? _liveHostMetrics;
     public ObservableCollection<ConnectionRow> ConnectionRows { get; } = [];
     public ObservableCollection<ConnectionRow> NodeRows { get; } = [];
     public ObservableCollection<ConnectionRow> AdapterRows { get; } = [];
@@ -168,7 +170,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     public bool ShowHostTelemetry => _settings.ShowHostTelemetry;
     public bool ShowServerTelemetry => _settings.ShowServerTelemetry;
     public bool TelemetryAutoRefresh => _settings.TelemetryAutoRefresh;
-    public CoreHostMetrics? HostMetrics => Dashboard?.HostMetrics ?? Status?.HostMetrics;
+    public CoreHostMetrics? HostMetrics => _liveHostMetrics ?? Dashboard?.HostMetrics ?? Status?.HostMetrics;
     public bool HasHostMetrics => HostMetrics is not null;
     public string HostCpuText => HostMetrics?.CpuPercent is { } cpu ? $"{cpu:0.#}% ({HostMetrics.NumCpu}C)" : (HostMetrics is not null ? $"— ({HostMetrics.NumCpu}C)" : "—");
     public string HostMemoryText => HostMetrics is not null && HostMetrics.MemoryRssBytes > 0 ? DisplayFormatters.FormatByteSize((long)HostMetrics.MemoryRssBytes) : "—";
@@ -268,6 +270,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         _dispatcher = dispatcher;
         _logService = logService;
         _eventStream.EventReceived += OnEventReceived;
+        _eventStream.TelemetryReceived += OnTelemetryReceived;
         _eventStream.StateChanged += OnEventStreamServiceStateChanged;
         _eventStream.ConnectionDropped += OnEventStreamConnectionDropped;
         _processManager.ManagedProcessExited += OnManagedProcessExited;
@@ -441,6 +444,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
                 throw new OperationCanceledException("The Core connection changed while connecting.");
             Status = coreStatus;
             Dashboard = snapshot;
+            _liveHostMetrics = snapshot?.HostMetrics ?? coreStatus.HostMetrics;
             ReplaceNetworks(snapshot);
             ReplaceTelemetry(snapshot);
             ReplaceConnections(connections);
@@ -536,6 +540,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             throw new InvalidDataException("The Core instance changed. Reconnect before continuing.");
         Status = coreStatus;
         Dashboard = snapshot;
+        _liveHostMetrics = snapshot?.HostMetrics ?? coreStatus.HostMetrics;
         ReplaceNetworks(snapshot);
         ReplaceTelemetry(snapshot);
         ReplaceConnections(connections);
@@ -546,14 +551,16 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     public async Task SilentTelemetryTickAsync()
     {
-        if (_disposed || _exiting || IsBusy || !IsConnected || !TelemetryAutoRefresh) return;
+        if (_disposed || _exiting || IsBusy || !IsConnected || !TelemetryAutoRefresh || EventStreamState == "Connected") return;
+        var session = _apiClient.ConnectionVersion;
         try
         {
             var snapshot = await _apiClient.GetDashboardAsync(_lifetime.Token);
-            if (snapshot is not null && !_disposed && _apiClient.IsAuthenticated)
+            if (snapshot is not null && !_disposed && !_exiting && session == _apiClient.ConnectionVersion && _apiClient.IsAuthenticated && _settings.TelemetryAutoRefresh)
             {
                 _consecutiveTelemetryFailures = 0;
                 Dashboard = snapshot;
+                _liveHostMetrics = snapshot.HostMetrics ?? Status?.HostMetrics;
                 ReplaceNetworks(snapshot);
                 ReplaceTelemetry(snapshot);
             }
@@ -561,7 +568,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         catch
         {
             _consecutiveTelemetryFailures++;
-            if (_consecutiveTelemetryFailures >= 2 && _allowAutoReconnect && !_disposed && !_exiting)
+            if (_consecutiveTelemetryFailures >= 2 && _allowAutoReconnect && !_disposed && !_exiting && session == _apiClient.ConnectionVersion)
             {
                 await DisconnectAsync();
                 ConnectionState = "Reconnecting";
@@ -719,6 +726,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         Status = null;
         Dashboard = null;
+        _liveHostMetrics = null;
         WebUiEnabled = false;
         _lastConnections = null;
         ConnectionRows.Clear();
@@ -748,10 +756,19 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(HeaderBadgeText));
     }
 
+    internal static CoreHostMetrics? MergeHostMetrics(CoreHostMetrics? previous, CoreHostMetrics? next)
+    {
+        if (next is null) return previous;
+        if (previous is null) return next;
+        return next.CpuPercent is null && previous.CpuPercent is not null
+            ? next with { CpuPercent = previous.CpuPercent }
+            : next;
+    }
+
     private void ReplaceTelemetry(DashboardSnapshot? snapshot)
     {
-        VisibleServerTelemetryRows.Clear();
-        HiddenTelemetryNodeIds.Clear();
+        var nextVisible = new List<NodeTelemetryRow>();
+        var nextHidden = new List<string>();
         var hiddenSet = new HashSet<string>(_settings.HiddenTelemetryNodes ?? [], StringComparer.Ordinal);
         if (snapshot is not null)
         {
@@ -759,15 +776,27 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             {
                 if (hiddenSet.Contains(node.Id))
                 {
-                    HiddenTelemetryNodeIds.Add(node.Id);
+                    nextHidden.Add(node.Id);
                     continue;
                 }
-                VisibleServerTelemetryRows.Add(NodeTelemetryRow.From(node));
+                nextVisible.Add(NodeTelemetryRow.From(node));
             }
         }
-        OnPropertyChanged(nameof(HasVisibleServerTelemetry));
-        OnPropertyChanged(nameof(NoVisibleServerTelemetry));
-        OnPropertyChanged(nameof(HasHiddenTelemetryNodes));
+
+        if (!nextVisible.SequenceEqual(VisibleServerTelemetryRows))
+        {
+            VisibleServerTelemetryRows.Clear();
+            foreach (var row in nextVisible) VisibleServerTelemetryRows.Add(row);
+            OnPropertyChanged(nameof(HasVisibleServerTelemetry));
+            OnPropertyChanged(nameof(NoVisibleServerTelemetry));
+        }
+
+        if (!nextHidden.SequenceEqual(HiddenTelemetryNodeIds, StringComparer.Ordinal))
+        {
+            HiddenTelemetryNodeIds.Clear();
+            foreach (var id in nextHidden) HiddenTelemetryNodeIds.Add(id);
+            OnPropertyChanged(nameof(HasHiddenTelemetryNodes));
+        }
     }
 
     private void ReplaceNetworks(DashboardSnapshot? snapshot)
@@ -849,6 +878,133 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             throw new InvalidDataException($"Unsupported Core Admin API version: {value.AdminApiVersion}.");
         if (value.BridgeProtocolVersion != 1)
             throw new InvalidDataException($"Unsupported Core Bridge protocol version: {value.BridgeProtocolVersion}.");
+    }
+
+    private void OnTelemetryReceived(string dataJson)
+    {
+        if (string.IsNullOrWhiteSpace(dataJson)) return;
+        CoreTelemetryPayload? payload;
+        try
+        {
+            payload = JsonSerializer.Deserialize(dataJson, CoreJsonContext.Default.CoreTelemetryPayload);
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+        if (payload is null) return;
+
+        var session = _apiClient.ConnectionVersion;
+        _dispatcher.Enqueue(() =>
+        {
+            if (_disposed || _exiting || session != _apiClient.ConnectionVersion || !_settings.TelemetryAutoRefresh || !IsConnected)
+                return;
+
+            var mergedHost = MergeHostMetrics(HostMetrics, payload.HostMetrics);
+            var hostChanged = mergedHost != HostMetrics;
+            if (hostChanged)
+            {
+                _liveHostMetrics = mergedHost;
+                if (Status is not null)
+                    Status = Status with { HostMetrics = mergedHost };
+            }
+
+            List<ConnectionRow>? nextNodes = null;
+            List<ConnectionRow>? nextAdapters = null;
+            if (payload.Nodes is not null)
+                nextNodes = payload.Nodes.Select(ConnectionRow.FromNodeStatus).ToList();
+            if (payload.Adapters is not null)
+                nextAdapters = payload.Adapters.Select(ConnectionRow.FromAdapter).ToList();
+
+            var nodesChanged = nextNodes is not null && !nextNodes.SequenceEqual(NodeRows);
+            var adaptersChanged = nextAdapters is not null && !nextAdapters.SequenceEqual(AdapterRows);
+
+            if (Dashboard is not null)
+            {
+                var updatedNodes = payload.Nodes ?? Dashboard.NodeStatuses;
+                var nodeStatusesChanged = payload.Nodes is not null
+                    && !updatedNodes.Select(NodeTelemetryRow.From).SequenceEqual(Dashboard.NodeStatuses.Select(NodeTelemetryRow.From));
+                var nextNodeCount = payload.Nodes?.Count ?? Dashboard.Nodes;
+                var connectedNodes = payload.Nodes is not null
+                    ? payload.Nodes.Count(n => n.Connected)
+                    : Dashboard.ConnectedNodes;
+                var nextEnabledAdapters = payload.Adapters?.Count ?? Dashboard.EnabledAdapters;
+                var connectedAdapters = nextAdapters is not null
+                    ? nextAdapters.Count(a => a.IsOnline)
+                    : Dashboard.ConnectedAdapters;
+
+                var dashboardStructureChanged = nodesChanged
+                    || adaptersChanged
+                    || nodeStatusesChanged
+                    || nextNodeCount != Dashboard.Nodes
+                    || connectedNodes != Dashboard.ConnectedNodes
+                    || nextEnabledAdapters != Dashboard.EnabledAdapters
+                    || connectedAdapters != Dashboard.ConnectedAdapters;
+
+                if (dashboardStructureChanged)
+                {
+                    Dashboard = Dashboard with
+                    {
+                        HostMetrics = mergedHost,
+                        NodeStatuses = updatedNodes,
+                        Nodes = nextNodeCount,
+                        ConnectedNodes = connectedNodes,
+                        EnabledAdapters = nextEnabledAdapters,
+                        ConnectedAdapters = connectedAdapters
+                    };
+                    ReplaceTelemetry(Dashboard);
+                }
+                else if (hostChanged && Status is null)
+                {
+                    OnPropertyChanged(nameof(HostMetrics));
+                    OnPropertyChanged(nameof(HasHostMetrics));
+                    OnPropertyChanged(nameof(HostCpuText));
+                    OnPropertyChanged(nameof(HostMemoryText));
+                    OnPropertyChanged(nameof(HostHeapText));
+                    OnPropertyChanged(nameof(HostGoroutinesText));
+                    OnPropertyChanged(nameof(HostPlatformText));
+                    OnPropertyChanged(nameof(HostDatabaseText));
+                }
+            }
+            OnPropertyChanged(nameof(UptimeText));
+
+            if (nodesChanged || adaptersChanged)
+            {
+                ConnectionRows.Clear();
+                if (nodesChanged && nextNodes is not null)
+                {
+                    NodeRows.Clear();
+                    foreach (var row in nextNodes) NodeRows.Add(row);
+                }
+                if (adaptersChanged && nextAdapters is not null)
+                {
+                    AdapterRows.Clear();
+                    foreach (var row in nextAdapters) AdapterRows.Add(row);
+                }
+                foreach (var row in NodeRows) ConnectionRows.Add(row);
+                foreach (var row in AdapterRows) ConnectionRows.Add(row);
+                if (_lastConnections is not null)
+                {
+                    List<JsonElement>? rawNodes = null;
+                    if (nodesChanged)
+                    {
+                        using var doc = JsonDocument.Parse(dataJson);
+                        if (doc.RootElement.TryGetProperty("nodes", out var nEl) && nEl.ValueKind == JsonValueKind.Array)
+                            rawNodes = nEl.EnumerateArray().Select(e => e.Clone()).ToList();
+                    }
+                    _lastConnections = _lastConnections with
+                    {
+                        Nodes = rawNodes ?? _lastConnections.Nodes,
+                        Adapters = adaptersChanged && payload.Adapters is not null ? payload.Adapters : _lastConnections.Adapters
+                    };
+                }
+                OnPropertyChanged(nameof(HasNodes));
+                OnPropertyChanged(nameof(NoNodes));
+                OnPropertyChanged(nameof(HasAdapters));
+                OnPropertyChanged(nameof(NoAdapters));
+                ConnectionsUpdated?.Invoke();
+            }
+        });
     }
 
     private void OnEventReceived(CoreEvent value)
@@ -1063,6 +1219,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         _disposed = true;
         LocalizationService.Current.LanguageChanged -= OnLanguageChanged;
         _eventStream.EventReceived -= OnEventReceived;
+        _eventStream.TelemetryReceived -= OnTelemetryReceived;
         _eventStream.StateChanged -= OnEventStreamServiceStateChanged;
         _eventStream.ConnectionDropped -= OnEventStreamConnectionDropped;
         _processManager.ManagedProcessExited -= OnManagedProcessExited;

@@ -312,7 +312,7 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <CheckBox
                                 x:Name="AutoRefreshCheck"
-                                Content="{loc:Tr 'Auto refresh (15s)'}"
+                                Content="{loc:Tr 'Auto refresh (WS 2s)'}"
                                 IsCheckedChanged="OnAutoRefreshCheckedChanged"
                                 VerticalAlignment="Center" />
                             <Button

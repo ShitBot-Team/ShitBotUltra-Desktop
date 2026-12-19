@@ -139,7 +139,7 @@ public sealed partial class DashboardPage : UserControl
         };
         var autoRefresh = new CheckBox
         {
-            Content = I18n.Text("Auto-refresh telemetry every 15 seconds while connected"),
+            Content = I18n.Text("Auto-refresh telemetry live over WebSocket (2s) while connected"),
             IsChecked = ViewModel.TelemetryAutoRefresh
         };
 
