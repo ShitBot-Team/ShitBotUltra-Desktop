@@ -46,7 +46,12 @@ public sealed partial class MainWindow : Window
     private bool _allowClose;
     private bool _closePromptOpen;
     private bool _sidebarCollapsed;
-    private readonly BlurEffect _ambientBlurEffect = new() { Radius = DesktopSettings.DefaultGlassBlurRadius };
+    // Windows controls the radius of native acrylic. Our slider controls the app backdrop.
+    private static readonly IReadOnlyList<WindowTransparencyLevel> GlassTransparency =
+        [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.None];
+    private static readonly IReadOnlyList<WindowTransparencyLevel> SolidTransparency =
+        [WindowTransparencyLevel.None];
+    private readonly BlurEffect _backdropBlurEffect = new() { Radius = DesktopSettings.DefaultGlassBlurRadius };
     private static readonly Geometry CollapseChevronGeometry = Geometry.Parse("M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z");
     private static readonly Geometry ExpandChevronGeometry = Geometry.Parse("M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z");
     private static readonly Geometry GroupExpandedGeometry = Geometry.Parse("M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z");
@@ -636,13 +641,19 @@ public sealed partial class MainWindow : Window
         var clampedBlur = double.IsFinite(blurRadius)
             ? Math.Clamp(blurRadius, DesktopSettings.MinGlassBlurRadius, DesktopSettings.MaxGlassBlurRadius)
             : DesktopSettings.DefaultGlassBlurRadius;
-        _ambientBlurEffect.Radius = clampedBlur;
-        AmbientOrbsLayer.Effect = clampedBlur > 0.1 ? _ambientBlurEffect : null;
+        var glassEnabled = clampedBlur > 0;
+        _backdropBlurEffect.Radius = clampedBlur;
+        BackdropLayer.Effect = glassEnabled ? _backdropBlurEffect : null;
+        BackdropLayer.IsVisible = glassEnabled;
 
-        var acrylicActive = ActualTransparencyLevel == WindowTransparencyLevel.AcrylicBlur
+        var target = glassEnabled ? GlassTransparency : SolidTransparency;
+        if (!ReferenceEquals(TransparencyLevelHint, target))
+            TransparencyLevelHint = target;
+
+        var platformBlur = ActualTransparencyLevel == WindowTransparencyLevel.AcrylicBlur
             || ActualTransparencyLevel == WindowTransparencyLevel.Blur;
         if (Application.Current is App app)
-            app.ApplyGlassAppearance(clampedBlur, surfaceOpacity, acrylicActive);
+            app.ApplyGlassAppearance(surfaceOpacity, glassEnabled, platformBlur);
     }
 
     private async void OnToggleSidebarClicked(object? sender, RoutedEventArgs e)
@@ -662,7 +673,7 @@ public sealed partial class MainWindow : Window
     private void ApplySidebarCollapsed(bool collapsed)
     {
         _sidebarCollapsed = collapsed;
-        NavSidebar.Width = collapsed ? 72 : 250;
+        NavSidebar.Width = collapsed ? 66 : 224;
 
         BrandTextPanel.IsVisible = !collapsed;
         BrandHeaderGrid.ColumnSpacing = collapsed ? 0 : 12;

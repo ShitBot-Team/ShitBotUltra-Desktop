@@ -221,14 +221,14 @@
                     <SolidColorBrush x:Key="UltraBorderBrush" Color="#C7D4E8" />
                     <SolidColorBrush x:Key="UltraMutedBrush" Color="#475569" />
                     <SolidColorBrush x:Key="UltraTrackBrush" Color="#2264748B" />
-                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#4F5FEF" />
+                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#295397" />
                     <LinearGradientBrush x:Key="UltraAccentGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-                        <GradientStop Offset="0" Color="#6374FF" />
-                        <GradientStop Offset="1" Color="#4555E6" />
+                        <GradientStop Offset="0" Color="#3766AD" />
+                        <GradientStop Offset="1" Color="#295397" />
                     </LinearGradientBrush>
                     <SolidColorBrush x:Key="UltraAccentRimBrush" Color="#66FFFFFF" />
                     <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#204F5FEF" />
+                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#20295397" />
                     <SolidColorBrush x:Key="UltraSuccessBrush" Color="#0F9D63" />
                     <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="#1F10B981" />
                     <SolidColorBrush x:Key="UltraWarningBrush" Color="#C2640A" />
@@ -236,7 +236,7 @@
                     <SolidColorBrush x:Key="UltraDangerBrush" Color="#C82829" />
                     <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="#1FEF4444" />
 
-                    <!-- Hero Gauge & Orb Accents -->
+                    <!-- Chart accents and background lighting -->
                     <SolidColorBrush x:Key="UltraRingCyanBrush" Color="#22B8F5" />
                     <SolidColorBrush x:Key="UltraRingCyanTrackBrush" Color="#2622B8F5" />
                     <SolidColorBrush x:Key="UltraRingEmeraldBrush" Color="#20C977" />
@@ -250,13 +250,13 @@
                         <GradientStop Offset="0" Color="#4438BDF8" />
                         <GradientStop Offset="1" Color="#0038BDF8" />
                     </RadialGradientBrush>
-                    <RadialGradientBrush x:Key="UltraOrbVioletBrush">
-                        <GradientStop Offset="0" Color="#38818CF8" />
-                        <GradientStop Offset="1" Color="#00818CF8" />
+                    <RadialGradientBrush x:Key="UltraBackdropWarmBrush">
+                        <GradientStop Offset="0" Color="#28A6AFBE" />
+                        <GradientStop Offset="1" Color="#00A6AFBE" />
                     </RadialGradientBrush>
-                    <RadialGradientBrush x:Key="UltraOrbMintBrush">
-                        <GradientStop Offset="0" Color="#3034D399" />
-                        <GradientStop Offset="1" Color="#0034D399" />
+                    <RadialGradientBrush x:Key="UltraBackdropCoolBrush">
+                        <GradientStop Offset="0" Color="#23BDC3CE" />
+                        <GradientStop Offset="1" Color="#00BDC3CE" />
                     </RadialGradientBrush>
                     <BoxShadows x:Key="UltraCardShadow">0 12 30 -8 #140F172A, 0 2 8 0 #0A0F172A</BoxShadows>
                 </ResourceDictionary>
@@ -286,14 +286,14 @@
                     <SolidColorBrush x:Key="UltraBorderBrush" Color="#3E5272" />
                     <SolidColorBrush x:Key="UltraMutedBrush" Color="#A8B7D4" />
                     <SolidColorBrush x:Key="UltraTrackBrush" Color="#29FFFFFF" />
-                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#808EFF" />
+                    <SolidColorBrush x:Key="UltraAccentBrush" Color="#A9C8FF" />
                     <LinearGradientBrush x:Key="UltraAccentGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-                        <GradientStop Offset="0" Color="#8694FF" />
-                        <GradientStop Offset="1" Color="#5D6BF2" />
+                        <GradientStop Offset="0" Color="#BCD3F9" />
+                        <GradientStop Offset="1" Color="#94B5EB" />
                     </LinearGradientBrush>
                     <SolidColorBrush x:Key="UltraAccentRimBrush" Color="#44FFFFFF" />
-                    <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#33808EFF" />
+                    <SolidColorBrush x:Key="UltraAccentInkBrush" Color="#13223A" />
+                    <SolidColorBrush x:Key="UltraAccentSoftBrush" Color="#33A9C8FF" />
                     <SolidColorBrush x:Key="UltraSuccessBrush" Color="#3EE39F" />
                     <SolidColorBrush x:Key="UltraSuccessSoftBrush" Color="#2434D399" />
                     <SolidColorBrush x:Key="UltraWarningBrush" Color="#FBBF24" />
@@ -301,7 +301,7 @@
                     <SolidColorBrush x:Key="UltraDangerBrush" Color="#FF7B7B" />
                     <SolidColorBrush x:Key="UltraDangerSoftBrush" Color="#26EF4444" />
 
-                    <!-- Hero Gauge & Orb Accents -->
+                    <!-- Chart accents and background lighting -->
                     <SolidColorBrush x:Key="UltraRingCyanBrush" Color="#38BDF8" />
                     <SolidColorBrush x:Key="UltraRingCyanTrackBrush" Color="#2938BDF8" />
                     <SolidColorBrush x:Key="UltraRingEmeraldBrush" Color="#34D399" />
@@ -315,13 +315,13 @@
                         <GradientStop Offset="0" Color="#3038BDF8" />
                         <GradientStop Offset="1" Color="#0038BDF8" />
                     </RadialGradientBrush>
-                    <RadialGradientBrush x:Key="UltraOrbVioletBrush">
-                        <GradientStop Offset="0" Color="#2D6366F1" />
-                        <GradientStop Offset="1" Color="#006366F1" />
+                    <RadialGradientBrush x:Key="UltraBackdropWarmBrush">
+                        <GradientStop Offset="0" Color="#2999A4B6" />
+                        <GradientStop Offset="1" Color="#0099A4B6" />
                     </RadialGradientBrush>
-                    <RadialGradientBrush x:Key="UltraOrbMintBrush">
-                        <GradientStop Offset="0" Color="#2610B981" />
-                        <GradientStop Offset="1" Color="#0010B981" />
+                    <RadialGradientBrush x:Key="UltraBackdropCoolBrush">
+                        <GradientStop Offset="0" Color="#28778394" />
+                        <GradientStop Offset="1" Color="#00778394" />
                     </RadialGradientBrush>
                     <BoxShadows x:Key="UltraCardShadow">0 14 36 -8 #66000000, 0 2 8 0 #33000000</BoxShadows>
                 </ResourceDictionary>

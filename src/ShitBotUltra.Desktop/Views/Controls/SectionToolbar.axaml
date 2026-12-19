@@ -83,17 +83,19 @@
                         Content="{loc:Tr 'Undo changes'}"
                         Click="OnDiscard"
                         Classes="ultra-secondary" />
-                    <Button
-                        x:Name="ReloadButton"
-                        Content="{loc:Tr 'Reload'}"
-                        Click="OnReload"
-                        Classes="ultra-secondary" />
-                    <Button
-                        x:Name="JsonButton"
-                        Content="{loc:Tr 'JSON'}"
-                        Click="OnOpenJson"
-                        Classes="ultra-secondary"
-                        ToolTip.Tip="{loc:Tr 'Advanced section JSON'}" />
+                    <Button x:Name="MoreActionsButton" Classes="ultra-secondary"
+                            Content="{loc:Tr 'More actions'}">
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel Spacing="4">
+                                    <Button x:Name="ReloadButton" Content="{loc:Tr 'Reload'}"
+                                            Click="OnReload" Classes="ultra-secondary" HorizontalAlignment="Stretch" />
+                                    <Button x:Name="JsonButton" Content="{loc:Tr 'Advanced section JSON'}"
+                                            Click="OnOpenJson" Classes="ultra-secondary" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
                     <Button
                         x:Name="SaveButton"
                         Content="{loc:Tr 'Save'}"

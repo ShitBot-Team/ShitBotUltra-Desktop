@@ -4,6 +4,15 @@ public sealed partial class LocalizationService
 {
     private static readonly Dictionary<string, string> SectionsChinese = new(StringComparer.Ordinal)
     {
+        ["Core resource usage"] = "Core 资源占用",
+        ["Status"] = "状态",
+        ["Server runtime status"] = "服务器运行状态",
+        ["No servers to show yet"] = "暂无可显示的服务器",
+        ["More actions"] = "更多操作",
+        ["Runtime details"] = "运行详情",
+        ["Adjust the blur and tint of the app backdrop. Changes preview live."] = "调整应用背景的模糊和透明度，拖动时即时预览。",
+        ["0 turns glass off. Windows controls the blur outside the app."] = "设为 0 关闭玻璃。窗口外的模糊由 Windows 控制。",
+        ["Controls the opacity of the sidebar and cards when glass is on."] = "玻璃开启时，调整侧栏和卡片的不透明度。",
         ["Event subscriptions"] = "事件订阅",
         ["The record has an incompatible JSON shape. Repair it in the advanced editor."] = "记录的 JSON 结构不兼容，请在高级编辑器中修复。",
         ["QQ groups and C2C messages"] = "QQ 群与 C2C 私聊消息",

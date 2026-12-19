@@ -157,6 +157,16 @@ static void CheckContractsAndFormatters()
     Assert(dash is not null && dash.NodeStatuses.Count == 1 && dash.NodeStatuses[0].Telemetry?.CpuPercent == 18.2, "Expected NodeTelemetry deserialized");
     var row = NodeTelemetryRow.From(dash!.NodeStatuses[0]);
     Assert(row.TpsText == "20" && row.CpuText == "18.2%", $"Unexpected NodeTelemetryRow formatting: {row}");
+    var reported = dash.NodeStatuses[0];
+    var offline = NodeTelemetryRow.From(reported with { Connected = false });
+    Assert(offline.PlayersText == "—" && offline.TpsText == "—" && offline.MsptText == "—",
+        "Disconnected nodes must not show prior samples");
+    var unsampled = NodeTelemetryRow.From(reported with { Telemetry = null });
+    Assert(unsampled.Connected && unsampled.PlayersText == "—" && unsampled.TpsText == "—",
+        "Connected nodes must show missing values without changing connection state");
+    var zero = NodeTelemetryRow.From(reported with { Telemetry = new ServerPerformanceMetrics { OnlinePlayers = 0 } });
+    Assert(zero.PlayersText == "0" && zero.TpsText == "—",
+        "Reported zero players must not be confused with missing data, and absent capacity must not show / 0");
     Assert(shitbotteam.ultra.desktop.ViewModels.SectionsViewModel.SectionChoices.Any(c => c.Value == "server_groups")
         && shitbotteam.ultra.desktop.ViewModels.SectionsViewModel.SectionChoices.Any(c => c.Value == "database")
         && shitbotteam.ultra.desktop.ViewModels.SectionsViewModel.SectionChoices.Any(c => c.Value == "password_reset"),

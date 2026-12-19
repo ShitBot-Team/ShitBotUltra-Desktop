@@ -140,9 +140,11 @@ public sealed record NodeTelemetryRow(
         var title = !string.IsNullOrWhiteSpace(node.ServerId) && !string.Equals(node.ServerId, node.Id, StringComparison.Ordinal)
             ? $"{node.ServerId} ({node.Id})"
             : node.Id;
-        var perf = node.Telemetry;
+        var perf = node.Connected ? node.Telemetry : null;
         var state = Services.DisplayFormatters.ConnectionStateLabel(node.Connected ? "online" : "offline");
-        var players = perf is null ? (node.Connected ? "—" : "0 / 0") : $"{perf.OnlinePlayers} / {perf.MaxPlayers}";
+        var players = perf is null || perf.OnlinePlayers < 0 ? "—"
+            : perf.MaxPlayers > 0 ? $"{perf.OnlinePlayers} / {perf.MaxPlayers}"
+            : perf.OnlinePlayers.ToString(CultureInfo.CurrentCulture);
         var memText = "—";
         var memPct = 0d;
         var hasMem = false;
@@ -160,8 +162,8 @@ public sealed record NodeTelemetryRow(
         var cpuPct = perf?.CpuPercent ?? 0d;
         var hasCpu = perf?.CpuPercent is not null;
         var cpuText = perf?.CpuPercent is { } c ? $"{c:0.#}%" : "—";
-        var tpsText = perf?.Tps is { } t ? $"{t:0.##}" : "—";
-        var msptText = perf?.Mspt is { } m ? $"{m:0.##} ms" : "—";
+        var tpsText = perf?.Tps is { } t && double.IsFinite(t) && t >= 0 ? $"{t:0.##}" : "—";
+        var msptText = perf?.Mspt is { } m && double.IsFinite(m) && m >= 0 ? $"{m:0.##} ms" : "—";
         return new NodeTelemetryRow(
             node.Id,
             title,

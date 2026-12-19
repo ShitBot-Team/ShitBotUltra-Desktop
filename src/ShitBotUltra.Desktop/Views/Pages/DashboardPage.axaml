@@ -54,663 +54,429 @@
                 </Grid>
             </Border>
 
-            <!-- Clean Status Strip -->
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                <TextBlock
-                    Text="{loc:Tr 'Real-time overview of players, game servers, bot adapters, and system telemetry.'}"
-                    Classes="ultra-muted"
-                    VerticalAlignment="Center" />
-                <Button
-                    Grid.Column="1"
-                    Content="{loc:Tr 'Refresh'}"
-                    Command="{Binding RefreshCommand}"
-                    IsEnabled="{Binding IsNotBusy}"
-                    Classes="ultra-secondary"
-                    VerticalAlignment="Center" />
-            </Grid>
-
-            <!-- Hero Visual Rings + 2x2 Crystal KPI Strip -->
-            <Grid ColumnDefinitions="1.15*,1.35*" ColumnSpacing="16">
-                <!-- Left: Concentric Rainbow Gauges Card (Inspired by Crystal Health Rings) -->
-                <Border Classes="ultra-card">
-                    <Grid RowDefinitions="Auto,*" RowSpacing="18">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Spacing="2">
-                                <TextBlock Text="{loc:Tr 'Live pulse'}" Classes="ultra-section-title" />
-                                <TextBlock Text="{Binding FixedEndpointUrl}" Classes="ultra-muted" FontSize="11" />
-                            </StackPanel>
-                            <Border
-                                Grid.Column="1"
-                                Background="{DynamicResource UltraAccentSoftBrush}"
-                                BorderBrush="{DynamicResource UltraGlassBorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="999"
-                                Padding="11,5"
-                                VerticalAlignment="Center">
-                                <TextBlock
-                                    Text="{Binding UptimeText}"
-                                    Foreground="{DynamicResource UltraAccentBrush}"
-                                    FontSize="11"
-                                    FontWeight="SemiBold" />
-                            </Border>
-                        </Grid>
-
-                        <Grid Grid.Row="1" RowDefinitions="Auto,Auto" RowSpacing="18">
-                            <!-- Concentric Rounded Arcs -->
-                            <Grid Width="210" Height="186" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <!-- Outer Coral Arc: Bot Adapters -->
-                                <Arc
-                                    Width="186"
-                                    Height="186"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    StartAngle="150"
-                                    SweepAngle="240"
-                                    Stretch="None"
-                                    Stroke="{DynamicResource UltraRingCoralTrackBrush}"
-                                    StrokeThickness="14"
-                                    StrokeLineCap="Round" />
-                                <Arc
-                                    Width="186"
-                                    Height="186"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    StartAngle="150"
-                                    SweepAngle="{Binding AdapterGaugeSweep}"
-                                    Stretch="None"
-                                    Stroke="{DynamicResource UltraRingCoralBrush}"
-                                    StrokeThickness="14"
-                                    StrokeLineCap="Round" />
-
-                                <!-- Middle Emerald Arc: Game Nodes -->
-                                <Arc
-                                    Width="146"
-                                    Height="146"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    StartAngle="150"
-                                    SweepAngle="240"
-                                    Stretch="None"
-                                    Stroke="{DynamicResource UltraRingEmeraldTrackBrush}"
-                                    StrokeThickness="14"
-                                    StrokeLineCap="Round" />
-                                <Arc
-                                    Width="146"
-                                    Height="146"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    StartAngle="150"
-                                    SweepAngle="{Binding NodeGaugeSweep}"
-                                    Stretch="None"
-                                    Stroke="{DynamicResource UltraRingEmeraldBrush}"
-                                    StrokeThickness="14"
-                                    StrokeLineCap="Round" />
-
-                                <!-- Inner Cyan Arc: Online Players -->
-                                <Arc
-                                    Width="106"
-                                    Height="106"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    StartAngle="150"
-                                    SweepAngle="240"
-                                    Stretch="None"
-                                    Stroke="{DynamicResource UltraRingCyanTrackBrush}"
-                                    StrokeThickness="14"
-                                    StrokeLineCap="Round" />
-                                <Arc
-                                    Width="106"
-                                    Height="106"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    StartAngle="150"
-                                    SweepAngle="{Binding PlayerGaugeSweep}"
-                                    Stretch="None"
-                                    Stroke="{DynamicResource UltraRingCyanBrush}"
-                                    StrokeThickness="14"
-                                    StrokeLineCap="Round" />
-
-                                <!-- Center Status Badge -->
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="1">
-                                    <TextBlock
-                                        Text="{Binding CoreStateText}"
-                                        FontSize="12"
-                                        FontWeight="Bold"
-                                        HorizontalAlignment="Center" />
-                                    <TextBlock
-                                        Text="{Binding ActivePortLabel}"
-                                        Classes="ultra-muted"
-                                        FontSize="11"
-                                        HorizontalAlignment="Center" />
-                                </StackPanel>
-                            </Grid>
-
-                            <!-- 3-Column Metrics Summary Under Rings -->
-                            <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="10">
-                                <Border Classes="ultra-subcard" Padding="12,10">
-                                    <StackPanel Spacing="4">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border Width="18" Height="18" CornerRadius="9" Background="{DynamicResource UltraRingCyanTrackBrush}">
-                                                <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraRingCyanBrush}" />
-                                            </Border>
-                                            <TextBlock Text="{loc:Tr 'Online players'}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Bottom">
-                                            <TextBlock Text="{Binding OnlinePlayerCountText}" FontSize="22" FontWeight="Bold" />
-                                            <TextBlock Text="{Binding OnlinePlayerTotalText}" Classes="ultra-muted" FontSize="11" VerticalAlignment="Bottom" Margin="0,0,0,2" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Grid.Column="1" Classes="ultra-subcard" Padding="12,10">
-                                    <StackPanel Spacing="4">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border Width="18" Height="18" CornerRadius="9" Background="{DynamicResource UltraRingEmeraldTrackBrush}">
-                                                <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraRingEmeraldBrush}" />
-                                            </Border>
-                                            <TextBlock Text="{loc:Tr 'Game nodes'}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Bottom">
-                                            <TextBlock Text="{Binding NodeConnectedCountText}" FontSize="22" FontWeight="Bold" />
-                                            <TextBlock Text="{Binding NodeTotalSubText}" Classes="ultra-muted" FontSize="11" VerticalAlignment="Bottom" Margin="0,0,0,2" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Grid.Column="2" Classes="ultra-subcard" Padding="12,10">
-                                    <StackPanel Spacing="4">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border Width="18" Height="18" CornerRadius="9" Background="{DynamicResource UltraRingCoralTrackBrush}">
-                                                <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraRingCoralBrush}" />
-                                            </Border>
-                                            <TextBlock Text="{loc:Tr 'Bot adapters'}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Bottom">
-                                            <TextBlock Text="{Binding AdapterConnectedCountText}" FontSize="22" FontWeight="Bold" />
-                                            <TextBlock Text="{Binding AdapterTotalSubText}" Classes="ultra-muted" FontSize="11" VerticalAlignment="Bottom" Margin="0,0,0,2" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-                        </Grid>
-                    </Grid>
-                </Border>
-
-                <!-- Right: 2x2 Crystal KPI Cards -->
-                <Grid Grid.Column="1" ColumnDefinitions="*,*" RowDefinitions="*,*" ColumnSpacing="14" RowSpacing="14">
-                    <Border Classes="ultra-card" Padding="18">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnDefinitions="Auto,*">
-                                <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource UltraRingCyanTrackBrush}">
-                                    <PathIcon Width="16" Height="16" Foreground="{DynamicResource UltraRingCyanBrush}" Data="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z" />
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="{loc:Tr 'Online players'}" Classes="ultra-eyebrow" VerticalAlignment="Center" Margin="10,0,0,0" />
-                            </Grid>
-                            <StackPanel Orientation="Horizontal" Spacing="5">
-                                <TextBlock Text="{Binding OnlinePlayerCountText}" FontSize="28" FontWeight="Bold" />
-                                <TextBlock Text="{Binding OnlinePlayerTotalText}" Classes="ultra-muted" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,0,4" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding PlayerMetricDetail}" Classes="ultra-muted" FontSize="12" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Grid.Column="1" Classes="ultra-card" Padding="18">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnDefinitions="Auto,*">
-                                <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource UltraRingEmeraldTrackBrush}">
-                                    <PathIcon Width="16" Height="16" Foreground="{DynamicResource UltraRingEmeraldBrush}" Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="{loc:Tr 'Bound identities'}" Classes="ultra-eyebrow" VerticalAlignment="Center" Margin="10,0,0,0" />
-                            </Grid>
-                            <StackPanel Orientation="Horizontal" Spacing="5">
-                                <TextBlock Text="{Binding BoundPlayerCountText}" FontSize="28" FontWeight="Bold" />
-                                <TextBlock Text="{Binding BoundTotalSubText}" Classes="ultra-muted" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,0,4" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding BoundMetricDetail}" Classes="ultra-muted" FontSize="12" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Grid.Row="1" Classes="ultra-card" Padding="18">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnDefinitions="Auto,*">
-                                <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource UltraRingCoralTrackBrush}">
-                                    <PathIcon Width="16" Height="16" Foreground="{DynamicResource UltraRingCoralBrush}" Data="M4 6h16v4H4V6zm0 6h16v4H4v-4zm0 6h16v2H4v-2z" />
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="{loc:Tr 'Game nodes'}" Classes="ultra-eyebrow" VerticalAlignment="Center" Margin="10,0,0,0" />
-                            </Grid>
-                            <TextBlock Text="{Binding ServerMetricValue}" FontSize="28" FontWeight="Bold" />
-                            <TextBlock Text="{Binding ServerMetricDetail}" Classes="ultra-muted" FontSize="12" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Grid.Row="1" Grid.Column="1" Classes="ultra-card" Padding="18">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnDefinitions="Auto,*">
-                                <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource UltraRingVioletTrackBrush}">
-                                    <PathIcon Width="16" Height="16" Foreground="{DynamicResource UltraRingVioletBrush}" Data="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" />
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="{loc:Tr 'Bot adapters'}" Classes="ultra-eyebrow" VerticalAlignment="Center" Margin="10,0,0,0" />
-                            </Grid>
-                            <TextBlock Text="{Binding AdapterMetricValue}" FontSize="28" FontWeight="Bold" />
-                            <TextBlock Text="{Binding AdapterMetricDetail}" Classes="ultra-muted" FontSize="12" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
-            </Grid>
-
-            <!-- Resource Telemetry Section (Host + Per-Server with Customizable Hide Toggles) -->
-            <Border Classes="ultra-card">
-                <StackPanel Spacing="14">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <StackPanel Spacing="3">
-                            <TextBlock Text="{loc:Tr 'Runtime telemetry'}" Classes="ultra-section-title" />
-                            <TextBlock
-                                Text="{loc:Tr 'Monitor Core process load and per-server memory, CPU, TPS, and MSPT in real time.'}"
-                                Classes="ultra-muted"
-                                FontSize="12" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <CheckBox
-                                x:Name="AutoRefreshCheck"
-                                Content="{loc:Tr 'Auto refresh (WS 2s)'}"
-                                IsCheckedChanged="OnAutoRefreshCheckedChanged"
-                                VerticalAlignment="Center" />
-                            <Button
-                                IsVisible="{Binding HasHiddenTelemetryNodes}"
-                                Content="{loc:Tr 'Show hidden servers'}"
-                                Click="OnRestoreHiddenTelemetryClicked"
+            <Border Classes="ultra-card" CornerRadius="14" Padding="24,20">
+                <Grid ColumnDefinitions="1.4*,*" ColumnSpacing="28">
+                    <StackPanel Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding CoreStateText}" Classes="ultra-muted" />
+                        <TextBlock Text="{Binding OnlinePlayerCountText}" FontSize="56" FontWeight="SemiBold"
+                                   LineHeight="66" />
+                        <Button Content="{loc:Tr 'Online players'}" Tag="players" Click="OnNavigateClicked"
                                 Classes="ultra-secondary" />
-                            <Button
-                                Content="{loc:Tr 'Display settings'}"
-                                Click="OnTelemetrySettingsClicked"
-                                Classes="ultra-secondary" />
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- Core Host Metrics Card -->
-                    <Border IsVisible="{Binding ShowHostTelemetry}" Classes="ultra-subcard">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                <TextBlock Text="{loc:Tr 'Core host process'}" FontWeight="SemiBold" FontSize="13" />
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
-                                    <TextBlock Text="{Binding HostPlatformText}" Classes="ultra-muted" FontSize="12" />
-                                    <TextBlock Text="·" Classes="ultra-muted" FontSize="12" />
-                                    <TextBlock Text="{Binding HostDatabaseText}" Classes="ultra-muted" FontSize="12" FontWeight="SemiBold" />
-                                </StackPanel>
-                            </Grid>
-
-                            <Grid IsVisible="{Binding HasHostMetrics}" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
-                                <Border Background="{DynamicResource UltraSurfaceBrush}" BorderBrush="{DynamicResource UltraGlassBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="13,10">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Host CPU'}" Classes="ultra-eyebrow" />
-                                        <TextBlock Text="{Binding HostCpuText}" FontSize="16" FontWeight="Bold" />
-                                    </StackPanel>
-                                </Border>
-                                <Border Grid.Column="1" Background="{DynamicResource UltraSurfaceBrush}" BorderBrush="{DynamicResource UltraGlassBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="13,10">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Process RAM (RSS)'}" Classes="ultra-eyebrow" />
-                                        <TextBlock Text="{Binding HostMemoryText}" FontSize="16" FontWeight="Bold" />
-                                    </StackPanel>
-                                </Border>
-                                <Border Grid.Column="2" Background="{DynamicResource UltraSurfaceBrush}" BorderBrush="{DynamicResource UltraGlassBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="13,10">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Go heap / sys'}" Classes="ultra-eyebrow" />
-                                        <TextBlock Text="{Binding HostHeapText}" FontSize="16" FontWeight="Bold" />
-                                    </StackPanel>
-                                </Border>
-                                <Border Grid.Column="3" Background="{DynamicResource UltraSurfaceBrush}" BorderBrush="{DynamicResource UltraGlassBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="13,10">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Goroutines'}" Classes="ultra-eyebrow" />
-                                        <TextBlock Text="{Binding HostGoroutinesText}" FontSize="16" FontWeight="Bold" />
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-
-                            <TextBlock
-                                IsVisible="{Binding !HasHostMetrics}"
-                                Text="{loc:Tr 'Connect to Core to inspect host resource telemetry.'}"
-                                Classes="ultra-muted"
-                                FontSize="12" />
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Per-Server Node Telemetry Cards -->
-                    <StackPanel IsVisible="{Binding ShowServerTelemetry}" Spacing="10">
-                        <TextBlock Text="{loc:Tr 'Server resource telemetry'}" FontWeight="SemiBold" FontSize="13" />
-
-                        <ItemsControl
-                            ItemsSource="{Binding VisibleServerTelemetryRows}"
-                            IsVisible="{Binding HasVisibleServerTelemetry}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="models:NodeTelemetryRow">
-                                    <Border Classes="ultra-subcard" Margin="0,0,0,8">
-                                        <StackPanel Spacing="10">
-                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="14" />
-                                                    <Border Background="{DynamicResource UltraSurfaceBrush}" CornerRadius="999" Padding="9,3">
-                                                        <TextBlock Text="{Binding NetworkId}" Classes="ultra-muted" FontSize="11" />
-                                                    </Border>
-                                                    <TextBlock Text="{Binding Platform}" Classes="ultra-muted" FontSize="11" VerticalAlignment="Center" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                                    <Border
-                                                        Background="{DynamicResource UltraSuccessSoftBrush}"
-                                                        CornerRadius="999"
-                                                        Padding="10,4"
-                                                        IsVisible="{Binding Connected}">
-                                                        <TextBlock
-                                                            Text="{Binding StateLabel}"
-                                                            Foreground="{DynamicResource UltraSuccessBrush}"
-                                                            FontSize="11"
-                                                            FontWeight="SemiBold" />
-                                                    </Border>
-                                                    <Border
-                                                        Background="{DynamicResource UltraSurfaceBrush}"
-                                                        CornerRadius="999"
-                                                        Padding="10,4"
-                                                        IsVisible="{Binding IsOffline}">
-                                                        <TextBlock Text="{Binding StateLabel}" Classes="ultra-muted" FontSize="11" />
-                                                    </Border>
-                                                    <Button
-                                                        Content="{loc:Tr 'Hide'}"
-                                                        Tag="{Binding Id}"
-                                                        ToolTip.Tip="{Binding HideTooltip}"
-                                                        Click="OnHideNodeTelemetryClicked"
-                                                        Classes="ultra-secondary"
-                                                        Padding="11,4"
-                                                        MinHeight="26"
-                                                        FontSize="11" />
-                                                </StackPanel>
-                                            </Grid>
-
-                                            <Grid ColumnDefinitions="*,2*,2*,*" ColumnSpacing="14">
-                                                <StackPanel Spacing="3">
-                                                    <TextBlock Text="{loc:Tr 'Players'}" Classes="ultra-eyebrow" />
-                                                    <TextBlock Text="{Binding PlayersText}" FontWeight="SemiBold" FontSize="13" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="1" Spacing="5">
-                                                    <TextBlock Text="{loc:Tr 'Server memory'}" Classes="ultra-eyebrow" />
-                                                    <TextBlock Text="{Binding MemoryText}" FontWeight="SemiBold" FontSize="12" />
-                                                    <ProgressBar
-                                                        IsVisible="{Binding HasMemoryBar}"
-                                                        Minimum="0"
-                                                        Maximum="100"
-                                                        Value="{Binding MemoryPercent}"
-                                                        Foreground="{DynamicResource UltraRingCyanBrush}"
-                                                        Height="6" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="2" Spacing="5">
-                                                    <TextBlock Text="{loc:Tr 'Server CPU'}" Classes="ultra-eyebrow" />
-                                                    <TextBlock Text="{Binding CpuText}" FontWeight="SemiBold" FontSize="12" />
-                                                    <ProgressBar
-                                                        IsVisible="{Binding HasCpuBar}"
-                                                        Minimum="0"
-                                                        Maximum="100"
-                                                        Value="{Binding CpuPercentValue}"
-                                                        Foreground="{DynamicResource UltraRingEmeraldBrush}"
-                                                        Height="6" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="3" Spacing="3">
-                                                    <TextBlock Text="TPS / MSPT" Classes="ultra-eyebrow" />
-                                                    <TextBlock FontWeight="SemiBold" FontSize="12">
-                                                        <Run Text="{Binding TpsText}" />
-                                                        <Run Text=" · " />
-                                                        <Run Text="{Binding MsptText}" />
-                                                    </TextBlock>
-                                                </StackPanel>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
-                        <Border IsVisible="{Binding NoVisibleServerTelemetry}" Classes="ultra-subcard">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                <TextBlock
-                                    Text="{loc:Tr 'No visible servers in telemetry panel (either none connected or hidden by display settings).'}"
-                                    Classes="ultra-muted"
-                                    VerticalAlignment="Center" />
-                                <Button
-                                    Grid.Column="1"
-                                    IsVisible="{Binding HasHiddenTelemetryNodes}"
-                                    Content="{loc:Tr 'Show hidden servers'}"
-                                    Click="OnRestoreHiddenTelemetryClicked"
-                                    Classes="ultra-secondary" />
-                            </Grid>
-                        </Border>
                     </StackPanel>
+                    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto"
+                          VerticalAlignment="Center" RowSpacing="9" ColumnSpacing="12">
+                        <Button Content="{loc:Tr 'Game servers'}" Tag="nodes" Click="OnNavigateClicked"
+                                Classes="ultra-secondary" HorizontalAlignment="Left" />
+                        <TextBlock Grid.Column="1" Text="{Binding ServerMetricValue}" FontSize="20"
+                                   FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Row="1" Content="{loc:Tr 'Bot adapters'}" Tag="adapters" Click="OnNavigateClicked"
+                                Classes="ultra-secondary" HorizontalAlignment="Left" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AdapterMetricValue}" FontSize="20"
+                                   FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Row="2" Grid.ColumnSpan="2" Content="{loc:Tr 'Refresh'}"
+                                Command="{Binding RefreshCommand}" IsEnabled="{Binding IsNotBusy}"
+                                Classes="ultra-secondary" HorizontalAlignment="Right" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <Border x:Name="CoreRuntimeSummary" Classes="ultra-card" Padding="18,14" IsVisible="{Binding ShowHostTelemetry}">
+                <StackPanel Spacing="9">
+                    <TextBlock Text="{loc:Tr 'Core resource usage'}" Classes="ultra-section-title" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="CPU" Classes="ultra-muted" />
+                            <TextBlock x:Name="SummaryCoreCpu" Text="{Binding HostCpuText}" FontSize="20" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="{loc:Tr 'Process RAM (RSS)'}" Classes="ultra-muted" />
+                            <TextBlock x:Name="SummaryCoreMemory" Text="{Binding HostMemoryText}" FontSize="20" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
             </Border>
 
-            <!-- Game Networks Section -->
-            <Border Classes="ultra-card">
-                <StackPanel Spacing="14">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{loc:Tr 'Game networks'}" Classes="ultra-section-title" />
-                        <Button
-                            Grid.Column="1"
-                            Content="{loc:Tr 'Server groups'}"
-                            Tag="groups"
-                            Click="OnNavigateClicked"
-                            Classes="ultra-secondary" />
+            <Border x:Name="ServerRuntimeSummary" Classes="ultra-card" Padding="18,14" IsVisible="{Binding ShowServerTelemetry}">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{loc:Tr 'Server runtime status'}" Classes="ultra-section-title" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="{loc:Tr 'Manage servers'}" Tag="nodes"
+                                Click="OnNavigateClicked" Classes="ultra-secondary" />
                     </Grid>
-
-                    <ItemsControl ItemsSource="{Binding NetworkRows}" IsVisible="{Binding HasNetworks}">
+                    <Grid IsVisible="{Binding HasVisibleServerTelemetry}" ColumnDefinitions="2*,*,*,*,*" ColumnSpacing="8" Margin="0,0,0,1">
+                        <TextBlock Text="{loc:Tr 'Game servers'}" Classes="ultra-muted" />
+                        <TextBlock Grid.Column="1" Text="{loc:Tr 'Status'}" Classes="ultra-muted" />
+                        <TextBlock Grid.Column="2" Text="{loc:Tr 'Online players'}" Classes="ultra-muted" />
+                        <TextBlock Grid.Column="3" Text="TPS" Classes="ultra-muted" />
+                        <TextBlock Grid.Column="4" Text="MSPT" Classes="ultra-muted" />
+                    </Grid>
+                    <ItemsControl x:Name="SummaryServerList" ItemsSource="{Binding VisibleServerTelemetryRows}"
+                                  IsVisible="{Binding HasVisibleServerTelemetry}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:DashboardNetworkRow">
-                                <Border Classes="ultra-subcard" Margin="0,0,0,8">
-                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
-                                        <StackPanel Spacing="3">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <TextBlock Text="{Binding Id}" FontWeight="SemiBold" FontSize="14" />
-                                                <Border Background="{DynamicResource UltraSurfaceBrush}" CornerRadius="999" Padding="9,3">
-                                                    <TextBlock Text="{Binding IdentityModeLabel}" Classes="ultra-muted" FontSize="11" />
-                                                </Border>
-                                            </StackPanel>
-                                            <TextBlock Classes="ultra-muted" FontSize="12">
-                                                <Run Text="{Binding PlayersDisplay}" />
-                                                <Run Text=" · " />
-                                                <Run Text="{Binding BoundDisplay}" />
-                                            </TextBlock>
+                            <DataTemplate x:DataType="models:NodeTelemetryRow">
+                                <Border BorderBrush="{DynamicResource UltraBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                                    <Grid ColumnDefinitions="2*,*,*,*,*" ColumnSpacing="8">
+                                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding DisplayName}" />
+                                            <TextBlock Text="{Binding NetworkId}" FontSize="11" Classes="ultra-muted" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-
-                                        <TextBlock
-                                            Grid.Column="1"
-                                            Text="{Binding OnlineDisplay}"
-                                            VerticalAlignment="Center"
-                                            FontWeight="SemiBold" />
-
-                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                            <Border
-                                                Background="{DynamicResource UltraSuccessSoftBrush}"
-                                                CornerRadius="999"
-                                                Padding="11,4"
-                                                IsVisible="{Binding AllNodesOnline}">
-                                                <TextBlock
-                                                    Text="{Binding NodesDisplay}"
-                                                    Foreground="{DynamicResource UltraSuccessBrush}"
-                                                    FontSize="12"
-                                                    FontWeight="SemiBold" />
-                                            </Border>
-                                            <Border
-                                                Background="{DynamicResource UltraWarningSoftBrush}"
-                                                CornerRadius="999"
-                                                Padding="11,4"
-                                                IsVisible="{Binding ShowWarning}">
-                                                <TextBlock
-                                                    Text="{Binding NodesDisplay}"
-                                                    Foreground="{DynamicResource UltraWarningBrush}"
-                                                    FontSize="12"
-                                                    FontWeight="SemiBold" />
-                                            </Border>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                            <Ellipse Width="6" Height="6" IsVisible="{Binding Connected}"
+                                                     Fill="{DynamicResource UltraSuccessBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding StateLabel}" TextTrimming="CharacterEllipsis" MaxWidth="92" />
                                         </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding PlayersText}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding TpsText}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="4" Text="{Binding MsptText}" VerticalAlignment="Center" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-
-                    <StackPanel Spacing="10" IsVisible="{Binding NoNetworks}">
-                        <TextBlock
-                            Text="{loc:Tr 'No game networks configured yet. Add a Minecraft server node to get started.'}"
-                            Classes="ultra-muted" />
-                        <Button
-                            Content="{loc:Tr 'Add game server'}"
-                            Tag="nodes"
-                            Click="OnNavigateClicked"
-                            Classes="ultra-primary"
-                            HorizontalAlignment="Left" />
+                    <StackPanel IsVisible="{Binding NoVisibleServerTelemetry}" Spacing="6">
+                        <TextBlock Text="{loc:Tr 'No servers to show yet'}" Classes="ultra-muted" />
+                        <Button IsVisible="{Binding HasHiddenTelemetryNodes}" Content="{loc:Tr 'Show hidden servers'}"
+                                Click="OnRestoreHiddenTelemetryClicked" Classes="ultra-secondary" />
                     </StackPanel>
                 </StackPanel>
             </Border>
 
-            <!-- Live Connections & Shortcuts -->
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
-                <Border Classes="ultra-card" VerticalAlignment="Top">
-                    <StackPanel Spacing="14">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{loc:Tr 'Live servers &amp; bots'}" Classes="ultra-section-title" />
-                            <Button
-                                Grid.Column="1"
-                                Content="{loc:Tr 'Manage servers'}"
-                                Tag="nodes"
-                                Click="OnNavigateClicked"
-                                Classes="ultra-secondary" />
-                        </Grid>
-
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{loc:Tr 'Game nodes'}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Content="{loc:Tr 'Open servers'}" Tag="nodes" Click="OnNavigateClicked" Classes="ultra-chip" />
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding NodeRows}" IsVisible="{Binding HasNodes}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="models:ConnectionRow">
-                                    <Border Classes="ultra-subcard" Padding="13,10" Margin="0,0,0,8">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                            <StackPanel Spacing="2">
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding Subtitle}" Classes="ultra-muted" FontSize="12" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <Border Background="{DynamicResource UltraSuccessSoftBrush}" CornerRadius="999" Padding="10,4" IsVisible="{Binding IsOnline}">
-                                                    <TextBlock Text="{Binding State}" Foreground="{DynamicResource UltraSuccessBrush}" FontSize="11" FontWeight="SemiBold" />
-                                                </Border>
-                                                <Border Background="{DynamicResource UltraSurfaceBrush}" CornerRadius="999" Padding="10,4" IsVisible="{Binding IsOffline}">
-                                                    <TextBlock Text="{Binding State}" Classes="ultra-muted" FontSize="11" />
-                                                </Border>
-                                            </StackPanel>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Text="{loc:Tr 'No game servers configured.'}" Classes="ultra-muted" IsVisible="{Binding NoNodes}" />
-
-                        <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-                            <TextBlock Text="{loc:Tr 'Bot adapters'}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Content="{loc:Tr 'Open adapters'}" Tag="adapters" Click="OnNavigateClicked" Classes="ultra-chip" />
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding AdapterRows}" IsVisible="{Binding HasAdapters}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="models:ConnectionRow">
-                                    <Border Classes="ultra-subcard" Padding="13,10" Margin="0,0,0,8">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                            <StackPanel Spacing="2">
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding Subtitle}" Classes="ultra-muted" FontSize="12" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <Border Background="{DynamicResource UltraSuccessSoftBrush}" CornerRadius="999" Padding="10,4" IsVisible="{Binding IsOnline}">
-                                                    <TextBlock Text="{Binding State}" Foreground="{DynamicResource UltraSuccessBrush}" FontSize="11" FontWeight="SemiBold" />
-                                                </Border>
-                                                <Border Background="{DynamicResource UltraWarningSoftBrush}" CornerRadius="999" Padding="10,4" IsVisible="{Binding ShowWarning}">
-                                                    <TextBlock Text="{Binding State}" Foreground="{DynamicResource UltraWarningBrush}" FontSize="11" FontWeight="SemiBold" />
-                                                </Border>
-                                                <Border Background="{DynamicResource UltraSurfaceBrush}" CornerRadius="999" Padding="10,4" IsVisible="{Binding IsOffline}">
-                                                    <TextBlock Text="{Binding State}" Classes="ultra-muted" FontSize="11" />
-                                                </Border>
-                                            </StackPanel>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Text="{loc:Tr 'No enabled bot connections.'}" Classes="ultra-muted" IsVisible="{Binding NoAdapters}" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Daily Shortcuts -->
-                <Border Grid.Column="1" Classes="ultra-card" VerticalAlignment="Top">
+            <Expander Header="{loc:Tr 'Runtime details'}" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="12">
+                    <!-- Resource Telemetry Section (Host + Per-Server with Customizable Hide Toggles) -->
+                    <Border Classes="ultra-card">
                         <StackPanel Spacing="14">
-                            <TextBlock Text="{loc:Tr 'Daily shortcuts'}" Classes="ultra-section-title" />
-                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
-                                <Button Tag="nodes" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Game servers'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Live node status, actions and credentials'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Column="1" Tag="adapters" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Bot adapters'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'OneBot, official QQ, Discord and switches'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Row="1" Tag="routes" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Message routes'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Discovered chats, forwarding toggles and prefixes'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Row="1" Grid.Column="1" Tag="groups" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Server groups'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Blacklist isolation, policies &amp; simulator'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Row="2" Tag="bindings" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Bindings and whitelist'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Manage access for every game network'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Row="2" Grid.Column="1" Tag="players" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Players and inventory'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Sessions, play time and saved snapshots'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Row="3" Tag="commands" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Custom commands'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Command templates, role pills and variables'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Row="3" Grid.Column="1" Tag="password_reset" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Password reset'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Self-service password reset &amp; SMTP mail'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Row="4" Tag="tasks" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Tasks'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'Schedules, one-off runs and execution history'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Row="4" Grid.Column="1" Tag="rendering" Click="OnNavigateClicked" Classes="ultra-shortcut">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock Text="{loc:Tr 'Renderer settings'}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{loc:Tr 'ChromeHeadlessShell, concurrency &amp; templates'}" Classes="ultra-muted" FontSize="11" />
-                                    </StackPanel>
-                                </Button>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="{loc:Tr 'Runtime telemetry'}" Classes="ultra-section-title" />
+                                    <TextBlock
+                                        Text="{loc:Tr 'Monitor Core process load and per-server memory, CPU, TPS, and MSPT in real time.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <CheckBox
+                                        x:Name="AutoRefreshCheck"
+                                        Content="{loc:Tr 'Auto refresh (WS 2s)'}"
+                                        IsCheckedChanged="OnAutoRefreshCheckedChanged"
+                                        VerticalAlignment="Center" />
+                                    <Button
+                                        IsVisible="{Binding HasHiddenTelemetryNodes}"
+                                        Content="{loc:Tr 'Show hidden servers'}"
+                                        Click="OnRestoreHiddenTelemetryClicked"
+                                        Classes="ultra-secondary" />
+                                    <Button
+                                        Content="{loc:Tr 'Display settings'}"
+                                        Click="OnTelemetrySettingsClicked"
+                                        Classes="ultra-secondary" />
+                                </StackPanel>
                             </Grid>
+
+                            <!-- Core Host Metrics Card -->
+                            <Border IsVisible="{Binding ShowHostTelemetry}" Classes="ultra-subcard">
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                        <TextBlock Text="{loc:Tr 'Core host process'}" FontWeight="SemiBold" FontSize="13" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                                            <TextBlock Text="{Binding HostPlatformText}" Classes="ultra-muted" FontSize="12" />
+                                            <TextBlock Text="·" Classes="ultra-muted" FontSize="12" />
+                                            <TextBlock Text="{Binding HostDatabaseText}" Classes="ultra-muted" FontSize="12" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Grid IsVisible="{Binding HasHostMetrics}" ColumnDefinitions="*,*" ColumnSpacing="12">
+                                        <Border Background="{DynamicResource UltraSurfaceBrush}" BorderBrush="{DynamicResource UltraGlassBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="13,10">
+                                            <StackPanel Spacing="3">
+                                                <TextBlock Text="{loc:Tr 'Go heap / sys'}" Classes="ultra-eyebrow" />
+                                                <TextBlock Text="{Binding HostHeapText}" FontSize="16" FontWeight="Bold" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Grid.Column="1" Background="{DynamicResource UltraSurfaceBrush}" BorderBrush="{DynamicResource UltraGlassBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="13,10">
+                                            <StackPanel Spacing="3">
+                                                <TextBlock Text="{loc:Tr 'Goroutines'}" Classes="ultra-eyebrow" />
+                                                <TextBlock Text="{Binding HostGoroutinesText}" FontSize="16" FontWeight="Bold" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+
+                                    <TextBlock
+                                        IsVisible="{Binding !HasHostMetrics}"
+                                        Text="{loc:Tr 'Connect to Core to inspect host resource telemetry.'}"
+                                        Classes="ultra-muted"
+                                        FontSize="12" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Per-Server Node Telemetry Cards -->
+                            <StackPanel IsVisible="{Binding ShowServerTelemetry}" Spacing="10">
+                                <TextBlock Text="{loc:Tr 'Server resource telemetry'}" FontWeight="SemiBold" FontSize="13" />
+
+                                <ItemsControl
+                                    ItemsSource="{Binding VisibleServerTelemetryRows}"
+                                    IsVisible="{Binding HasVisibleServerTelemetry}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:NodeTelemetryRow">
+                                            <Border Classes="ultra-subcard" Margin="0,0,0,8">
+                                                <StackPanel Spacing="10">
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="14" />
+                                                            <Border Background="{DynamicResource UltraSurfaceBrush}" CornerRadius="999" Padding="9,3">
+                                                                <TextBlock Text="{Binding NetworkId}" Classes="ultra-muted" FontSize="11" />
+                                                            </Border>
+                                                            <TextBlock Text="{Binding Platform}" Classes="ultra-muted" FontSize="11" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                                            <Border
+                                                                Background="{DynamicResource UltraSuccessSoftBrush}"
+                                                                CornerRadius="999"
+                                                                Padding="10,4"
+                                                                IsVisible="{Binding Connected}">
+                                                                <TextBlock
+                                                                    Text="{Binding StateLabel}"
+                                                                    Foreground="{DynamicResource UltraSuccessBrush}"
+                                                                    FontSize="11"
+                                                                    FontWeight="SemiBold" />
+                                                            </Border>
+                                                            <Border
+                                                                Background="{DynamicResource UltraSurfaceBrush}"
+                                                                CornerRadius="999"
+                                                                Padding="10,4"
+                                                                IsVisible="{Binding IsOffline}">
+                                                                <TextBlock Text="{Binding StateLabel}" Classes="ultra-muted" FontSize="11" />
+                                                            </Border>
+                                                            <Button
+                                                                Content="{loc:Tr 'Hide'}"
+                                                                Tag="{Binding Id}"
+                                                                ToolTip.Tip="{Binding HideTooltip}"
+                                                                Click="OnHideNodeTelemetryClicked"
+                                                                Classes="ultra-secondary"
+                                                                Padding="11,4"
+                                                                MinHeight="26"
+                                                                FontSize="11" />
+                                                        </StackPanel>
+                                                    </Grid>
+
+                                                    <Grid ColumnDefinitions="*,2*,2*,*" ColumnSpacing="14">
+                                                        <StackPanel Spacing="3">
+                                                            <TextBlock Text="{loc:Tr 'Players'}" Classes="ultra-eyebrow" />
+                                                            <TextBlock Text="{Binding PlayersText}" FontWeight="SemiBold" FontSize="13" />
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1" Spacing="5">
+                                                            <TextBlock Text="{loc:Tr 'Server memory'}" Classes="ultra-eyebrow" />
+                                                            <TextBlock Text="{Binding MemoryText}" FontWeight="SemiBold" FontSize="12" />
+                                                            <ProgressBar
+                                                                IsVisible="{Binding HasMemoryBar}"
+                                                                Minimum="0"
+                                                                Maximum="100"
+                                                                Value="{Binding MemoryPercent}"
+                                                                Foreground="{DynamicResource UltraRingCyanBrush}"
+                                                                Height="6" />
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="2" Spacing="5">
+                                                            <TextBlock Text="{loc:Tr 'Server CPU'}" Classes="ultra-eyebrow" />
+                                                            <TextBlock Text="{Binding CpuText}" FontWeight="SemiBold" FontSize="12" />
+                                                            <ProgressBar
+                                                                IsVisible="{Binding HasCpuBar}"
+                                                                Minimum="0"
+                                                                Maximum="100"
+                                                                Value="{Binding CpuPercentValue}"
+                                                                Foreground="{DynamicResource UltraRingEmeraldBrush}"
+                                                                Height="6" />
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="3" Spacing="3">
+                                                            <TextBlock Text="TPS / MSPT" Classes="ultra-eyebrow" />
+                                                            <TextBlock FontWeight="SemiBold" FontSize="12">
+                                                                <Run Text="{Binding TpsText}" />
+                                                                <Run Text=" · " />
+                                                                <Run Text="{Binding MsptText}" />
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <Border IsVisible="{Binding NoVisibleServerTelemetry}" Classes="ultra-subcard">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                        <TextBlock
+                                            Text="{loc:Tr 'No visible servers in telemetry panel (either none connected or hidden by display settings).'}"
+                                            Classes="ultra-muted"
+                                            VerticalAlignment="Center" />
+                                        <Button
+                                            Grid.Column="1"
+                                            IsVisible="{Binding HasHiddenTelemetryNodes}"
+                                            Content="{loc:Tr 'Show hidden servers'}"
+                                            Click="OnRestoreHiddenTelemetryClicked"
+                                            Classes="ultra-secondary" />
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
 
-            </Grid>
+                    <!-- Game Networks Section -->
+                    <Border Classes="ultra-card">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{loc:Tr 'Game networks'}" Classes="ultra-section-title" />
+                                <Button
+                                    Grid.Column="1"
+                                    Content="{loc:Tr 'Server groups'}"
+                                    Tag="groups"
+                                    Click="OnNavigateClicked"
+                                    Classes="ultra-secondary" />
+                            </Grid>
+
+                            <ItemsControl ItemsSource="{Binding NetworkRows}" IsVisible="{Binding HasNetworks}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:DashboardNetworkRow">
+                                        <Border Classes="ultra-subcard" Margin="0,0,0,8">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+                                                <StackPanel Spacing="3">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <TextBlock Text="{Binding Id}" FontWeight="SemiBold" FontSize="14" />
+                                                        <Border Background="{DynamicResource UltraSurfaceBrush}" CornerRadius="999" Padding="9,3">
+                                                            <TextBlock Text="{Binding IdentityModeLabel}" Classes="ultra-muted" FontSize="11" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Classes="ultra-muted" FontSize="12">
+                                                        <Run Text="{Binding PlayersDisplay}" />
+                                                        <Run Text=" · " />
+                                                        <Run Text="{Binding BoundDisplay}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    Text="{Binding OnlineDisplay}"
+                                                    VerticalAlignment="Center"
+                                                    FontWeight="SemiBold" />
+
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                    <Border
+                                                        Background="{DynamicResource UltraSuccessSoftBrush}"
+                                                        CornerRadius="999"
+                                                        Padding="11,4"
+                                                        IsVisible="{Binding AllNodesOnline}">
+                                                        <TextBlock
+                                                            Text="{Binding NodesDisplay}"
+                                                            Foreground="{DynamicResource UltraSuccessBrush}"
+                                                            FontSize="12"
+                                                            FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <Border
+                                                        Background="{DynamicResource UltraWarningSoftBrush}"
+                                                        CornerRadius="999"
+                                                        Padding="11,4"
+                                                        IsVisible="{Binding ShowWarning}">
+                                                        <TextBlock
+                                                            Text="{Binding NodesDisplay}"
+                                                            Foreground="{DynamicResource UltraWarningBrush}"
+                                                            FontSize="12"
+                                                            FontWeight="SemiBold" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <StackPanel Spacing="10" IsVisible="{Binding NoNetworks}">
+                                <TextBlock
+                                    Text="{loc:Tr 'No game networks configured yet. Add a Minecraft server node to get started.'}"
+                                    Classes="ultra-muted" />
+                                <Button
+                                    Content="{loc:Tr 'Add game server'}"
+                                    Tag="nodes"
+                                    Click="OnNavigateClicked"
+                                    Classes="ultra-primary"
+                                    HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                <!-- Live Connections -->
+                    <Border Classes="ultra-card" VerticalAlignment="Top">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{loc:Tr 'Live servers &amp; bots'}" Classes="ultra-section-title" />
+                                <Button
+                                    Grid.Column="1"
+                                    Content="{loc:Tr 'Manage servers'}"
+                                    Tag="nodes"
+                                    Click="OnNavigateClicked"
+                                    Classes="ultra-secondary" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{loc:Tr 'Game nodes'}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Content="{loc:Tr 'Open servers'}" Tag="nodes" Click="OnNavigateClicked" Classes="ultra-chip" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding NodeRows}" IsVisible="{Binding HasNodes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ConnectionRow">
+                                        <Border Classes="ultra-subcard" Padding="13,10" Margin="0,0,0,8">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Subtitle}" Classes="ultra-muted" FontSize="12" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <Border Background="{DynamicResource UltraSuccessSoftBrush}" CornerRadius="999" Padding="10,4" IsVisible="{Binding IsOnline}">
+                                                        <TextBlock Text="{Binding State}" Foreground="{DynamicResource UltraSuccessBrush}" FontSize="11" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <Border Background="{DynamicResource UltraSurfaceBrush}" CornerRadius="999" Padding="10,4" IsVisible="{Binding IsOffline}">
+                                                        <TextBlock Text="{Binding State}" Classes="ultra-muted" FontSize="11" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{loc:Tr 'No game servers configured.'}" Classes="ultra-muted" IsVisible="{Binding NoNodes}" />
+
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                                <TextBlock Text="{loc:Tr 'Bot adapters'}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Content="{loc:Tr 'Open adapters'}" Tag="adapters" Click="OnNavigateClicked" Classes="ultra-chip" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding AdapterRows}" IsVisible="{Binding HasAdapters}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ConnectionRow">
+                                        <Border Classes="ultra-subcard" Padding="13,10" Margin="0,0,0,8">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Subtitle}" Classes="ultra-muted" FontSize="12" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <Border Background="{DynamicResource UltraSuccessSoftBrush}" CornerRadius="999" Padding="10,4" IsVisible="{Binding IsOnline}">
+                                                        <TextBlock Text="{Binding State}" Foreground="{DynamicResource UltraSuccessBrush}" FontSize="11" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <Border Background="{DynamicResource UltraWarningSoftBrush}" CornerRadius="999" Padding="10,4" IsVisible="{Binding ShowWarning}">
+                                                        <TextBlock Text="{Binding State}" Foreground="{DynamicResource UltraWarningBrush}" FontSize="11" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <Border Background="{DynamicResource UltraSurfaceBrush}" CornerRadius="999" Padding="10,4" IsVisible="{Binding IsOffline}">
+                                                        <TextBlock Text="{Binding State}" Classes="ultra-muted" FontSize="11" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{loc:Tr 'No enabled bot connections.'}" Classes="ultra-muted" IsVisible="{Binding NoAdapters}" />
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

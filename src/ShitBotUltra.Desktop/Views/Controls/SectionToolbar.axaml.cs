@@ -92,13 +92,15 @@ public sealed partial class SectionToolbar : UserControl
         else if (vm.RestartRequired)
             hint = I18n.Text("HTTP listener or database engine changed. Restart Core to switch connection.");
         else if (vm.IsLiveHttpMode)
-            hint = I18n.Text("Changes are cached in memory, persisted to the database, and active immediately.");
+            hint = string.Empty;
         else
             hint = I18n.Text("Core is not connected. Changes write to local config.yaml for next startup.");
 
         StatusText.Text = hint;
         ToolTip.SetTip(StatusText, hint);
         BusyBar.IsVisible = vm.IsBusy;
+        DiscardButton.IsVisible = vm.IsDirty;
+        MoreActionsButton.IsEnabled = !vm.IsBusy;
         DiscardButton.IsEnabled = !vm.IsBusy && vm.IsDirty;
         ReloadButton.IsEnabled = !vm.IsBusy;
         JsonButton.IsEnabled = !vm.IsBusy && vm.HasDocument;
@@ -115,6 +117,7 @@ public sealed partial class SectionToolbar : UserControl
 
     private async void OnReload(object? sender, RoutedEventArgs e)
     {
+        MoreActionsButton.Flyout?.Hide();
         if (ResolveViewModel() is not { } vm) return;
         if (vm.IsDirty && !await ModalDialog.ShowConfirmAsync(
             ModalDialog.RequireOwner(),
@@ -130,6 +133,7 @@ public sealed partial class SectionToolbar : UserControl
 
     private async void OnOpenJson(object? sender, RoutedEventArgs e)
     {
+        MoreActionsButton.Flyout?.Hide();
         if (ResolveViewModel() is not { } vm) return;
         await AdvancedJsonDialog.ShowAsync(ModalDialog.RequireOwner(), vm);
     }

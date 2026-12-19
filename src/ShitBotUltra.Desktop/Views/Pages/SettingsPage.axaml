@@ -15,6 +15,56 @@
                 Classes="ultra-muted" />
 
             <!-- Core Service & WebUI (Simplified Controls) -->
+            <!-- Frosted Glass & Blur Intensity Card -->
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="16">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="{loc:Tr 'Glass &amp; Blur'}" Classes="ultra-section-title" />
+                        <TextBlock
+                            Text="{loc:Tr 'Adjust the blur and tint of the app backdrop. Changes preview live.'}"
+                            Classes="ultra-muted" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
+                        <Border Classes="ultra-subcard">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{loc:Tr 'Blur radius'}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding GlassBlurRadiusText}" Classes="ultra-mono" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                </Grid>
+                                <Slider
+                                    Minimum="0"
+                                    Maximum="40"
+                                    TickFrequency="1"
+                                    IsSnapToTickEnabled="True"
+                                    Value="{Binding GlassBlurRadius, Mode=TwoWay}" />
+                                <TextBlock Text="{loc:Tr '0 turns glass off. Windows controls the blur outside the app.'}" Classes="ultra-muted" FontSize="11" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="1" Classes="ultra-subcard">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{loc:Tr 'Glass surface opacity'}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding GlassSurfaceOpacityText}" Classes="ultra-mono" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                </Grid>
+                                <Slider
+                                    Minimum="0.45"
+                                    Maximum="0.95"
+                                    TickFrequency="0.01"
+                                    Value="{Binding GlassSurfaceOpacity, Mode=TwoWay}" />
+                                <TextBlock Text="{loc:Tr 'Controls the opacity of the sidebar and cards when glass is on.'}" Classes="ultra-muted" FontSize="11" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{loc:Tr 'Save preferences'}" Command="{Binding SaveCommand}" Classes="ultra-primary" />
+                        <Button Content="{loc:Tr 'Reset glass defaults'}" Command="{Binding ResetGlassDefaultsCommand}" Classes="ultra-secondary" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <Border Classes="ultra-card">
                 <StackPanel Spacing="12">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -164,56 +214,6 @@
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="{loc:Tr 'Save preferences'}" Command="{Binding SaveCommand}" Classes="ultra-primary" />
                         <Button Content="{loc:Tr 'Discard changes and reload'}" Click="OnReloadDiscardClicked" Classes="ultra-secondary" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-
-            <!-- Frosted Glass & Blur Intensity Card -->
-            <Border Classes="ultra-card">
-                <StackPanel Spacing="16">
-                    <StackPanel Spacing="3">
-                        <TextBlock Text="{loc:Tr 'Glass &amp; Blur'}" Classes="ultra-section-title" />
-                        <TextBlock
-                            Text="{loc:Tr 'Adjust frosted glass blur radius and surface opacity with immediate live preview. Falls back cleanly on older Windows software rendering.'}"
-                            Classes="ultra-muted" />
-                    </StackPanel>
-
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
-                        <Border Classes="ultra-subcard">
-                            <StackPanel Spacing="8">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Text="{loc:Tr 'Blur radius'}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="{Binding GlassBlurRadiusText}" Classes="ultra-mono" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                                </Grid>
-                                <Slider
-                                    Minimum="0"
-                                    Maximum="40"
-                                    TickFrequency="1"
-                                    IsSnapToTickEnabled="True"
-                                    Value="{Binding GlassBlurRadius, Mode=TwoWay}" />
-                                <TextBlock Text="{loc:Tr 'Controls ambient luminous orb diffusion (0 to 40 px).'}" Classes="ultra-muted" FontSize="11" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Grid.Column="1" Classes="ultra-subcard">
-                            <StackPanel Spacing="8">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Text="{loc:Tr 'Glass surface opacity'}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="{Binding GlassSurfaceOpacityText}" Classes="ultra-mono" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                                </Grid>
-                                <Slider
-                                    Minimum="0.45"
-                                    Maximum="0.95"
-                                    TickFrequency="0.01"
-                                    Value="{Binding GlassSurfaceOpacity, Mode=TwoWay}" />
-                                <TextBlock Text="{loc:Tr 'Controls translucent card and sidebar frost density (45% to 95%).'}" Classes="ultra-muted" FontSize="11" />
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="{loc:Tr 'Save preferences'}" Command="{Binding SaveCommand}" Classes="ultra-primary" />
-                        <Button Content="{loc:Tr 'Reset glass defaults'}" Command="{Binding ResetGlassDefaultsCommand}" Classes="ultra-secondary" />
                     </StackPanel>
                 </StackPanel>
             </Border>

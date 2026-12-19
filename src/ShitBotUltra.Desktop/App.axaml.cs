@@ -38,22 +38,17 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    public void ApplyGlassAppearance(double blurRadius, double surfaceOpacity, bool acrylicBackingActive = false)
+    public void ApplyGlassAppearance(double surfaceOpacity, bool glassEnabled, bool acrylicBackingActive)
     {
         var opacity = double.IsFinite(surfaceOpacity)
             ? Math.Clamp(surfaceOpacity, DesktopSettings.MinGlassSurfaceOpacity, DesktopSettings.MaxGlassSurfaceOpacity)
             : DesktopSettings.DefaultGlassSurfaceOpacity;
-        var blur = double.IsFinite(blurRadius)
-            ? Math.Clamp(blurRadius, DesktopSettings.MinGlassBlurRadius, DesktopSettings.MaxGlassBlurRadius)
-            : DesktopSettings.DefaultGlassBlurRadius;
-        _ = blur;
-
         foreach (var pair in Resources.ThemeDictionaries)
         {
             if (pair.Value is not ResourceDictionary dict) continue;
             var isDark = Equals(pair.Key, ThemeVariant.Dark)
                 || string.Equals(pair.Key?.ToString(), "Dark", StringComparison.OrdinalIgnoreCase);
-            UpdateThemeGlassBrushes(dict, isDark, opacity, acrylicBackingActive);
+            UpdateThemeGlassBrushes(dict, isDark, opacity, glassEnabled, acrylicBackingActive);
         }
     }
 
@@ -61,47 +56,48 @@ public partial class App : Application
         ResourceDictionary dict,
         bool isDark,
         double opacity,
+        bool glassEnabled,
         bool acrylicBackingActive)
     {
-        var surfaceTopAlpha = ToAlpha(opacity);
-        var surfaceBottomAlpha = ToAlpha(Math.Max(0.40, opacity - 0.04));
-        var raisedAlpha = ToAlpha(Math.Max(0.38, opacity - 0.08));
-        var controlAlpha = ToAlpha(Math.Min(0.97, opacity + 0.08));
-        var sidebarTopAlpha = ToAlpha(Math.Max(0.42, opacity - 0.02));
-        var sidebarBottomAlpha = ToAlpha(Math.Max(0.40, opacity - 0.06));
-        var bgAlpha = acrylicBackingActive
+        var surfaceTopAlpha = glassEnabled ? ToAlpha(opacity) : byte.MaxValue;
+        var surfaceBottomAlpha = glassEnabled ? ToAlpha(Math.Max(0.40, opacity - 0.04)) : byte.MaxValue;
+        var raisedAlpha = glassEnabled ? ToAlpha(Math.Max(0.38, opacity - 0.08)) : byte.MaxValue;
+        var controlAlpha = glassEnabled ? ToAlpha(Math.Min(0.97, opacity + 0.08)) : byte.MaxValue;
+        var sidebarTopAlpha = glassEnabled ? ToAlpha(Math.Max(0.42, opacity - 0.02)) : byte.MaxValue;
+        var sidebarBottomAlpha = glassEnabled ? ToAlpha(Math.Max(0.40, opacity - 0.06)) : byte.MaxValue;
+        var bgAlpha = glassEnabled && acrylicBackingActive
             ? ToAlpha(Math.Clamp(opacity + (isDark ? 0.08 : 0.05), 0.56, 0.93))
             : (byte)255;
 
         if (!isDark)
         {
             SetGradientAlphas(dict, "UltraBackgroundBrush",
-                Color.FromArgb(bgAlpha, 236, 242, 252),
-                Color.FromArgb(bgAlpha, 245, 248, 253),
-                Color.FromArgb(bgAlpha, 234, 243, 248));
+                Color.FromArgb(bgAlpha, 239, 239, 242),
+                Color.FromArgb(bgAlpha, 248, 248, 249),
+                Color.FromArgb(bgAlpha, 234, 235, 238));
             SetGradientAlphas(dict, "UltraSurfaceBrush",
                 Color.FromArgb(surfaceTopAlpha, 255, 255, 255),
-                Color.FromArgb(surfaceBottomAlpha, 246, 252, 255));
-            SetSolidColor(dict, "UltraRaisedBrush", Color.FromArgb(raisedAlpha, 243, 250, 255));
+                Color.FromArgb(surfaceBottomAlpha, 244, 245, 247));
+            SetSolidColor(dict, "UltraRaisedBrush", Color.FromArgb(raisedAlpha, 244, 245, 247));
             SetSolidColor(dict, "UltraGlassControlBrush", Color.FromArgb(controlAlpha, 255, 255, 255));
             SetGradientAlphas(dict, "UltraSidebarBrush",
                 Color.FromArgb(sidebarTopAlpha, 255, 255, 255),
-                Color.FromArgb(sidebarBottomAlpha, 244, 248, 254));
+                Color.FromArgb(sidebarBottomAlpha, 240, 241, 243));
         }
         else
         {
             SetGradientAlphas(dict, "UltraBackgroundBrush",
-                Color.FromArgb(bgAlpha, 9, 13, 22),
-                Color.FromArgb(bgAlpha, 15, 23, 41),
-                Color.FromArgb(bgAlpha, 11, 19, 34));
+                Color.FromArgb(bgAlpha, 23, 24, 26),
+                Color.FromArgb(bgAlpha, 28, 29, 32),
+                Color.FromArgb(bgAlpha, 27, 28, 30));
             SetGradientAlphas(dict, "UltraSurfaceBrush",
-                Color.FromArgb(surfaceTopAlpha, 23, 32, 53),
-                Color.FromArgb(surfaceBottomAlpha, 17, 24, 42));
-            SetSolidColor(dict, "UltraRaisedBrush", Color.FromArgb(raisedAlpha, 31, 43, 68));
-            SetSolidColor(dict, "UltraGlassControlBrush", Color.FromArgb(controlAlpha, 36, 49, 77));
+                Color.FromArgb(surfaceTopAlpha, 35, 36, 39),
+                Color.FromArgb(surfaceBottomAlpha, 30, 31, 34));
+            SetSolidColor(dict, "UltraRaisedBrush", Color.FromArgb(raisedAlpha, 43, 44, 48));
+            SetSolidColor(dict, "UltraGlassControlBrush", Color.FromArgb(controlAlpha, 50, 51, 54));
             SetGradientAlphas(dict, "UltraSidebarBrush",
-                Color.FromArgb(sidebarTopAlpha, 23, 32, 53),
-                Color.FromArgb(sidebarBottomAlpha, 16, 23, 40));
+                Color.FromArgb(sidebarTopAlpha, 35, 36, 39),
+                Color.FromArgb(sidebarBottomAlpha, 29, 30, 33));
         }
     }
 

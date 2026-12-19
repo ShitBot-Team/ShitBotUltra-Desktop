@@ -10,7 +10,7 @@
     Height="880"
     MinWidth="940"
     MinHeight="640"
-    TransparencyLevelHint="AcrylicBlur,Blur,Transparent"
+    TransparencyLevelHint="AcrylicBlur,Blur,None"
     Background="{DynamicResource UltraBackgroundBrush}">
 
     <Window.Styles>
@@ -19,8 +19,8 @@
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="{DynamicResource UltraForegroundBrush}" />
-            <Setter Property="CornerRadius" Value="11" />
-            <Setter Property="Padding" Value="11,6" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="10,5" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="FontSize" Value="13" />
@@ -50,45 +50,23 @@
     </Window.Styles>
 
     <Grid>
-        <!-- Layered Ambient Luminous Backdrop for Crystal Glass Depth -->
-        <Grid x:Name="AmbientOrbsLayer" IsHitTestVisible="False">
-            <Grid.Effect>
-                <BlurEffect Radius="18" />
-            </Grid.Effect>
-            <Ellipse
-                Width="620"
-                Height="620"
-                Margin="-120,-180,0,0"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
-                Fill="{DynamicResource UltraOrbBlueBrush}" />
-            <Ellipse
-                Width="540"
-                Height="540"
-                Margin="0,-80,-100,0"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                Fill="{DynamicResource UltraOrbVioletBrush}" />
-            <Ellipse
-                Width="580"
-                Height="580"
-                Margin="140,0,0,-220"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Bottom"
-                Fill="{DynamicResource UltraOrbMintBrush}" />
+        <Grid x:Name="BackdropLayer" IsHitTestVisible="False" ClipToBounds="False">
+            <Ellipse Width="760" Height="380" Margin="0,-150,-200,0"
+                     HorizontalAlignment="Right" VerticalAlignment="Top"
+                     Fill="{DynamicResource UltraBackdropCoolBrush}" />
+            <Ellipse Width="630" Height="410" Margin="-170,0,0,-200"
+                     HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                     Fill="{DynamicResource UltraBackdropWarmBrush}" />
         </Grid>
 
         <Grid x:Name="ShellRoot" ColumnDefinitions="Auto,*">
-            <!-- Floating Frosted Glass Navigation Rail -->
+            <!-- Primary navigation -->
             <Border
                 x:Name="NavSidebar"
-                Width="250"
-                Margin="14,14,0,14"
-                CornerRadius="24"
+                Width="224"
                 Background="{DynamicResource UltraSidebarBrush}"
                 BorderBrush="{DynamicResource UltraGlassBorderBrush}"
-                BorderThickness="1"
-                BoxShadow="{DynamicResource UltraCardShadow}">
+                BorderThickness="0,0,1,0">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <!-- Brand Header -->
                     <Border
@@ -111,15 +89,11 @@
                             </Border>
                             <StackPanel x:Name="BrandTextPanel" Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="ShitBotUltra" FontSize="15" FontWeight="Bold" />
-                                <TextBlock
-                                    Text="{loc:Tr 'Minecraft &amp; Bot Console'}"
-                                    Classes="ultra-eyebrow"
-                                    FontSize="10" />
                             </StackPanel>
                         </Grid>
                     </Border>
 
-                    <!-- Collapsible EasyBot-Aligned Accordion Domain Navigation -->
+                    <!-- Original section groups -->
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="PrimaryNavStack" Margin="8,6" Spacing="2">
                             <!-- Group 1: Workspace -->
@@ -344,19 +318,11 @@
 
             <!-- Main Workspace -->
             <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
-                <!-- Floating Frosted Glass Header Pill -->
-                <Border
-                    Margin="18,14,22,2"
-                    Padding="22,13"
-                    CornerRadius="20"
-                    Background="{DynamicResource UltraSurfaceBrush}"
-                    BorderBrush="{DynamicResource UltraGlassBorderBrush}"
-                    BorderThickness="1"
-                    BoxShadow="{DynamicResource UltraCardShadow}">
+                <Border Padding="24,15,24,8">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel Spacing="2" VerticalAlignment="Center">
                             <TextBlock x:Name="PageGroupText" Classes="ultra-eyebrow" />
-                            <TextBlock x:Name="PageTitleText" FontSize="22" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="PageTitleText" FontSize="25" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
@@ -375,7 +341,7 @@
                                     FontWeight="SemiBold" />
                             </Border>
 
-                            <!-- Clickable Live Status & Activity Center Pill (Flyout popover like EasyBot) -->
+                            <!-- Core connection and activity -->
                             <Button
                                 x:Name="ConnectionBadgeButton"
                                 Classes="ultra-secondary"
