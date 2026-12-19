@@ -22,6 +22,8 @@ public partial class ActionsViewModel : ManagementViewModel
     [ObservableProperty] private string playerName = "";
     [ObservableProperty] private string playerUuid = "";
     [ObservableProperty] private string reason = "Administrator action";
+    [ObservableProperty] private string permissionNode = "";
+    [ObservableProperty] private string placeholderText = "";
     [ObservableProperty] private string parameters = "{}";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasResult))] [NotifyPropertyChangedFor(nameof(NoResult))] private string result = "";
     [ObservableProperty] private string resultSummary = "";
@@ -32,11 +34,15 @@ public partial class ActionsViewModel : ManagementViewModel
     public bool IsDirty => DisplayFormatters.NormalizeLineEndings(Text).Length != 0
         || PlayerName.Length != 0
         || PlayerUuid.Length != 0
+        || PermissionNode.Length != 0
+        || PlaceholderText.Length != 0
         || DisplayFormatters.NormalizeLineEndings(Parameters) != "{}";
     public bool UsesText => SelectedAction?.Id is "chat.send" or "command.execute";
-    public bool UsesPlayer => SelectedAction?.Id is "player.kick" or "inventory.read";
+    public bool UsesPlayer => SelectedAction?.Id is "player.kick" or "inventory.read" or "permission.check" or "placeholder.resolve";
     public bool UsesReason => SelectedAction?.Id == "player.kick";
-    public bool UsesParameters => SelectedAction?.Id is "permission.check" or "placeholder.resolve";
+    public bool UsesPermission => SelectedAction?.Id == "permission.check";
+    public bool UsesPlaceholder => SelectedAction?.Id == "placeholder.resolve";
+    public bool UsesParameters => false;
     public bool HasResult => !string.IsNullOrEmpty(Result);
     public bool NoResult => string.IsNullOrEmpty(Result);
     public ActionsViewModel(CoreApiClient api) : base(api) { }
@@ -59,7 +65,12 @@ public partial class ActionsViewModel : ManagementViewModel
     {
         Result = "";
         ResultSummary = "";
-        OnPropertyChanged(nameof(UsesText)); OnPropertyChanged(nameof(UsesPlayer)); OnPropertyChanged(nameof(UsesReason)); OnPropertyChanged(nameof(UsesParameters));
+        OnPropertyChanged(nameof(UsesText));
+        OnPropertyChanged(nameof(UsesPlayer));
+        OnPropertyChanged(nameof(UsesReason));
+        OnPropertyChanged(nameof(UsesPermission));
+        OnPropertyChanged(nameof(UsesPlaceholder));
+        OnPropertyChanged(nameof(UsesParameters));
     }
     private async Task LoadOnlinePlayersForNodeAsync(ActionNode node)
     {
@@ -120,15 +131,32 @@ public partial class ActionsViewModel : ManagementViewModel
                     ? JsonSerializer.SerializeToElement(new ActionTextPayload(cleanText, "desktop:" + Guid.NewGuid().ToString("N")), CoreJsonContext.Default.ActionTextPayload)
                     : JsonSerializer.SerializeToElement(new ActionCommandPayload(cleanText, "admin:desktop"), CoreJsonContext.Default.ActionCommandPayload);
             }
-            else if (action.Id is "player.kick" or "inventory.read")
+            else if (action.Id is "player.kick" or "inventory.read" or "permission.check" or "placeholder.resolve")
             {
                 if (PlayerName.Length == 0 || PlayerName.Trim() != PlayerName) throw new InvalidDataException("Enter the exact player name without leading or trailing spaces.");
                 if ((PlayerUuid.Length != 0 && !Guid.TryParse(PlayerUuid, out _)) || (node.IdentityMode != "offline" && PlayerUuid.Length == 0))
                     throw new InvalidDataException("Online and forwarded identities require a valid player UUID.");
                 var player = new ActionPlayerRef(PlayerName, PlayerUuid, node.IdentityMode);
-                payload = action.Id == "player.kick"
-                    ? JsonSerializer.SerializeToElement(new ActionKickPayload(player, Reason), CoreJsonContext.Default.ActionKickPayload)
-                    : JsonSerializer.SerializeToElement(new ActionPlayerPayload(player), CoreJsonContext.Default.ActionPlayerPayload);
+                if (action.Id == "player.kick")
+                {
+                    payload = JsonSerializer.SerializeToElement(new ActionKickPayload(player, Reason), CoreJsonContext.Default.ActionKickPayload);
+                }
+                else if (action.Id == "inventory.read")
+                {
+                    payload = JsonSerializer.SerializeToElement(new ActionPlayerPayload(player), CoreJsonContext.Default.ActionPlayerPayload);
+                }
+                else if (action.Id == "permission.check")
+                {
+                    var nodePerm = PermissionNode.Trim();
+                    if (string.IsNullOrEmpty(nodePerm)) throw new InvalidDataException("Enter a permission node to check.");
+                    payload = JsonSerializer.SerializeToElement(new ActionPermissionCheckPayload(player, nodePerm), CoreJsonContext.Default.ActionPermissionCheckPayload);
+                }
+                else
+                {
+                    var expr = PlaceholderText.Trim();
+                    if (string.IsNullOrEmpty(expr)) throw new InvalidDataException("Enter placeholder text to resolve.");
+                    payload = JsonSerializer.SerializeToElement(new ActionPlaceholderResolvePayload(player, PlaceholderText), CoreJsonContext.Default.ActionPlaceholderResolvePayload);
+                }
             }
             else payload = action.Id == "tps.read"
                 ? JsonSerializer.SerializeToElement(new EmptyObjectRequest(), CoreJsonContext.Default.EmptyObjectRequest)
@@ -174,6 +202,20 @@ public partial class ActionsViewModel : ManagementViewModel
                 else if (data.TryGetProperty("slots", out var slots) && slots.ValueKind == JsonValueKind.Array) count = slots.GetArrayLength();
             }
             return zh ? $"已采集实时背包快照（{count} 个槽位记录）。" : $"Captured live inventory snapshot ({count} slot entries).";
+        }
+        if (actionId == "permission.check" && payload.ValueKind == JsonValueKind.Object)
+        {
+            var perm = payload.TryGetProperty("permission", out var pProp) && pProp.ValueKind == JsonValueKind.String ? pProp.GetString() ?? "" : "";
+            var allowed = payload.TryGetProperty("allowed", out var aProp) && aProp.ValueKind == JsonValueKind.True;
+            var source = payload.TryGetProperty("source", out var sProp) && sProp.ValueKind == JsonValueKind.String ? sProp.GetString() ?? "" : "";
+            var decision = zh ? (allowed ? "允许" : "拒绝") : (allowed ? "Allowed" : "Denied");
+            var srcPart = string.IsNullOrWhiteSpace(source) ? "" : (zh ? $" · 来源：{source}" : $" · Source: {source}");
+            return zh ? $"权限 {perm}：{decision}{srcPart}" : $"Permission {perm}: {decision}{srcPart}";
+        }
+        if (actionId == "placeholder.resolve" && payload.ValueKind == JsonValueKind.Object)
+        {
+            var resolved = payload.TryGetProperty("result", out var rProp) && rProp.ValueKind == JsonValueKind.String ? rProp.GetString() ?? "" : "";
+            return zh ? $"解析结果：{resolved}" : $"Resolved: {resolved}";
         }
         return zh ? "游戏节点已完成该动作并返回响应。" : "The game node completed the action.";
     }

@@ -960,6 +960,8 @@ public sealed record ActionTextPayload([property: JsonPropertyName("text")] stri
 public sealed record ActionCommandPayload([property: JsonPropertyName("command")] string Command, [property: JsonPropertyName("actor_id")] string ActorId);
 public sealed record ActionKickPayload([property: JsonPropertyName("player")] ActionPlayerRef Player, [property: JsonPropertyName("reason")] string Reason);
 public sealed record ActionPlayerPayload([property: JsonPropertyName("player")] ActionPlayerRef Player);
+public sealed record ActionPermissionCheckPayload([property: JsonPropertyName("player")] ActionPlayerRef Player, [property: JsonPropertyName("permission")] string Permission);
+public sealed record ActionPlaceholderResolvePayload([property: JsonPropertyName("player")] ActionPlayerRef Player, [property: JsonPropertyName("text")] string Text);
 public sealed record BindingOwnerRef([property: JsonPropertyName("platform")] string Platform, [property: JsonPropertyName("scope")] string Scope, [property: JsonPropertyName("id")] string Id);
 public sealed record AddBindingRequest(
     [property: JsonPropertyName("network_id")] string NetworkId,

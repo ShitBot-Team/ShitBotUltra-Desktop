@@ -61,6 +61,8 @@ namespace shitbotteam.ultra.desktop.Models;
 [JsonSerializable(typeof(ActionCommandPayload))]
 [JsonSerializable(typeof(ActionKickPayload))]
 [JsonSerializable(typeof(ActionPlayerPayload))]
+[JsonSerializable(typeof(ActionPermissionCheckPayload))]
+[JsonSerializable(typeof(ActionPlaceholderResolvePayload))]
 [JsonSerializable(typeof(AddBindingRequest))]
 [JsonSerializable(typeof(BindingsExportPayload))]
 [JsonSerializable(typeof(PlayersExportPayload))]

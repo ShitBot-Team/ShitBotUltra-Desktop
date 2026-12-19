@@ -177,8 +177,26 @@ static void CheckContractsAndFormatters()
     var prFields = schemaVm.GetFields("password_reset", prObjDraft, persisted: false);
     var cooldownField = prFields.First(f => f.Path == "cooldown_seconds");
     Assert(cooldownField.DefaultValue == "60", $"Expected password_reset cooldown_seconds default 60, got {cooldownField.DefaultValue}");
+    var execModeField = prFields.First(f => f.Path == "execution_mode");
+    Assert(execModeField.DefaultValue == "bridge", $"Expected password_reset execution_mode default bridge, got {execModeField.DefaultValue}");
     Assert(prFields.Any(f => f.Path == "smtp.subject_template") && prFields.Any(f => f.Path == "smtp.body_template"),
         "Expected smtp.subject_template and smtp.body_template fields in password_reset schema");
+
+    var permJson = JsonSerializer.Serialize(
+        new ActionPermissionCheckPayload(new ActionPlayerRef("Steve", "", "offline"), "sbu.admin"),
+        CoreJsonContext.Default.ActionPermissionCheckPayload);
+    Assert(permJson.Contains("\"permission\":\"sbu.admin\"", StringComparison.Ordinal), $"Unexpected perm payload JSON: {permJson}");
+    var phJson = JsonSerializer.Serialize(
+        new ActionPlaceholderResolvePayload(new ActionPlayerRef("Steve", "", "offline"), "%player_name%"),
+        CoreJsonContext.Default.ActionPlaceholderResolvePayload);
+    Assert(phJson.Contains("\"text\":\"%player_name%\"", StringComparison.Ordinal), $"Unexpected placeholder payload JSON: {phJson}");
+    var actionsVm = new shitbotteam.ultra.desktop.ViewModels.ActionsViewModel(new CoreApiClient(new HttpClient()));
+    actionsVm.SelectedAction = new ActionOption("permission.check", "Check game permission", false);
+    Assert(actionsVm.UsesPlayer && actionsVm.UsesPermission && !actionsVm.UsesPlaceholder && !actionsVm.UsesParameters,
+        "Expected typed permission.check flags on ActionsViewModel");
+    actionsVm.SelectedAction = new ActionOption("placeholder.resolve", "Resolve placeholders", false);
+    Assert(actionsVm.UsesPlayer && !actionsVm.UsesPermission && actionsVm.UsesPlaceholder && !actionsVm.UsesParameters,
+        "Expected typed placeholder.resolve flags on ActionsViewModel");
     var invalidIntRejected = false;
     try { schemaVm.WriteFieldValue("password_reset", prObjDraft, cooldownField, "abc"); }
     catch (InvalidDataException) { invalidIntRejected = true; }
@@ -369,7 +387,7 @@ static async Task CheckLocalConfigStoreAsync()
                 ["cooldown_seconds"] = 120,
                 ["temporary_password_length"] = 12,
                 ["delivery_mode"] = "email",
-                ["execution_mode"] = "auto",
+                ["execution_mode"] = "bridge",
                 ["smtp"] = new JsonObject
                 {
                     ["enabled"] = true,

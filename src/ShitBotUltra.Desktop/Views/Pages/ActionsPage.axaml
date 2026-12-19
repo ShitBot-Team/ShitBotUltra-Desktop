@@ -92,6 +92,16 @@
                         <TextBox Text="{Binding Reason, Mode=TwoWay}" />
                     </StackPanel>
 
+                    <StackPanel Spacing="5" IsVisible="{Binding UsesPermission}">
+                        <TextBlock Text="{loc:Tr 'Permission node'}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBox Text="{Binding PermissionNode, Mode=TwoWay}" Watermark="sbu.admin" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="5" IsVisible="{Binding UsesPlaceholder}">
+                        <TextBlock Text="{loc:Tr 'Placeholder text'}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBox Text="{Binding PlaceholderText, Mode=TwoWay}" Watermark="%player_name%" />
+                    </StackPanel>
+
                     <StackPanel Spacing="5" IsVisible="{Binding UsesParameters}">
                         <TextBlock Text="{loc:Tr 'Platform parameters JSON'}" FontWeight="SemiBold" FontSize="12" />
                         <TextBox
