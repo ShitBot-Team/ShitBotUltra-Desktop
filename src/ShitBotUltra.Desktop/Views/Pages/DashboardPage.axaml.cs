@@ -66,15 +66,11 @@ public sealed partial class DashboardPage : UserControl
     {
         switch (e.PropertyName)
         {
-            case nameof(MainViewModel.WebUiEnabled):
             case nameof(MainViewModel.IsConnected):
             case nameof(MainViewModel.TelemetryAutoRefresh):
                 SyncToggles();
                 break;
             case nameof(MainViewModel.ErrorMessage):
-            case nameof(MainViewModel.ConnectionModeText):
-            case nameof(MainViewModel.WebUiMessage):
-            case nameof(MainViewModel.ManagementUrlText):
                 SyncLocalizedTexts();
                 break;
             case null or "":
@@ -89,9 +85,6 @@ public sealed partial class DashboardPage : UserControl
         _syncingToggles = true;
         try
         {
-            if (WebUiToggle.IsChecked != ViewModel.WebUiEnabled)
-                WebUiToggle.IsChecked = ViewModel.WebUiEnabled;
-
             if (AutoRefreshCheck.IsChecked != ViewModel.TelemetryAutoRefresh)
                 AutoRefreshCheck.IsChecked = ViewModel.TelemetryAutoRefresh;
         }
@@ -104,24 +97,12 @@ public sealed partial class DashboardPage : UserControl
     private void SyncLocalizedTexts()
     {
         ErrorBannerText.Text = I18n.Text(ViewModel.ErrorMessage);
-        ConnectionModeBannerText.Text = I18n.Text(ViewModel.ConnectionModeText);
-        WebUiStatusBannerText.Text = I18n.Text(ViewModel.WebUiMessage);
-        ManagementUrlBannerText.Text = I18n.Text(ViewModel.ManagementUrlText);
     }
 
     private void OnNavigateClicked(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { Tag: string id })
             NavigationRequested?.Invoke(id);
-    }
-
-    private async void OnWebUiCheckedChanged(object? sender, RoutedEventArgs e)
-    {
-        if (_syncingToggles || sender is not ToggleSwitch toggle) return;
-        var next = toggle.IsChecked == true;
-        if (next == ViewModel.WebUiEnabled) return;
-        await ViewModel.ToggleWebUiCommand.ExecuteAsync(null);
-        SyncToggles();
     }
 
     private async void OnAutoRefreshCheckedChanged(object? sender, RoutedEventArgs e)
@@ -262,26 +243,6 @@ public sealed partial class DashboardPage : UserControl
             },
             minWidth: 460,
             maxWidth: 620);
-    }
-
-    private async void OnForceStopClicked(object? sender, RoutedEventArgs e)
-    {
-        if (await ModalDialog.ShowConfirmAsync(
-            ModalDialog.RequireOwner(),
-            I18n.Text("Force stop Core?"),
-            I18n.Text("This terminates the Core process tree without waiting for normal shutdown. Use this only when graceful stop fails."),
-            I18n.Text("Force Stop"),
-            I18n.Text("Cancel")))
-        {
-            try
-            {
-                await ViewModel.ForceStopCoreAsync();
-            }
-            catch (Exception exception)
-            {
-                ViewModel.ErrorMessage = exception.Message;
-            }
-        }
     }
 
     private async void OnChangeTokenClicked(object? sender, RoutedEventArgs e)

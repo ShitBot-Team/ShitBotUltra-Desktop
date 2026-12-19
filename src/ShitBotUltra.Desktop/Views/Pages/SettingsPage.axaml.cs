@@ -16,6 +16,7 @@ public sealed partial class SettingsPage : UserControl, IDraftPage
     private bool _syncingLanguage;
     private bool _syncingPassword;
     private bool _syncingNetworkMode;
+    private bool _syncingWebUi;
 
     public SettingsPage(SettingsViewModel viewModel)
     {
@@ -30,10 +31,12 @@ public sealed partial class SettingsPage : UserControl, IDraftPage
     private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        ViewModel.Main.PropertyChanged += OnMainViewModelPropertyChanged;
         I18n.LanguageChanged += SyncStatusText;
         SyncPasswordBox();
         SyncLanguagePicker();
         SyncNetworkModePicker();
+        SyncWebUiToggle();
         SyncStatusText();
         if (ViewModel.CanManageNetworkAccess && !ViewModel.HasNetworkAccessLoaded)
             await ViewModel.RefreshNetworkAccessAsync();
@@ -42,7 +45,40 @@ public sealed partial class SettingsPage : UserControl, IDraftPage
     private void OnUnloaded(object? sender, RoutedEventArgs e)
     {
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        ViewModel.Main.PropertyChanged -= OnMainViewModelPropertyChanged;
         I18n.LanguageChanged -= SyncStatusText;
+    }
+
+    private void OnMainViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(MainViewModel.WebUiEnabled):
+                SyncWebUiToggle();
+                break;
+            case nameof(MainViewModel.ConnectionModeText):
+            case nameof(MainViewModel.WebUiMessage):
+                SyncStatusText();
+                break;
+            case null or "":
+                SyncWebUiToggle();
+                SyncStatusText();
+                break;
+        }
+    }
+
+    private void SyncWebUiToggle()
+    {
+        _syncingWebUi = true;
+        try
+        {
+            if (WebUiToggle.IsChecked != ViewModel.Main.WebUiEnabled)
+                WebUiToggle.IsChecked = ViewModel.Main.WebUiEnabled;
+        }
+        finally
+        {
+            _syncingWebUi = false;
+        }
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -67,6 +103,8 @@ public sealed partial class SettingsPage : UserControl, IDraftPage
         StatusBannerText.Text = I18n.Text(ViewModel.StatusMessage);
         NetworkAccessStatusText.Text = I18n.Text(ViewModel.NetworkAccessStatus);
         NetworkAccessWarningText.Text = I18n.Text(ViewModel.NetworkAccessWarning);
+        ConnectionModeBannerText.Text = I18n.Text(ViewModel.Main.ConnectionModeText);
+        WebUiStatusBannerText.Text = I18n.Text(ViewModel.Main.WebUiMessage);
     }
 
     private void SyncNetworkModePicker()
@@ -199,6 +237,35 @@ public sealed partial class SettingsPage : UserControl, IDraftPage
             I18n.Text("Keep changes")))
         {
             await ViewModel.ReloadDiscardAsync();
+        }
+    }
+
+    private async void OnWebUiCheckedChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_syncingWebUi || sender is not ToggleSwitch toggle) return;
+        var next = toggle.IsChecked == true;
+        if (next == ViewModel.Main.WebUiEnabled) return;
+        await ViewModel.Main.ToggleWebUiCommand.ExecuteAsync(null);
+        SyncWebUiToggle();
+    }
+
+    private async void OnForceStopClicked(object? sender, RoutedEventArgs e)
+    {
+        if (await ModalDialog.ShowConfirmAsync(
+            ModalDialog.RequireOwner(),
+            I18n.Text("Force stop Core?"),
+            I18n.Text("This terminates the Core process tree without waiting for normal shutdown. Use this only when graceful stop fails."),
+            I18n.Text("Force Stop"),
+            I18n.Text("Cancel")))
+        {
+            try
+            {
+                await ViewModel.Main.ForceStopCoreAsync();
+            }
+            catch (Exception exception)
+            {
+                ViewModel.Main.ErrorMessage = exception.Message;
+            }
         }
     }
 

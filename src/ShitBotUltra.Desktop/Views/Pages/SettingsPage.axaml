@@ -14,6 +14,76 @@
                 Text="{loc:Tr 'Desktop connects to the bundled sbu host over a fixed local endpoint and automatically reconnects over WebSocket.'}"
                 Classes="ultra-muted" />
 
+            <!-- Core Service & WebUI (Simplified Controls) -->
+            <Border Classes="ultra-card">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{loc:Tr 'Core service &amp; WebUI'}" Classes="ultra-section-title" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding Main.CoreStateText}" FontWeight="SemiBold" />
+                                <TextBlock Text="·" Classes="ultra-muted" />
+                                <TextBlock Text="{Binding Main.UptimeText}" Classes="ultra-muted" />
+                                <TextBlock Text="·" Classes="ultra-muted" />
+                                <TextBlock Text="{Binding Main.ActivePortLabel}" Classes="ultra-muted" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock x:Name="ConnectionModeBannerText" Classes="ultra-muted" FontSize="12" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="{loc:Tr 'Reconnect'}"
+                            Command="{Binding Main.StartCoreCommand}"
+                            IsEnabled="{Binding Main.IsNotBusy}"
+                            Classes="ultra-secondary"
+                            VerticalAlignment="Top" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            Content="{loc:Tr 'Restart Core'}"
+                            Command="{Binding Main.RestartCoreCommand}"
+                            IsEnabled="{Binding Main.IsManagedProcess}"
+                            Classes="ultra-secondary" />
+                        <Button
+                            Content="{loc:Tr 'Stop Core'}"
+                            Command="{Binding Main.StopCoreCommand}"
+                            IsEnabled="{Binding Main.IsManagedProcess}"
+                            Classes="ultra-secondary" />
+                        <Button
+                            Content="{loc:Tr 'Force Stop'}"
+                            Click="OnForceStopClicked"
+                            IsEnabled="{Binding Main.IsManagedProcess}"
+                            Classes="ultra-danger" />
+                    </StackPanel>
+
+                    <Border Classes="ultra-subcard" Padding="14,10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <ToggleSwitch
+                                    x:Name="WebUiToggle"
+                                    Content="{loc:Tr 'Enable WebUI for this Core session'}"
+                                    OnContent=""
+                                    OffContent=""
+                                    IsCheckedChanged="OnWebUiCheckedChanged"
+                                    IsEnabled="{Binding Main.CanToggleWebUi}" />
+                                <TextBlock
+                                    x:Name="WebUiStatusBannerText"
+                                    Classes="ultra-muted"
+                                    FontSize="11"
+                                    IsVisible="{Binding Main.HasWebUiMessage}" />
+                            </StackPanel>
+                            <Button
+                                Grid.Column="1"
+                                Content="{loc:Tr 'Open WebUI'}"
+                                Command="{Binding Main.OpenWebUiCommand}"
+                                IsEnabled="{Binding Main.CanOpenWebUi}"
+                                Classes="ultra-primary"
+                                VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
             <!-- Fixed SBU Endpoint & Port Parameter Card -->
             <Border Classes="ultra-card">
                 <StackPanel Spacing="16">

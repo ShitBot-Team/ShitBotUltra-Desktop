@@ -566,9 +566,9 @@
                 </StackPanel>
             </Border>
 
-            <!-- Live Connections & Shortcuts + Core Host Controls -->
+            <!-- Live Connections & Shortcuts -->
             <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
-                <Border Classes="ultra-card">
+                <Border Classes="ultra-card" VerticalAlignment="Top">
                     <StackPanel Spacing="14">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="{loc:Tr 'Live servers &amp; bots'}" Classes="ultra-section-title" />
@@ -641,9 +641,8 @@
                     </StackPanel>
                 </Border>
 
-                <StackPanel Grid.Column="1" Spacing="18">
-                    <!-- Daily Shortcuts -->
-                    <Border Classes="ultra-card">
+                <!-- Daily Shortcuts -->
+                <Border Grid.Column="1" Classes="ultra-card" VerticalAlignment="Top">
                         <StackPanel Spacing="14">
                             <TextBlock Text="{loc:Tr 'Daily shortcuts'}" Classes="ultra-section-title" />
                             <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
@@ -711,96 +710,6 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Core Service & WebUI -->
-                    <Border Classes="ultra-card">
-                        <StackPanel Spacing="14">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{loc:Tr 'Core service &amp; WebUI'}" Classes="ultra-section-title" />
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <TextBlock Text="{Binding CoreStateText}" FontWeight="SemiBold" />
-                                        <TextBlock Text="·" Classes="ultra-muted" />
-                                        <TextBlock Text="{Binding UptimeText}" Classes="ultra-muted" />
-                                        <TextBlock Text="·" Classes="ultra-muted" />
-                                        <TextBlock Text="{Binding ActivePortLabel}" Classes="ultra-muted" FontWeight="SemiBold" />
-                                    </StackPanel>
-                                </StackPanel>
-                                <Button
-                                    Grid.Column="1"
-                                    Content="{loc:Tr 'Reconnect'}"
-                                    Command="{Binding StartCoreCommand}"
-                                    IsEnabled="{Binding IsNotBusy}"
-                                    Classes="ultra-secondary"
-                                    VerticalAlignment="Top" />
-                            </Grid>
-
-                            <TextBlock x:Name="ConnectionModeBannerText" Classes="ultra-muted" />
-                            <TextBlock Text="{Binding RoutesAndCommandsSummary}" Classes="ultra-muted" />
-
-                            <Border Classes="ultra-subcard">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{loc:Tr 'Browser console (WebUI)'}" FontWeight="SemiBold" />
-                                        <TextBlock
-                                            Text="{loc:Tr 'Manage servers and bots in your browser. Opening WebUI enables it automatically; default initial token is admin123.'}"
-                                            Classes="ultra-muted"
-                                            FontSize="12" />
-                                        <ToggleSwitch
-                                            x:Name="WebUiToggle"
-                                            Content="{loc:Tr 'Enable WebUI for this Core session'}"
-                                            OnContent=""
-                                            OffContent=""
-                                            IsCheckedChanged="OnWebUiCheckedChanged"
-                                            IsEnabled="{Binding CanToggleWebUi}" />
-                                        <TextBlock
-                                            x:Name="WebUiStatusBannerText"
-                                            Classes="ultra-muted"
-                                            FontSize="12"
-                                            IsVisible="{Binding HasWebUiMessage}" />
-                                    </StackPanel>
-                                    <Button
-                                        Grid.Column="1"
-                                        Content="{loc:Tr 'Open WebUI'}"
-                                        Command="{Binding OpenWebUiCommand}"
-                                        IsEnabled="{Binding CanOpenWebUi}"
-                                        Classes="ultra-primary"
-                                        VerticalAlignment="Center" />
-                                </Grid>
-                            </Border>
-
-                            <Expander
-                                Header="{loc:Tr 'Core process controls'}"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Stretch">
-                                <StackPanel Spacing="12" Margin="0,6,0,0">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button
-                                            Content="{loc:Tr 'Restart Core'}"
-                                            Command="{Binding RestartCoreCommand}"
-                                            IsEnabled="{Binding IsManagedProcess}"
-                                            Classes="ultra-secondary" />
-                                        <Button
-                                            Content="{loc:Tr 'Stop Core'}"
-                                            Command="{Binding StopCoreCommand}"
-                                            IsEnabled="{Binding IsManagedProcess}"
-                                            Classes="ultra-secondary" />
-                                        <Button
-                                            Content="{loc:Tr 'Force Stop'}"
-                                            Click="OnForceStopClicked"
-                                            IsEnabled="{Binding IsManagedProcess}"
-                                            Classes="ultra-danger" />
-                                    </StackPanel>
-                                    <SelectableTextBlock x:Name="ManagementUrlBannerText" Classes="ultra-muted" FontSize="12" />
-                                    <SelectableTextBlock Text="{Binding FixedWebSocketUrl}" Classes="ultra-muted" FontSize="12" />
-                                    <TextBlock
-                                        Text="{loc:Tr 'Desktop stops the Core process it started itself when exiting. Minimizing to the tray keeps Core running.'}"
-                                        Classes="ultra-muted"
-                                        FontSize="12" />
-                                </StackPanel>
-                            </Expander>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
             </Grid>
         </StackPanel>
     </ScrollViewer>
