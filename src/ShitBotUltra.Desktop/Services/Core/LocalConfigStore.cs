@@ -325,7 +325,7 @@ public sealed partial class LocalConfigStore
             ["allow_custom_password"] = true,
             ["require_force_change"] = true,
             ["delivery_mode"] = "auto",
-            ["execution_mode"] = "auto",
+            ["execution_mode"] = "bridge",
             ["command_template"] = "authme password {player} {password}",
             ["target_node_id"] = "",
             ["smtp"] = new JsonObject

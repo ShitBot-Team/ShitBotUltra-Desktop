@@ -464,12 +464,12 @@ public partial class SectionsViewModel
                         new("both", "Both private message & email"),
                         new("reply", "Chat reply (not recommended)"),
                         new("admin", "Admin console only")]),
-                    new("execution_mode", "Execution mode", ConfigurationFieldKind.Choice, DefaultValue: "auto", Choices: [
-                        new("auto", "Auto (Bridge preferred)"),
-                        new("bridge", "Plugin bridge"),
-                        new("command", "Console command template")]),
+                    new("execution_mode", "Execution mode", ConfigurationFieldKind.Choice, DefaultValue: "bridge", Choices: [
+                        new("bridge", "Plugin bridge (sub-server AuthMe API)"),
+                        new("auto", "Auto (Bridge preferred, command fallback)"),
+                        new("command", "Console command template (legacy)")]),
                     T("command_template", "Command template", "Used in command mode. Must contain {player} and {password} without leading slash.", "authme password {player} {password}"),
-                    T("target_node_id", "Target node ID (optional)", "Leave empty to auto-select a connected node in the network.", ""),
+                    T("target_node_id", "Target node ID (optional)", "Leave empty to auto-select the player's online sub-server node (skipping proxies).", ""),
                     B("smtp.enabled", "Enable SMTP email delivery"),
                     T("smtp.host", "SMTP server host", placeholder: "smtp.qq.com"),
                     I("smtp.port", "SMTP port", "465"),

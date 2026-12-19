@@ -197,7 +197,8 @@ public sealed partial class PlayersPage : UserControl, IDraftPage
             zh ? $"玩家：{outcome.PlayerName} · 网络：{outcome.NetworkId} · 节点：{outcome.NodeId}" : $"Player: {outcome.PlayerName} · Network: {outcome.NetworkId} · Node: {outcome.NodeId}",
             zh ? $"执行方式：{pluginInfo}" : $"Execution: {pluginInfo}",
             zh ? $"投递渠道：{delivered}" : $"Delivered via: {delivered}",
-            zh ? $"强制改密：{(outcome.RequireForceChange ? "是" : "否")}" : $"Force change required: {(outcome.RequireForceChange ? "Yes" : "No")}"
+            zh ? $"强制改密：{(outcome.RequireForceChange ? $"已要求（插件已执行：{(outcome.ForceChangeApplied ? "是" : "否")}）" : "否")}"
+               : $"Force change: {(outcome.RequireForceChange ? $"Required (plugin applied: {(outcome.ForceChangeApplied ? "Yes" : "No")})" : "No")}"
         };
 
         summary.Children.Add(new SelectableTextBlock
