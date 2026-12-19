@@ -90,7 +90,7 @@ public partial class TemplatesViewModel
 
     private void OnCoreEventReceived(CoreEvent value)
     {
-        if (!string.Equals(value.Type, "browser.download.changed", StringComparison.Ordinal)) return;
+        if (!string.Equals(value.Type, "rendering.browser", StringComparison.Ordinal)) return;
         BrowserState? state;
         try
         {
@@ -218,14 +218,7 @@ public partial class TemplatesViewModel
                 throw new InvalidOperationException("Enter a local browser executable path or download ChromeHeadlessShell first.");
 
             var probe = await _api.ProbeBrowserAsync(targetPath, session);
-            var localStore = new LocalConfigStore();
-            var revision = await localStore.ReadRevisionAsync();
-            if (string.IsNullOrWhiteSpace(revision) || revision == "new")
-            {
-                await localStore.UpdateRenderingBrowserAsync(probe.ResolvedPath, probe.Product);
-                revision = await localStore.ReadRevisionAsync();
-            }
-
+            var (revision, _, _) = await _api.GetConfigSectionsAsync();
             await _api.ApplyBrowserAsync(probe.ResolvedPath, probe.Product, revision, session);
             BrowserPathInput = probe.ResolvedPath;
             var refreshed = await _api.GetBrowserStateAsync(session);

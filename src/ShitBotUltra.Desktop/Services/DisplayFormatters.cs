@@ -208,7 +208,7 @@ internal static partial class DisplayFormatters
         "connections" => LocalizationService.Current.Text("Connections snapshot"),
         "template.imported" => LocalizationService.Current.Text("Template imported"),
         "template.published" => LocalizationService.Current.Text("Template published"),
-        "browser.download.changed" => LocalizationService.Current.Text("Headless browser task updated"),
+        "rendering.browser" or "browser.download.changed" => LocalizationService.Current.Text("Headless browser task updated"),
         "import.completed" => LocalizationService.Current.Text("Whitelist import committed"),
         "import.restored" => LocalizationService.Current.Text("Whitelist import restored"),
         "password.reset" => LocalizationService.Current.Text("Password reset executed"),
@@ -256,13 +256,14 @@ internal static partial class DisplayFormatters
                 case "config.saved":
                     var restart = root.TryGetProperty("restart_required", out var rr) && rr.ValueKind == JsonValueKind.True;
                     return restart
-                        ? (zh ? "配置已保存，重启 Core 后生效。" : "Configuration saved. Restart Core to apply.")
-                        : (zh ? "配置已保存。" : "Configuration saved.");
+                        ? (zh ? "配置已保存，重启 Core 后切换底层连接。" : "Configuration saved. Restart Core to switch listener or database.")
+                        : (zh ? "配置已实时生效。" : "Configuration saved and activated.");
                 case "webui.changed":
                     var enabled = root.TryGetProperty("enabled", out var en) && en.ValueKind == JsonValueKind.True;
                     return enabled
                         ? (zh ? "本次会话的 WebUI 已启用" : "WebUI enabled for this session")
                         : (zh ? "本次会话的 WebUI 已停用" : "WebUI disabled for this session");
+                case "rendering.browser":
                 case "browser.download.changed":
                     if (root.TryGetProperty("task", out var taskObj) && taskObj.ValueKind == JsonValueKind.Object)
                     {

@@ -46,6 +46,7 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
     private bool _syncingMasterSelection;
     private bool _renderingPolicy;
     private bool _editingPolicyInline;
+    private bool _handlingGroupAction;
     private string _activeTab = "blacklist";
     private string? _selectedGroupId;
     private ConfigurationRecordRow? _selectedDraftRow;
@@ -75,9 +76,11 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
     private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         _loaded = true;
+        _sections.SelectedSection = "server_groups";
         if (!_subscribed)
         {
             _sections.DraftChanged += OnSectionsDraftChanged;
+            _sections.ConfigurationSaved += OnSectionsConfigurationSaved;
             _sections.PropertyChanged += OnSectionsPropertyChanged;
             ViewModel.PropertyChanged += OnViewModelPropertyChanged;
             ViewModel.GroupsReloaded += OnGroupsReloaded;
@@ -107,11 +110,25 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
         _policyRenderedRecord = null;
         if (!_subscribed) return;
         _sections.DraftChanged -= OnSectionsDraftChanged;
+        _sections.ConfigurationSaved -= OnSectionsConfigurationSaved;
         _sections.PropertyChanged -= OnSectionsPropertyChanged;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.GroupsReloaded -= OnGroupsReloaded;
         I18n.LanguageChanged -= OnLanguageChanged;
         _subscribed = false;
+    }
+
+    private async void OnSectionsConfigurationSaved()
+    {
+        if (!_loaded || !ViewModel.IsConnected || _handlingGroupAction) return;
+        var committedKey = _sections.ConsumeLastCommittedRecordKey();
+        var preferredId = !string.IsNullOrEmpty(committedKey)
+            && _sections.GetCollectionRows("server_groups").Any(r => string.Equals(r.Data["id"]?.ToString(), committedKey, StringComparison.Ordinal))
+            ? committedKey
+            : _selectedGroupId;
+        if (!string.IsNullOrEmpty(preferredId))
+            _selectedGroupId = preferredId;
+        await ViewModel.RefreshAsync(preferredId);
     }
 
     private void OnGroupsReloaded()
@@ -123,6 +140,7 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
     private void OnLanguageChanged()
     {
         SyncStatusBanner();
+        SyncDraftOnlyNotice();
         RebuildGroupList();
         RenderPolicyEditor(force: true);
     }
@@ -138,8 +156,11 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
     private void OnSectionsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (string.IsNullOrEmpty(e.PropertyName)
-            || e.PropertyName is nameof(SectionsViewModel.HasDocument) or nameof(SectionsViewModel.HasAdvancedDraft))
+            || e.PropertyName is nameof(SectionsViewModel.HasDocument)
+                or nameof(SectionsViewModel.HasAdvancedDraft)
+                or nameof(SectionsViewModel.IsLiveHttpMode))
         {
+            SyncDraftOnlyNotice();
             RebuildGroupList();
             RenderPolicyEditor(force: true);
         }
@@ -183,6 +204,12 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
             && _selectedDraftRow is not null
             && _selectedLiveGroup is null;
         DraftOnlyNotice.IsVisible = show;
+        if (show)
+        {
+            DraftOnlyNoticeText.Text = I18n.Text(_sections.IsLiveHttpMode
+                ? "This group is not yet loaded in the live runtime snapshot. Click Refresh to sync."
+                : "Core is currently offline. Connect or start Core to manage this group's live blacklist and commands.");
+        }
     }
 
     private void RebuildGroupList()
@@ -338,19 +365,30 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
             .Select(r => r.Data["id"]?.ToString() ?? "")
             .ToHashSet(StringComparer.Ordinal);
 
-        if (await RecordEditorDialog.ShowAsync(ModalDialog.RequireOwner(), _sections, "server_groups", null))
+        _handlingGroupAction = true;
+        try
         {
-            if (!string.IsNullOrEmpty(_sections.LastCommittedRecordKey))
-                _selectedGroupId = _sections.LastCommittedRecordKey;
-            else
+            if (await RecordEditorDialog.ShowAsync(ModalDialog.RequireOwner(), _sections, "server_groups", null))
             {
-                var created = _sections.GetCollectionRows("server_groups")
-                    .FirstOrDefault(r => !existingIds.Contains(r.Data["id"]?.ToString() ?? ""));
-                if (created is not null)
-                    _selectedGroupId = created.Data["id"]?.ToString();
+                var committed = _sections.ConsumeLastCommittedRecordKey();
+                if (!string.IsNullOrEmpty(committed))
+                    _selectedGroupId = committed;
+                else
+                {
+                    var created = _sections.GetCollectionRows("server_groups")
+                        .FirstOrDefault(r => !existingIds.Contains(r.Data["id"]?.ToString() ?? ""));
+                    if (created is not null)
+                        _selectedGroupId = created.Data["id"]?.ToString();
+                }
+                if (ViewModel.IsConnected)
+                    await ViewModel.RefreshAsync(_selectedGroupId);
+                RebuildGroupList();
+                RenderPolicyEditor(force: true);
             }
-            RebuildGroupList();
-            RenderPolicyEditor(force: true);
+        }
+        finally
+        {
+            _handlingGroupAction = false;
         }
     }
 
@@ -365,33 +403,57 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
         if (_selectedDraftRow is null) return;
         if (_sections.HasAdvancedDraft)
         {
-            _sections.StatusMessage = "Apply or discard the advanced JSON draft before editing forms.";
+            _sections.ReportError("Apply or discard the advanced JSON draft before editing forms.");
             return;
         }
         if (await ModalDialog.ShowConfirmAsync(
             ModalDialog.RequireOwner(),
             I18n.Text("Remove the selected record?"),
-            I18n.Text("Removal changes this draft only. Core rejects saving if another record still references it."),
+            I18n.Text("This removes the record immediately. Core rejects deletion if another record still references it."),
             I18n.Text("Remove"),
             I18n.Text("Cancel")))
         {
             var removedId = _selectedGroupId;
-            _sections.RemoveRecordFrom("server_groups", _selectedDraftRow);
-            if (_selectedGroupId == removedId) _selectedGroupId = null;
-            RebuildGroupList();
-            RenderPolicyEditor(force: true);
+            _handlingGroupAction = true;
+            try
+            {
+                if (await _sections.RemoveRecordAndSaveWithResultAsync("server_groups", _selectedDraftRow))
+                {
+                    _sections.ConsumeLastCommittedRecordKey();
+                    if (_selectedGroupId == removedId) _selectedGroupId = null;
+                    if (ViewModel.IsConnected)
+                        await ViewModel.RefreshAsync(_selectedGroupId);
+                    RebuildGroupList();
+                    RenderPolicyEditor(force: true);
+                }
+            }
+            finally
+            {
+                _handlingGroupAction = false;
+            }
         }
     }
 
     private async Task OpenGroupModalAsync(ConfigurationRecordRow row)
     {
         if (!await EnsureSectionEditableAsync()) return;
-        if (await RecordEditorDialog.ShowAsync(ModalDialog.RequireOwner(), _sections, "server_groups", row))
+        _handlingGroupAction = true;
+        try
         {
-            if (!string.IsNullOrEmpty(_sections.LastCommittedRecordKey))
-                _selectedGroupId = _sections.LastCommittedRecordKey;
-            RebuildGroupList();
-            RenderPolicyEditor(force: true);
+            if (await RecordEditorDialog.ShowAsync(ModalDialog.RequireOwner(), _sections, "server_groups", row))
+            {
+                var committed = _sections.ConsumeLastCommittedRecordKey();
+                if (!string.IsNullOrEmpty(committed))
+                    _selectedGroupId = committed;
+                if (ViewModel.IsConnected)
+                    await ViewModel.RefreshAsync(_selectedGroupId);
+                RebuildGroupList();
+                RenderPolicyEditor(force: true);
+            }
+        }
+        finally
+        {
+            _handlingGroupAction = false;
         }
     }
 
@@ -402,13 +464,13 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
             await _sections.EnsureLoadedAsync();
             if (!_sections.HasDocument)
             {
-                _sections.StatusMessage = "Load configuration for the current Core connection first.";
+                _sections.ReportError("Load configuration for the current Core connection first.");
                 return false;
             }
         }
         if (_sections.HasAdvancedDraft)
         {
-            _sections.StatusMessage = "Apply or discard the advanced JSON draft before editing forms.";
+            _sections.ReportError("Apply or discard the advanced JSON draft before editing forms.");
             return false;
         }
         return true;
@@ -435,7 +497,7 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
             if (!_sections.HasDocument)
             {
                 PolicyGroupIdBadge.IsVisible = false;
-                var loading = new TextBlock { Text = I18n.Text("Loading shared config.yaml...") };
+                var loading = new TextBlock { Text = I18n.Text("Loading configuration...") };
                 loading.Classes.Add("ultra-muted");
                 PolicyContentHost.Children.Add(loading);
                 return;
@@ -655,7 +717,7 @@ public sealed partial class GroupsPage : UserControl, IDraftPage
 
             var saveHint = new TextBlock
             {
-                Text = I18n.Text("Policy edits stay in the draft until you click Save in the toolbar above. Restart Core to activate changes."),
+                Text = I18n.Text("Policy edits apply immediately once you click Save in the toolbar above."),
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap
             };

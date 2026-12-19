@@ -46,6 +46,7 @@ public sealed partial class AdaptersPage : UserControl, IDraftPage
     private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         _loaded = true;
+        _sections.SelectedSection = "connections";
         if (!_subscribed)
         {
             _sections.DraftChanged += OnStateChanged;
@@ -119,13 +120,13 @@ public sealed partial class AdaptersPage : UserControl, IDraftPage
             await _sections.EnsureLoadedAsync();
             if (!_sections.HasDocument)
             {
-                _sections.StatusMessage = "Load configuration for the current Core connection first.";
+                _sections.ReportError("Load configuration for the current Core connection first.");
                 return;
             }
         }
         if (_sections.HasAdvancedDraft)
         {
-            _sections.StatusMessage = "Apply or discard the advanced JSON draft before editing forms.";
+            _sections.ReportError("Apply or discard the advanced JSON draft before editing forms.");
             return;
         }
         if (await RecordEditorDialog.ShowAsync(ModalDialog.RequireOwner(), _sections, "connections", row))
@@ -159,7 +160,7 @@ public sealed partial class AdaptersPage : UserControl, IDraftPage
             if (!_sections.HasDocument)
             {
                 AdaptersCardsHost.Children.Add(BuildEmptyCard(
-                    I18n.Text("Loading shared config.yaml..."),
+                    I18n.Text("Loading configuration..."),
                     showAdd: false,
                     showClearFilter: false));
                 return;
@@ -366,16 +367,24 @@ public sealed partial class AdaptersPage : UserControl, IDraftPage
             IsChecked = enabled,
             VerticalAlignment = VerticalAlignment.Center
         };
-        enabledToggle.IsCheckedChanged += (_, _) =>
+        enabledToggle.IsCheckedChanged += async (_, _) =>
         {
             if (_rendering) return;
             var desired = enabledToggle.IsChecked == true;
             var current = SectionsViewModel.ReadFieldChecked(row.Data, EnabledField);
             if (desired == current) return;
-            if (_sections.HasAdvancedDraft || !_sections.ToggleBoolean("connections", row.Data, "enabled"))
+            if (_sections.HasAdvancedDraft)
             {
-                if (_sections.HasAdvancedDraft)
-                    _sections.StatusMessage = "Apply or discard the advanced JSON draft before editing forms.";
+                _sections.ReportError("Apply or discard the advanced JSON draft before editing forms.");
+                _rendering = true;
+                try { enabledToggle.IsChecked = current; }
+                finally { _rendering = false; }
+                return;
+            }
+            var ok = await _sections.ToggleBooleanAndSaveAsync("connections", row.Data, "enabled");
+            if (!_loaded) return;
+            if (!ok)
+            {
                 _rendering = true;
                 try { enabledToggle.IsChecked = current; }
                 finally { _rendering = false; }
@@ -400,17 +409,17 @@ public sealed partial class AdaptersPage : UserControl, IDraftPage
         {
             if (_sections.HasAdvancedDraft)
             {
-                _sections.StatusMessage = "Apply or discard the advanced JSON draft before editing forms.";
+                _sections.ReportError("Apply or discard the advanced JSON draft before editing forms.");
                 return;
             }
             if (await ModalDialog.ShowConfirmAsync(
                 ModalDialog.RequireOwner(),
                 I18n.Text("Remove the selected record?"),
-                I18n.Text("Removal changes this draft only. Core rejects saving if another record still references it."),
+                I18n.Text("This removes the record immediately. Core rejects deletion if another record still references it."),
                 I18n.Text("Remove"),
                 I18n.Text("Cancel")))
             {
-                _sections.RemoveRecordFrom("connections", row);
+                await _sections.RemoveRecordAndSaveAsync("connections", row);
             }
         };
 

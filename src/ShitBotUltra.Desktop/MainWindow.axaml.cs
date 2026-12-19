@@ -104,6 +104,7 @@ public sealed partial class MainWindow : Window
         _settingsViewModel.SettingsApplied += OnSettingsApplied;
         _settingsViewModel.GlassAppearanceChanged += OnGlassAppearanceChanged;
         _sectionsViewModel.DraftChanged += UpdateHeaderDraftIndicator;
+        _sectionsViewModel.ConfigurationSaved += OnConfigurationSaved;
         _sectionsViewModel.PropertyChanged += OnSectionsPropertyChanged;
         I18n.LanguageChanged += OnLanguageChanged;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
@@ -264,10 +265,19 @@ public sealed partial class MainWindow : Window
         UpdateSidebarToggleCopy();
     }
 
+    private void OnConfigurationSaved()
+    {
+        if (_viewModel.IsConnected && _viewModel.IsNotBusy)
+            _ = _viewModel.RefreshCommand.ExecuteAsync(null);
+    }
+
     private void OnSectionsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (string.IsNullOrEmpty(e.PropertyName)
-            || e.PropertyName is nameof(SectionsViewModel.SectionsText) or nameof(SectionsViewModel.HasDocument))
+            || e.PropertyName is nameof(SectionsViewModel.SectionsText)
+                or nameof(SectionsViewModel.HasDocument)
+                or nameof(SectionsViewModel.IsLiveHttpMode)
+                or nameof(SectionsViewModel.RestartRequired))
         {
             UpdateHeaderDraftIndicator();
         }
@@ -381,17 +391,24 @@ public sealed partial class MainWindow : Window
         hostCard.Classes.Add("ultra-subcard");
         ActivityFlyoutBody.Children.Add(hostCard);
 
-        // Shared config.yaml draft summary
+        // Shared configuration sync summary
         if (_sectionsViewModel.HasDocument)
         {
             var draftStack = new StackPanel { Spacing = 8 };
+            var (statusKey, brushKey) = _sectionsViewModel.IsDirty
+                ? ("Unsaved edits", "UltraWarningBrush")
+                : _sectionsViewModel.RestartRequired
+                    ? ("Restart required", "UltraWarningBrush")
+                    : _sectionsViewModel.IsLiveHttpMode
+                        ? ("Live · Cache & DB", "UltraSuccessBrush")
+                        : ("Offline (config.yaml)", "UltraWarningBrush");
             var draftStatus = new TextBlock
             {
-                Text = I18n.Text(_sectionsViewModel.IsDirty ? "Unsaved changes in config.yaml" : "Synced with config.yaml"),
+                Text = I18n.Text(statusKey),
                 FontWeight = FontWeight.SemiBold,
                 FontSize = 12
             };
-            draftStatus.Bind(TextBlock.ForegroundProperty, draftStatus.GetResourceObservable(_sectionsViewModel.IsDirty ? "UltraWarningBrush" : "UltraSuccessBrush"));
+            draftStatus.Bind(TextBlock.ForegroundProperty, draftStatus.GetResourceObservable(brushKey));
             draftStack.Children.Add(draftStatus);
 
             if (!string.IsNullOrWhiteSpace(_sectionsViewModel.StatusMessage))
@@ -856,6 +873,7 @@ public sealed partial class MainWindow : Window
         _settingsViewModel.SettingsApplied -= OnSettingsApplied;
         _settingsViewModel.GlassAppearanceChanged -= OnGlassAppearanceChanged;
         _sectionsViewModel.DraftChanged -= UpdateHeaderDraftIndicator;
+        _sectionsViewModel.ConfigurationSaved -= OnConfigurationSaved;
         _sectionsViewModel.PropertyChanged -= OnSectionsPropertyChanged;
         I18n.LanguageChanged -= OnLanguageChanged;
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;

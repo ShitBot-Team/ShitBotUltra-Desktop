@@ -532,9 +532,21 @@ public sealed partial class CommandsPage : UserControl, IDraftPage
 
     private async Task OpenEditorModalAsync(ConfigurationRecordRow row)
     {
-        var saved = await RecordEditorDialog.ShowAsync(ModalDialog.RequireOwner(), _sections, "commands", row);
+        bool saved;
+        _selfEditing = true;
+        try
+        {
+            saved = await RecordEditorDialog.ShowAsync(ModalDialog.RequireOwner(), _sections, "commands", row);
+        }
+        finally
+        {
+            _selfEditing = false;
+        }
         if (!saved) return;
-        if (_sections.SelectedRecord is { } updated && string.Equals(_sections.SelectedSection, "commands", StringComparison.Ordinal))
+        var committed = _sections.ConsumeLastCommittedRecordKey();
+        var updated = (!string.IsNullOrEmpty(committed) ? _sections.FindRecordRow("commands", committed) : null)
+            ?? (_sections.SelectedRecord is { } sel && string.Equals(_sections.SelectedSection, "commands", StringComparison.Ordinal) ? sel : null);
+        if (updated is not null)
         {
             _selectedData = updated.Data;
             _selectedName = updated.Data["name"]?.ToString();
@@ -562,24 +574,27 @@ public sealed partial class CommandsPage : UserControl, IDraftPage
         var confirmed = await ModalDialog.ShowConfirmAsync(
             ModalDialog.RequireOwner(),
             I18n.Text("Remove the selected record?"),
-            I18n.Text("Removal changes this draft only. Core rejects saving if another record still references it."),
+            I18n.Text("This removes the record immediately. Core rejects deletion if another record still references it."),
             I18n.Text("Remove"),
             I18n.Text("Cancel"));
         if (!confirmed) return;
 
         var target = _selectedRow;
-        _selectedData = null;
-        _selectedName = null;
-        _selectedRow = null;
-
         _selfEditing = true;
+        bool removed;
         try
         {
-            _sections.RemoveRecordFrom("commands", target);
+            removed = await _sections.RemoveRecordAndSaveWithResultAsync("commands", target);
         }
         finally
         {
             _selfEditing = false;
+        }
+        if (removed)
+        {
+            _selectedData = null;
+            _selectedName = null;
+            _selectedRow = null;
         }
         SyncFromModel(rebuildList: true, rebuildEditor: true);
     }

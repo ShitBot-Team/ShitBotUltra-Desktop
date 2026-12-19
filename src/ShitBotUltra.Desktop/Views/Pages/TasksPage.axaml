@@ -26,6 +26,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button Content="{loc:Tr '+ New task'}" Click="OnNewTask" Classes="ultra-primary" />
                             <Button Content="{loc:Tr 'Edit task'}" Click="OnEditTask" Classes="ultra-secondary" />
+                            <Button Content="{loc:Tr 'Remove'}" Click="OnRemoveTask" Classes="ultra-danger" />
                             <Button Content="{loc:Tr 'Run selected once'}" Click="OnRun" Classes="ultra-secondary" />
                             <Button Content="{loc:Tr 'Refresh'}" Click="OnRefresh" Classes="ultra-secondary" />
                         </StackPanel>
@@ -60,7 +61,7 @@
                         </ListBox>
 
                         <TextBlock
-                            Text="{loc:Tr 'The schedule uses the running Core snapshot. Configuration edits require a Core restart; a manual run does not move the next scheduled time.'}"
+                            Text="{loc:Tr 'The schedule stays synced with Core\'s live task cache. Saving edits reloads tasks immediately; a manual run does not move the next scheduled time.'}"
                             Classes="ultra-muted" />
                     </StackPanel>
                 </Border>

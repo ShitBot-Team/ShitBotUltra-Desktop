@@ -30,6 +30,40 @@ static void CheckLocalization()
     Assert(i18n.Text("Change player password") == "修改玩家密码", "Expected Change player password translation");
     Assert(i18n.Text("Email subject template (optional)") == "邮件主题模板（可选）", "Expected Email subject template translation");
     Assert(i18n.Text("Enter a valid whole number for integer fields.") == "整数字段必须输入有效的整数。", "Expected Integer validation translation");
+    Assert(i18n.Text("Live · Cache & DB") == "已实时生效 · 缓存与数据库", "Expected Live · Cache & DB translation");
+    Assert(i18n.Text("Unsaved edits") == "有未保存修改", "Expected Unsaved edits translation");
+    Assert(i18n.Text("Restart required") == "需重启切换底层连接", "Expected Restart required translation");
+    Assert(i18n.Text("Offline (config.yaml)") == "离线模式 (config.yaml)", "Expected Offline (config.yaml) translation");
+    Assert(i18n.Text("Create") == "创建", "Expected Create translation");
+    Assert(i18n.Text("Loading configuration...") == "正在加载配置...", "Expected Loading configuration... translation");
+    Assert(i18n.Text("Changes are cached in memory, persisted to the database, and active immediately.") == "配置已写入内存缓存与数据库并实时生效，无需重启 Core。", "Expected live hint translation");
+    Assert(i18n.Text("Click Save to apply immediately and persist to cache & database.") == "点击保存即可立即热更新生效并写入缓存与数据库。", "Expected dirty hint translation");
+    Assert(i18n.Text("HTTP listener or database engine changed. Restart Core to switch connection.") == "HTTP 监听或数据库存储引擎已变更，重启 Core 后切换底层连接。", "Expected restart hint translation");
+    Assert(i18n.Text("Core is not connected. Changes write to local config.yaml for next startup.") == "Core 未连接，修改直接写入本地 config.yaml，下次启动生效。", "Expected offline hint translation");
+    Assert(i18n.Text("This removes the record immediately. Core rejects deletion if another record still references it.") == "此操作将立即删除该记录；若其他记录仍引用它，Core 会拒绝删除。", "Expected instant delete confirm translation");
+    Assert(i18n.Text("Core is currently offline. Connect or start Core to manage this group's live blacklist and commands.") == "当前未连接 Core（离线模式），连接或启动 Core 后即可管理该群组的在线黑名单与指令诊断。", "Expected offline group notice translation");
+    Assert(i18n.Text("Policy edits apply immediately once you click Save in the toolbar above.") == "点击上方工具栏“保存”后，策略修改将立即写入缓存与数据库并生效。", "Expected group policy hint translation");
+    Assert(i18n.Text("The schedule stays synced with Core's live task cache. Saving edits reloads tasks immediately; a manual run does not move the next scheduled time.") == "调度与 Core 实时任务缓存保持同步，保存修改后任务会立即重载；手动执行不会改变下次计划时间。", "Expected tasks live hint translation");
+    Assert(i18n.Text("Snapshot and latest 100 runs loaded.") == "已加载快照及最近 100 次运行记录。", "Expected tasks snapshot status translation");
+    Assert(i18n.Text("No game networks configured yet. Add a Minecraft server node to get started.") == "尚未配置游戏网络，添加一个 Minecraft 服务器节点即可开始。", "Expected dashboard empty networks translation");
+    Assert(i18n.Text("Loaded live configuration from Core. Restart Core to apply pending HTTP or database changes.") == "已从 Core 加载实时配置。重启 Core 以应用待生效的 HTTP 或数据库变更。", "Expected loaded live restart-required translation");
+    Assert(i18n.Text("Connected to Core live cache & database. Changes take effect immediately without restart.") == "已连接 Core 实时缓存与数据库，修改无需重启即可立即生效。", "Expected connected live cache & db translation");
+    Assert(i18n.Text("Core is offline. Editing local config.yaml directly; changes will load on next Core start.") == "Core 当前离线，正在直接编辑本地 config.yaml，下次启动 Core 时生效。", "Expected offline editing translation");
+    Assert(i18n.Text("Saved to Core database & config.yaml. Restart Core to switch database or listener transport.") == "已保存至 Core 数据库与 config.yaml，重启 Core 后切换数据库或监听传输。", "Expected saved restart-required translation");
+    Assert(i18n.Text("Saved to Core cache & database and activated immediately.") == "已写入 Core 缓存与数据库并立即生效。", "Expected saved live translation");
+    Assert(i18n.Text("Core is offline. Saved to local config.yaml; changes will load on next Core start.") == "Core 当前离线，已保存至本地 config.yaml，下次启动 Core 时生效。", "Expected saved offline translation");
+    Assert(i18n.Text("Failed to create a unique secret name after multiple conflicts.") == "多次冲突后仍无法生成唯一的凭据名称。", "Expected secret conflict exhaustion translation");
+    Assert(i18n.Text("A secret name is required.") == "必须提供凭据名称。", "Expected secret name required translation");
+    Assert(i18n.Text("A configuration revision is required.") == "必须提供配置版本号。", "Expected revision required translation");
+    Assert(i18n.Text("Core's live configuration changed while offline. Reload and merge before saving.") == "离线期间 Core 的实时配置已发生变更，请重新加载并合并后再保存。", "Expected offline-to-live conflict translation");
+    Assert(i18n.Text("This Core instance was not started by this Desktop session. Restart it from its own host.") == "此 Core 实例并非由当前 Desktop 会话启动，请在其所属宿主中重启。", "Expected non-managed restart error translation");
+    Assert(i18n.Text("This group is not yet loaded in the live runtime snapshot. Click Refresh to sync.") == "该群组尚未出现在实时运行快照中，请点击刷新以同步。", "Expected live snapshot pending group notice translation");
+    Assert(i18n.Text("Removal changes this draft only. Core rejects saving if another record still references it.") == "移除仅修改当前草稿。若其他记录仍引用此记录，Core 会拒绝保存。", "Expected restored draft removal translation");
+    Assert(i18n.Text("The schedule uses the running Core snapshot. Configuration edits require a Core restart; a manual run does not move the next scheduled time.") == "调度采用 Core 运行快照。修改配置后须重启；手动执行不会改变下次计划时间。", "Expected restored tasks restart translation");
+    Assert(i18n.Text("Policy edits stay in the draft until you click Save in the toolbar above. Restart Core to activate changes.") == "策略修改会保存在草稿中，点击上方工具栏“保存”并重启 Core 后生效。", "Expected restored group policy draft translation");
+    Assert(i18n.Text("This group is staged in config.yaml only. Save & restart Core to manage its live blacklist and commands.") == "该群组目前仅暂存于 config.yaml 草稿中，保存并重启 Core 后即可管理其在线黑名单与指令诊断。", "Expected restored staged group translation");
+    Assert(i18n.Text("Snapshot and latest 100 runs loaded. Saved configuration changes require a Core restart.") == "已加载快照及最近 100 次运行记录。保存的配置修改需要重启 Core。", "Expected restored tasks snapshot restart translation");
+    Assert(i18n.Text("No game networks configured yet. Add a Minecraft server node and restart Core to get started.") == "尚未配置游戏网络。请先添加 Minecraft 服务器节点并重启 Core。", "Expected restored empty networks restart translation");
 
     i18n.SetPreference("en-US");
     Assert(!i18n.IsChinese, "Expected en-US to set IsChinese=false");
@@ -103,6 +137,7 @@ static void CheckContractsAndFormatters()
     var browserState = JsonSerializer.Deserialize<BrowserState>(browserJson);
     Assert(browserState is not null && browserState.RuntimeEnabled && browserState.Managed.Installed, "Expected BrowserState deserialized");
     Assert(DisplayFormatters.EventTitle("browser.download.changed") == "无头浏览器任务状态更新", "Expected browser event title localization");
+    Assert(DisplayFormatters.EventTitle("rendering.browser") == "无头浏览器任务状态更新", "Expected rendering.browser event title localization");
     Assert(DisplayFormatters.EventTitle("blacklist.changed") == "黑名单已更新", "Expected blacklist event title localization");
 
     var telemetryDashJson = """
@@ -723,6 +758,308 @@ static async Task CheckDesktopConfigWorkflowAndUiContractsAsync()
     Console.WriteLine("[PASS] CheckDesktopConfigWorkflowAndUiContractsAsync");
 }
 
+static async Task CheckLiveHttpSectionsAndInstantCrudAsync()
+{
+    var dir = Path.Combine(Path.GetTempPath(), "sbu-livehttp-checks-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var serverRev = 1;
+        var serverConfig = new JsonObject
+        {
+            ["connections"] = new JsonArray(),
+            ["server_groups"] = new JsonArray(),
+            ["nodes"] = new JsonArray(),
+            ["routes"] = new JsonArray(),
+            ["commands"] = new JsonArray(),
+            ["tasks"] = new JsonArray(),
+            ["database"] = new JsonObject { ["driver"] = "sqlite", ["dsn"] = "" },
+            ["binding"] = new JsonObject { ["enabled"] = true, ["code_ttl_seconds"] = 300, ["max_attempts"] = 5, ["attempt_window_seconds"] = 600, ["max_players_per_identity"] = 3, ["kick_on_unbind"] = true },
+            ["rendering"] = new JsonObject(),
+            ["password_reset"] = new JsonObject()
+        };
+        var patchFailure = System.Net.HttpStatusCode.OK;
+        var patchIfMatches = new List<string?>();
+        var secretCalls = new List<(string Name, bool HasValue, bool HasGenerate)>();
+        var existingSecrets = new HashSet<string>(StringComparer.Ordinal) { "node-1.token" };
+
+        HttpResponseMessage JsonResponse(System.Net.HttpStatusCode code, string json, string? etag = null)
+        {
+            var resp = new HttpResponseMessage(code)
+            {
+                Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+            };
+            if (!string.IsNullOrEmpty(etag))
+                resp.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue($"\"{etag}\"");
+            return resp;
+        }
+
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            request.Headers.TryGetValues(CoreApiClient.ClientHeaderName, out var sbu);
+            Assert(sbu?.FirstOrDefault() == "sbu-desktop", "Expected X-SBU-Client header on live config request");
+
+            if (path == "/api/v1/config/sections" && request.Method == HttpMethod.Get)
+            {
+                var rev = $"rev-{serverRev}";
+                var body = new JsonObject
+                {
+                    ["revision"] = rev,
+                    ["config"] = serverConfig.DeepClone(),
+                    ["restart_required"] = false
+                }.ToJsonString();
+                return JsonResponse(System.Net.HttpStatusCode.OK, body, rev);
+            }
+            if (path == "/api/v1/config/sections" && request.Method == HttpMethod.Patch)
+            {
+                var ifMatch = request.Headers.IfMatch.FirstOrDefault()?.Tag;
+                patchIfMatches.Add(ifMatch);
+                if (patchFailure != System.Net.HttpStatusCode.OK)
+                    return JsonResponse(patchFailure, """{"error":{"code":"REVISION_CONFLICT","message":"conflict"}}""");
+                Assert(ifMatch == $"\"rev-{serverRev}\"", $"Expected quoted If-Match \"rev-{serverRev}\", got {ifMatch}");
+                var patchBody = JsonNode.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult())!.AsObject();
+                var restartReq = false;
+                foreach (var prop in patchBody)
+                {
+                    serverConfig[prop.Key] = prop.Value?.DeepClone();
+                    if (prop.Key == "database") restartReq = true;
+                }
+                serverRev++;
+                var rev = $"rev-{serverRev}";
+                var body = new JsonObject
+                {
+                    ["revision"] = rev,
+                    ["config"] = serverConfig.DeepClone(),
+                    ["restart_required"] = restartReq
+                }.ToJsonString();
+                return JsonResponse(System.Net.HttpStatusCode.OK, body, rev);
+            }
+            if (path == "/api/v1/secrets" && request.Method == HttpMethod.Post)
+            {
+                var rawBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                using var doc = JsonDocument.Parse(rawBody);
+                var root = doc.RootElement;
+                var name = root.GetProperty("name").GetString()!;
+                var hasValue = root.TryGetProperty("value", out _);
+                var hasGenerate = root.TryGetProperty("generate", out _);
+                Assert(!hasGenerate, "POST /api/v1/secrets must not include unknown 'generate' field");
+                secretCalls.Add((name, hasValue, hasGenerate));
+                if (existingSecrets.Contains(name))
+                    return JsonResponse(System.Net.HttpStatusCode.Conflict, """{"error":{"code":"REVISION_CONFLICT","message":"exists"}}""");
+                existingSecrets.Add(name);
+                var val = hasValue ? root.GetProperty("value").GetString()! : new string('x', 48);
+                return JsonResponse(System.Net.HttpStatusCode.Created, new JsonObject
+                {
+                    ["reference"] = "file:" + name,
+                    ["value"] = val
+                }.ToJsonString());
+            }
+            if (path == "/api/v1/groups" && request.Method == HttpMethod.Get)
+            {
+                var items = new JsonArray();
+                foreach (var g in serverConfig["server_groups"]!.AsArray().OfType<JsonObject>())
+                {
+                    items.Add(new JsonObject
+                    {
+                        ["id"] = g["id"]?.ToString() ?? "",
+                        ["name"] = g["name"]?.ToString() ?? "",
+                        ["identity_mode"] = g["identity_mode"]?.ToString() ?? "offline",
+                        ["whitelist_enabled"] = g["whitelist_enabled"]?.DeepClone() ?? true,
+                        ["binding"] = new JsonObject { ["enabled"] = true, ["code_ttl_seconds"] = 300, ["max_attempts"] = 5, ["attempt_window_seconds"] = 600, ["max_players_per_identity"] = 3, ["kick_on_unbind"] = true },
+                        ["counts"] = new JsonObject(),
+                        ["nodes"] = new JsonArray(),
+                        ["routes"] = new JsonArray(),
+                        ["commands"] = new JsonArray(),
+                        ["blacklist_count"] = 0
+                    });
+                }
+                return JsonResponse(System.Net.HttpStatusCode.OK, new JsonObject { ["items"] = items }.ToJsonString());
+            }
+            if (path.StartsWith("/api/v1/groups/", StringComparison.Ordinal) &&
+                (path.EndsWith("/blacklist", StringComparison.Ordinal) || path.EndsWith("/commands/diagnose", StringComparison.Ordinal)))
+            {
+                return JsonResponse(System.Net.HttpStatusCode.OK, """{"items":[]}""");
+            }
+            if (path == "/api/v1/conversations")
+            {
+                return JsonResponse(System.Net.HttpStatusCode.OK, """{"items":[]}""");
+            }
+            return JsonResponse(System.Net.HttpStatusCode.NotFound, "{}");
+        });
+
+        using var http = new HttpClient(handler);
+        var api = new CoreApiClient(http);
+        var localStore = new LocalConfigStore(dir);
+        var vm = new shitbotteam.ultra.desktop.ViewModels.SectionsViewModel(api, localStore);
+        var groupsVm = new shitbotteam.ultra.desktop.ViewModels.GroupsViewModel(api);
+
+        // Start offline -> EnsureLoadedAsync uses LocalConfigStore.
+        await vm.EnsureLoadedAsync();
+        Assert(vm.HasDocument && !vm.IsLiveHttpMode && !vm.RestartRequired, "Expected offline LocalConfigStore load first");
+
+        // Authenticate -> EnsureLoadedAsync switches automatically to live HTTP mode.
+        api.Configure(CoreEndpoint.FixedLocal(17880), null, allowLocalTokenReload: true);
+        await vm.EnsureLoadedAsync();
+        Assert(vm.IsLiveHttpMode && !vm.RestartRequired && !vm.IsDirty, "Expected EnsureLoadedAsync to reload from live HTTP API once authenticated");
+
+        var saveEvents = 0;
+        vm.ConfigurationSaved += () => saveEvents++;
+
+        // 1. Create group-1 via CommitRecordModalAsync (default saveNow=true) -> immediate PATCH + GroupsViewModel sees group-1.
+        var groupDraft = vm.CreateModalDraft("server_groups");
+        groupDraft["id"] = "group-1";
+        groupDraft["name"] = "Survival";
+        groupDraft["whitelist_enabled"] = true;
+        await vm.CommitRecordModalAsync("server_groups", groupDraft, null, "", generateRandom: false);
+        Assert(vm.IsLiveHttpMode && !vm.RestartRequired && !vm.IsDirty, "Expected immediate live PATCH with no restart required");
+        Assert(saveEvents == 1 && vm.LastCommittedRecordKey == "group-1", "Expected ConfigurationSaved event and LastCommittedRecordKey=group-1");
+        Assert(patchIfMatches.Last() == "\"rev-1\"", $"Expected quoted If-Match rev-1, got {patchIfMatches.Last()}");
+
+        await groupsVm.RefreshAsync("group-1");
+        Assert(groupsVm.Groups.Count == 1 && groupsVm.Groups[0].Id == "group-1" && groupsVm.SelectedGroup?.Id == "group-1",
+            "Expected GroupsViewModel.RefreshAsync to see newly created live group-1");
+
+        // 2. Secret creation omits value on auto-generate, omits unknown generate field, and retries on 409 collision.
+        var nodeDraft = new JsonObject { ["id"] = "node-1" };
+        var genVal = await vm.ResolveInlineSecretAsync("nodes", nodeDraft, "", generateRandom: true);
+        Assert(!string.IsNullOrEmpty(genVal) && secretCalls.Count == 2, $"Expected 409 collision retry (2 calls), got {secretCalls.Count}");
+        Assert(secretCalls[0].Name == "node-1.token" && !secretCalls[0].HasValue && !secretCalls[0].HasGenerate,
+            "Expected first secret call to omit value and generate fields");
+        Assert(secretCalls[1].Name.StartsWith("node-1-", StringComparison.Ordinal) && secretCalls[1].Name.EndsWith(".token", StringComparison.Ordinal),
+            $"Expected collision-renamed secret name, got {secretCalls[1].Name}");
+        Assert(nodeDraft["token"]?.ToString() == "file:" + secretCalls[1].Name, "Expected renamed secret reference assigned to node token");
+
+        // 3. ToggleBooleanAndSaveAsync commits immediately & rolls back cleanly on HTTP 409.
+        var grpRow = vm.GetCollectionRows("server_groups")[0];
+        Assert(await vm.ToggleBooleanAndSaveAsync("server_groups", grpRow.Data, "whitelist_enabled"), "Expected live ToggleBooleanAndSaveAsync to succeed");
+        Assert(!vm.IsDirty && vm.GetCollectionRows("server_groups")[0].Data["whitelist_enabled"]?.GetValue<bool>() == false,
+            "Expected whitelist_enabled toggled to false and saved live");
+
+        patchFailure = System.Net.HttpStatusCode.Conflict;
+        grpRow = vm.GetCollectionRows("server_groups")[0];
+        Assert(!await vm.ToggleBooleanAndSaveAsync("server_groups", grpRow.Data, "whitelist_enabled"), "Expected ToggleBooleanAndSaveAsync to return false on 409");
+        Assert(!vm.IsDirty && vm.IsErrorStatus && vm.GetCollectionRows("server_groups")[0].Data["whitelist_enabled"]?.GetValue<bool>() == false,
+            "Expected failed ToggleBooleanAndSaveAsync to roll back cleanly");
+
+        // 4. RemoveRecordAndSaveAsync rolls back cleanly on HTTP 400 and succeeds when Core accepts.
+        patchFailure = System.Net.HttpStatusCode.BadRequest;
+        grpRow = vm.GetCollectionRows("server_groups")[0];
+        await vm.RemoveRecordAndSaveAsync("server_groups", grpRow);
+        Assert(!vm.IsDirty && vm.IsErrorStatus && vm.GetCollectionRows("server_groups").Count == 1,
+            "Expected failed RemoveRecordAndSaveAsync to roll back cleanly without ghost delete");
+
+        patchFailure = System.Net.HttpStatusCode.OK;
+        grpRow = vm.GetCollectionRows("server_groups")[0];
+        await vm.RemoveRecordAndSaveAsync("server_groups", grpRow);
+        Assert(!vm.IsDirty && !vm.IsErrorStatus && vm.GetCollectionRows("server_groups").Count == 0 && saveEvents == 3,
+            "Expected RemoveRecordAndSaveAsync to PATCH Core immediately and fire ConfigurationSaved");
+        Assert(vm.LastCommittedRecordKey == "", "Expected LastCommittedRecordKey cleared when removed record matched");
+
+        // 5. Throwing ConfigurationSaved subscriber must not roll back committed _draft.
+        Action throwingSubscriber = () => throw new InvalidOperationException("subscriber boom");
+        vm.ConfigurationSaved += throwingSubscriber;
+        try
+        {
+            var g2 = vm.CreateModalDraft("server_groups");
+            g2["id"] = "group-2";
+            await vm.CommitRecordModalAsync("server_groups", g2, null, "", generateRandom: false);
+            Assert(!vm.IsDirty && vm.GetCollectionRows("server_groups").Count == 1
+                && vm.GetCollectionRows("server_groups")[0].Data["id"]?.ToString() == "group-2",
+                "Expected committed draft kept even if ConfigurationSaved subscriber throws");
+            Assert(vm.IsErrorStatus && vm.StatusMessage == "subscriber boom", "Expected subscriber error surfaced via IsErrorStatus");
+        }
+        finally
+        {
+            vm.ConfigurationSaved -= throwingSubscriber;
+        }
+        Assert(vm.ConsumeLastCommittedRecordKey() == "group-2" && vm.LastCommittedRecordKey == "",
+            "Expected ConsumeLastCommittedRecordKey to return and clear key");
+
+        // 6. IsErrorStatus set on ApplyAdvancedDraft / SetSectionField validation errors.
+        vm.SectionsText = "{invalid json";
+        vm.ApplyAdvancedDraft();
+        Assert(vm.IsErrorStatus, "Expected ApplyAdvancedDraft failure to set IsErrorStatus=true");
+        vm.DiscardAdvancedDraft();
+        var g2Row = vm.GetCollectionRows("server_groups")[0];
+        var badIntField = new ConfigurationField("binding.max_attempts", "Maximum attempts", ConfigurationFieldKind.Integer);
+        vm.SetSectionField("server_groups", g2Row.Data, badIntField, "not-an-int");
+        Assert(vm.IsErrorStatus, "Expected SetSectionField failure to set IsErrorStatus=true");
+
+        // 7. Offline -> live save rejects mismatched revision and succeeds when revisions match.
+        var syncDir = Path.Combine(Path.GetTempPath(), "sbu-sync-checks-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var offlineStore = new LocalConfigStore(syncDir);
+            var seeded = await offlineStore.SaveSectionsAsync(new JsonObject { ["binding"] = new JsonObject { ["enabled"] = true } }, "new");
+            var offlineApi = new CoreApiClient(http);
+            var offlineVm = new shitbotteam.ultra.desktop.ViewModels.SectionsViewModel(offlineApi, offlineStore);
+            await offlineVm.EnsureLoadedAsync();
+            Assert(!offlineVm.IsLiveHttpMode, "Expected offline load before auth");
+            offlineVm.AddRecordTo("server_groups");
+            offlineApi.Configure(CoreEndpoint.FixedLocal(17880), null, allowLocalTokenReload: true);
+
+            // Mismatch: Core has rev-5, offline has SHA-256 revision -> conflict, no PATCH, restart callback skipped.
+            var patchesBefore = patchIfMatches.Count;
+            var restarted = false;
+            await offlineVm.SaveAndRestartCoreAsync(() => { restarted = true; return Task.CompletedTask; });
+            Assert(offlineVm.IsErrorStatus && offlineVm.IsDirty && !restarted && patchIfMatches.Count == patchesBefore,
+                "Expected offline->live mismatched revision to fail without PATCH or restart");
+            Assert(offlineVm.StatusMessage.Contains("changed while offline", StringComparison.Ordinal),
+                $"Expected conflict message, got: {offlineVm.StatusMessage}");
+
+            // Match: Core returns the exact offline revision -> seamless live PATCH succeeds.
+            var matchingHandler = new StubHttpMessageHandler(req =>
+            {
+                if (req.RequestUri!.AbsolutePath == "/api/v1/config/sections" && req.Method == HttpMethod.Get)
+                    return JsonResponse(System.Net.HttpStatusCode.OK, new JsonObject { ["revision"] = seeded.Revision, ["config"] = seeded.Sections.DeepClone(), ["restart_required"] = false }.ToJsonString(), seeded.Revision);
+                if (req.RequestUri.AbsolutePath == "/api/v1/config/sections" && req.Method == HttpMethod.Patch)
+                {
+                    Assert(req.Headers.IfMatch.FirstOrDefault()?.Tag == $"\"{seeded.Revision}\"", "Expected matching quoted If-Match");
+                    var patched = seeded.Sections.DeepClone().AsObject();
+                    var bodyObj = JsonNode.Parse(req.Content!.ReadAsStringAsync().GetAwaiter().GetResult())!.AsObject();
+                    foreach (var p in bodyObj) patched[p.Key] = p.Value?.DeepClone();
+                    return JsonResponse(System.Net.HttpStatusCode.OK, new JsonObject { ["revision"] = "live-after-sync", ["config"] = patched, ["restart_required"] = false }.ToJsonString(), "live-after-sync");
+                }
+                if (req.RequestUri.AbsolutePath == "/api/v1/rendering/browser/probe" && req.Method == HttpMethod.Post)
+                    return JsonResponse(System.Net.HttpStatusCode.OK, """{"resolved_path":"C:\\chrome.exe","product":"HeadlessChrome/134.0.0.0"}""");
+                if (req.RequestUri.AbsolutePath == "/api/v1/rendering/browser/apply" && req.Method == HttpMethod.Post)
+                {
+                    Assert(req.Headers.IfMatch.FirstOrDefault()?.Tag == $"\"{seeded.Revision}\"", "Expected ProbeAndApplyBrowserAsync to use live HTTP revision");
+                    return JsonResponse(System.Net.HttpStatusCode.OK, """{"ok":true}""");
+                }
+                if (req.RequestUri.AbsolutePath == "/api/v1/rendering/browser" && req.Method == HttpMethod.Get)
+                    return JsonResponse(System.Net.HttpStatusCode.OK, """{"platform":"win64","supported":true,"runtime_enabled":true,"runtime_browser_path":"C:\\chrome.exe","runtime_browser_version":"HeadlessChrome/134.0.0.0","managed":{"installed":false},"task":{"phase":"idle"}}""");
+                return JsonResponse(System.Net.HttpStatusCode.NotFound, "{}");
+            });
+            using var matchHttp = new HttpClient(matchingHandler);
+            var matchApi = new CoreApiClient(matchHttp);
+            var matchVm = new shitbotteam.ultra.desktop.ViewModels.SectionsViewModel(matchApi, offlineStore);
+            await matchVm.EnsureLoadedAsync();
+            matchVm.AddRecordTo("server_groups");
+            matchApi.Configure(CoreEndpoint.FixedLocal(17880), null, allowLocalTokenReload: true);
+            Assert(await matchVm.SaveAsync() && matchVm.IsLiveHttpMode && !matchVm.IsDirty,
+                "Expected offline->live save with matching revision to succeed");
+
+            // 8. ProbeAndApplyBrowserAsync uses live HTTP revision (no LocalConfigStore) and TemplatesViewModel handles rendering.browser event.
+            var eventStream = new CoreEventStreamService(matchApi);
+            var templatesVm = new shitbotteam.ultra.desktop.ViewModels.TemplatesViewModel(matchApi, eventStream);
+            templatesVm.BrowserPathInput = @"C:\chrome.exe";
+            await templatesVm.ProbeAndApplyBrowserAsync();
+            Assert(templatesVm.StatusMessage == "Browser probed and enabled immediately for image rendering.",
+                $"Expected ProbeAndApplyBrowserAsync success via live HTTP revision, got: {templatesVm.BrowserTaskText} / {templatesVm.StatusMessage}");
+        }
+        finally
+        {
+            if (Directory.Exists(syncDir)) Directory.Delete(syncDir, true);
+        }
+    }
+    finally
+    {
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+    }
+    Console.WriteLine("[PASS] CheckLiveHttpSectionsAndInstantCrudAsync");
+}
+
 CheckLocalization();
 await CheckCredentialReaderAsync();
 CheckContractsAndFormatters();
@@ -735,6 +1072,7 @@ CheckDesktopSettingsAndWhatsChanged();
 await CheckPendingWhatsChangedPersistenceAsync();
 await CheckSbuHeaderTokenlessLoopbackAndNewEndpointsAsync();
 await CheckDesktopConfigWorkflowAndUiContractsAsync();
+await CheckLiveHttpSectionsAndInstantCrudAsync();
 Assert(DisplayFormatters.EventTitle("admin_token.changed") == "管理员口令已更新", "Expected admin_token.changed localization");
 Console.WriteLine("ALL_DESKTOP_CHECKS_PASSED");
 

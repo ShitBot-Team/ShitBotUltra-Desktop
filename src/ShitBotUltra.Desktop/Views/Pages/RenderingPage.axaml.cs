@@ -338,7 +338,7 @@ public sealed partial class RenderingPage : UserControl, IDraftPage
         }
         else
         {
-            _sections.StatusMessage = "Configuration changed on disk by another editor. Reload and merge before saving.";
+            _sections.ReportError("Configuration changed on disk by another editor. Reload and merge before saving.");
         }
     }
 
@@ -359,7 +359,7 @@ public sealed partial class RenderingPage : UserControl, IDraftPage
             }
             else
             {
-                _sections.StatusMessage = "Configuration changed on disk by another editor. Reload and merge before saving.";
+                _sections.ReportError("Configuration changed on disk by another editor. Reload and merge before saving.");
             }
         }
     }

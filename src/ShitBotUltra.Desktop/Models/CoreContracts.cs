@@ -317,6 +317,27 @@ public sealed record CoreConfigurationSaveResult
     public bool RestartRequired { get; init; }
 }
 
+public sealed record CoreConfigSectionsResponse
+{
+    [JsonPropertyName("revision")]
+    public string Revision { get; init; } = string.Empty;
+
+    [JsonPropertyName("config")]
+    public System.Text.Json.Nodes.JsonObject Config { get; init; } = new();
+
+    [JsonPropertyName("restart_required")]
+    public bool RestartRequired { get; init; }
+}
+
+public sealed record CreateSecretResponse
+{
+    [JsonPropertyName("reference")]
+    public string Reference { get; init; } = string.Empty;
+
+    [JsonPropertyName("value")]
+    public string Value { get; init; } = string.Empty;
+}
+
 public sealed record CoreErrorEnvelope
 {
     [JsonPropertyName("error")]
@@ -899,7 +920,9 @@ public sealed record WebUiRequest([property: JsonPropertyName("enabled")] bool E
 public sealed record AdminTokenChangeRequest([property: JsonPropertyName("new_token")] string NewToken, [property: JsonPropertyName("generate")] bool Generate);
 public sealed record AdminTokenChangeResult([property: JsonPropertyName("updated")] bool Updated, [property: JsonPropertyName("token")] string Token);
 public sealed record BrowserProbeRequest([property: JsonPropertyName("browser_path")] string BrowserPath);
-public sealed record SecretCreateRequest([property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("value")] string Value);
+public sealed record SecretCreateRequest(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("value"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null);
 public sealed record TaskExecuteRequest([property: JsonPropertyName("request_id")] string RequestId, [property: JsonPropertyName("revision")] string Revision);
 public sealed record PluginEnableRequest([property: JsonPropertyName("version_revision")] string VersionRevision, [property: JsonPropertyName("grant")] JsonElement Grant, [property: JsonPropertyName("configuration")] JsonElement Configuration);
 public sealed record PluginGrantPayload(

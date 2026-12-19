@@ -63,7 +63,11 @@ public sealed partial class SectionToolbar : UserControl
             || e.PropertyName is nameof(SectionsViewModel.StatusMessage)
                 or nameof(SectionsViewModel.IsDirty)
                 or nameof(SectionsViewModel.IsBusy)
-                or nameof(SectionsViewModel.HasDocument))
+                or nameof(SectionsViewModel.HasDocument)
+                or nameof(SectionsViewModel.IsLiveHttpMode)
+                or nameof(SectionsViewModel.RestartRequired)
+                or nameof(SectionsViewModel.SelectedSection)
+                or nameof(SectionsViewModel.IsErrorStatus))
         {
             SyncState();
         }
@@ -73,14 +77,33 @@ public sealed partial class SectionToolbar : UserControl
     {
         var vm = ResolveViewModel();
         if (vm is null) return;
-        SyncedPill.IsVisible = vm.HasDocument && !vm.IsDirty;
-        DirtyPill.IsVisible = vm.IsDirty;
-        StatusText.Text = I18n.Text(vm.StatusMessage);
+        LivePill.IsVisible = vm.HasDocument && !vm.IsDirty && vm.IsLiveHttpMode && !vm.RestartRequired;
+        DirtyPill.IsVisible = vm.HasDocument && vm.IsDirty;
+        RestartPill.IsVisible = vm.HasDocument && !vm.IsDirty && vm.RestartRequired;
+        OfflinePill.IsVisible = vm.HasDocument && !vm.IsDirty && !vm.IsLiveHttpMode;
+
+        string hint;
+        if (!vm.HasDocument || vm.IsErrorStatus)
+            hint = I18n.Text(vm.StatusMessage);
+        else if (vm.IsDirty)
+            hint = I18n.Text(vm.IsLiveHttpMode
+                ? "Click Save to apply immediately and persist to cache & database."
+                : "Core is not connected. Changes write to local config.yaml for next startup.");
+        else if (vm.RestartRequired)
+            hint = I18n.Text("HTTP listener or database engine changed. Restart Core to switch connection.");
+        else if (vm.IsLiveHttpMode)
+            hint = I18n.Text("Changes are cached in memory, persisted to the database, and active immediately.");
+        else
+            hint = I18n.Text("Core is not connected. Changes write to local config.yaml for next startup.");
+
+        StatusText.Text = hint;
+        ToolTip.SetTip(StatusText, hint);
         BusyBar.IsVisible = vm.IsBusy;
         DiscardButton.IsEnabled = !vm.IsBusy && vm.IsDirty;
         ReloadButton.IsEnabled = !vm.IsBusy;
         JsonButton.IsEnabled = !vm.IsBusy && vm.HasDocument;
         SaveButton.IsEnabled = !vm.IsBusy && vm.HasDocument && vm.IsDirty;
+        SaveRestartButton.IsVisible = vm.RestartRequired || (vm.SelectedSection == "database" && vm.IsDirty);
         SaveRestartButton.IsEnabled = !vm.IsBusy && vm.HasDocument;
     }
 
@@ -124,8 +147,12 @@ public sealed partial class SectionToolbar : UserControl
             await vm.SaveAndRestartCoreAsync(async () =>
             {
                 var main = App.GetService<MainViewModel>();
-                if (main.IsManagedProcess)
-                    await main.RestartCoreCommand.ExecuteAsync(null);
+                if (!main.IsManagedProcess)
+                {
+                    vm.ReportError("This Core instance was not started by this Desktop session. Restart it from its own host.");
+                    return;
+                }
+                await main.RestartCoreCommand.ExecuteAsync(null);
             });
         }
     }

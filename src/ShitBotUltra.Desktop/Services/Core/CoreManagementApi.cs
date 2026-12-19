@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using shitbotteam.ultra.desktop.Models;
 
 namespace shitbotteam.ultra.desktop.Services;
@@ -71,6 +72,66 @@ public sealed partial class CoreApiClient
             }
         }
         throw new InvalidOperationException("Unreachable.");
+    }
+
+    public async Task<(string Revision, JsonObject Config, bool RestartRequired)> GetConfigSectionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var session = ConnectionVersion;
+        using var response = await SendAsync(HttpMethod.Get, "api/v1/config/sections", null, null, cancellationToken, session);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var payload = await response.Content.ReadFromJsonAsync(
+            CoreJsonContext.Default.CoreConfigSectionsResponse,
+            cancellationToken) ?? throw new InvalidDataException("Core returned no configuration sections.");
+        if (session != ConnectionVersion)
+            throw new OperationCanceledException("The Core connection changed while reading the response.");
+        var etagTag = response.Headers.ETag?.Tag;
+        var revision = !string.IsNullOrWhiteSpace(etagTag) ? etagTag.Trim('"') : payload.Revision;
+        if (string.IsNullOrWhiteSpace(revision))
+            throw new InvalidDataException("Core configuration revision is missing.");
+        return (revision, payload.Config ?? new JsonObject(), payload.RestartRequired);
+    }
+
+    public async Task<(string Revision, JsonObject Config, bool RestartRequired)> PatchConfigSectionsAsync(
+        JsonObject sections,
+        string expectedRevision,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sections);
+        if (string.IsNullOrWhiteSpace(expectedRevision))
+            throw new ArgumentException("A configuration revision is required.", nameof(expectedRevision));
+
+        var session = ConnectionVersion;
+        var cleanRevision = expectedRevision.Trim().Trim('"');
+        var ifMatch = $"\"{cleanRevision}\"";
+        using var response = await SendAsync(HttpMethod.Patch, "api/v1/config/sections", sections, ifMatch, cancellationToken, session);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var payload = await response.Content.ReadFromJsonAsync(
+            CoreJsonContext.Default.CoreConfigSectionsResponse,
+            cancellationToken) ?? throw new InvalidDataException("Core returned no saved configuration.");
+        if (session != ConnectionVersion)
+            throw new OperationCanceledException("The Core connection changed while reading the response.");
+        var etagTag = response.Headers.ETag?.Tag;
+        var revision = !string.IsNullOrWhiteSpace(etagTag) ? etagTag.Trim('"') : payload.Revision;
+        if (string.IsNullOrWhiteSpace(revision))
+            throw new InvalidDataException("Core configuration revision is missing.");
+        return (revision, payload.Config ?? new JsonObject(), payload.RestartRequired);
+    }
+
+    public Task<CreateSecretResponse> CreateSecretAsync(
+        string name,
+        string? value = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("A secret name is required.", nameof(name));
+        var normalizedValue = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        return SendJsonAsync<CreateSecretResponse>(
+            HttpMethod.Post,
+            "api/v1/secrets",
+            new SecretCreateRequest(name.Trim(), normalizedValue),
+            null,
+            cancellationToken);
     }
 
     public static string ManagementSegment(string value)

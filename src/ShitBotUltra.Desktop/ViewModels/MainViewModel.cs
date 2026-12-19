@@ -858,7 +858,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         _dispatcher.Enqueue(() =>
         {
             if (_disposed || _exiting || session != _apiClient.ConnectionVersion) return;
-            if (value.Type is "reset" or "webui.changed" or "admin_token.changed" or "connections" or "node.connected" or "node.disconnected" or "adapter.error" or "players.changed" or "bindings.changed")
+            if (value.Type is "reset" or "config.saved" or "tasks.reloaded" or "webui.changed" or "admin_token.changed" or "connections" or "node.connected" or "node.disconnected" or "adapter.error" or "players.changed" or "bindings.changed")
                 ScheduleRefresh();
         });
     }

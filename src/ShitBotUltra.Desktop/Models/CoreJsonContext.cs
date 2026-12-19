@@ -15,6 +15,8 @@ namespace shitbotteam.ultra.desktop.Models;
 [JsonSerializable(typeof(CoreConnectionsSnapshot))]
 [JsonSerializable(typeof(CoreConfigurationDocument))]
 [JsonSerializable(typeof(CoreConfigurationSaveResult))]
+[JsonSerializable(typeof(CoreConfigSectionsResponse))]
+[JsonSerializable(typeof(CreateSecretResponse))]
 [JsonSerializable(typeof(CoreErrorEnvelope))]
 [JsonSerializable(typeof(CoreError))]
 [JsonSerializable(typeof(BrowserState))]

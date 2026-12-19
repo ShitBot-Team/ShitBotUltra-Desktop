@@ -348,16 +348,16 @@ internal static class RecordEditorDialog
             owner,
             i18n.Text(GetDialogTitle(section, isEdit)),
             scroll,
-            i18n.Text(isEdit ? "Save changes" : "Create and save"),
-            i18n.Text("Stage in draft"),
+            i18n.Text(isEdit ? "Save" : "Create"),
+            null,
             i18n.Text("Cancel"),
-            async isPrimary =>
+            async _ =>
             {
                 ClearError();
                 try
                 {
                     var effectiveSecret = !string.IsNullOrEmpty(generatedSecret) ? generatedSecret : rawSecret;
-                    await sections.CommitRecordModalAsync(section, draft, existingRow, effectiveSecret, generateRandom: false, saveNow: isPrimary);
+                    await sections.CommitRecordModalAsync(section, draft, existingRow, effectiveSecret, generateRandom: false, saveNow: true);
                     return null;
                 }
                 catch (Exception ex)
@@ -368,7 +368,7 @@ internal static class RecordEditorDialog
             minWidth: 640,
             maxWidth: 800);
 
-        return result is ModalResult.Primary or ModalResult.Secondary;
+        return result == ModalResult.Primary;
     }
 
     private static Control BuildProtocolPicker(

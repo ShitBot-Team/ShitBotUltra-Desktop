@@ -252,13 +252,12 @@ public sealed partial class DatabasePage : UserControl, IDraftPage
         var rawValue = (SecretValueBox.Text ?? "").Trim();
         if (string.IsNullOrEmpty(rawValue))
         {
-            _sections.StatusMessage = "Enter the database DSN value first (at least 8 characters).";
+            _sections.ReportError("Enter the database DSN value first (at least 8 characters).");
             return;
         }
 
         var name = (SecretNameBox.Text ?? "").Trim();
-        await _sections.SaveDatabaseSecretAsync(string.IsNullOrEmpty(name) ? "database.dsn" : name, rawValue);
-        if (!string.IsNullOrEmpty(_sections.CreatedSecret))
+        if (await _sections.SaveDatabaseSecretAsync(string.IsNullOrEmpty(name) ? "database.dsn" : name, rawValue))
             SecretValueBox.Text = "";
     }
 

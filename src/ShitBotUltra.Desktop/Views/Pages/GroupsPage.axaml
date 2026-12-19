@@ -146,7 +146,8 @@
                         CornerRadius="14"
                         Padding="14,10">
                         <TextBlock
-                            Text="{loc:Tr 'This group is staged in config.yaml only. Save &amp; restart Core to manage its live blacklist and commands.'}"
+                            x:Name="DraftOnlyNoticeText"
+                            Text="{loc:Tr 'Core is currently offline. Connect or start Core to manage this group\'s live blacklist and commands.'}"
                             Foreground="{DynamicResource UltraWarningBrush}"
                             FontSize="12"
                             TextWrapping="Wrap" />

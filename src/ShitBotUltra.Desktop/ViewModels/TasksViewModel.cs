@@ -94,7 +94,7 @@ public partial class TasksViewModel : ObservableObject
             Runs.Add(new TaskRunRow(item.GetProperty("id").GetString() ?? "", item.GetProperty("task_name").GetString() ?? "",
                 item.GetProperty("status").GetString() ?? "", $"{created} · {info}"));
         }
-        StatusMessage = "Snapshot and latest 100 runs loaded. Saved configuration changes require a Core restart.";
+        StatusMessage = "Snapshot and latest 100 runs loaded.";
     });
     public Task ExecuteAsync() => RunAsync(async () =>
     {

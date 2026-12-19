@@ -55,6 +55,7 @@ public sealed partial class RoutesPage : UserControl, IDraftPage
     private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         _loaded = true;
+        _sections.SelectedSection = "routes";
         if (!_subscribed)
         {
             _sections.DraftChanged += OnStateChanged;
@@ -108,7 +109,7 @@ public sealed partial class RoutesPage : UserControl, IDraftPage
         }
         catch (Exception ex)
         {
-            _sections.StatusMessage = ex.Message;
+            _sections.ReportError(ex.Message);
         }
     }
 
@@ -119,13 +120,13 @@ public sealed partial class RoutesPage : UserControl, IDraftPage
             await _sections.EnsureLoadedAsync();
             if (!_sections.HasDocument)
             {
-                _sections.StatusMessage = "Load configuration for the current Core connection first.";
+                _sections.ReportError("Load configuration for the current Core connection first.");
                 return false;
             }
         }
         if (_sections.HasAdvancedDraft)
         {
-            _sections.StatusMessage = "Apply or discard the advanced JSON draft before editing forms.";
+            _sections.ReportError("Apply or discard the advanced JSON draft before editing forms.");
             return false;
         }
         return true;
@@ -213,7 +214,7 @@ public sealed partial class RoutesPage : UserControl, IDraftPage
         if (!_sections.HasDocument)
         {
             RoutesCardsHost.Children.Add(BuildEmptyCard(
-                I18n.Text("Loading shared config.yaml..."),
+                I18n.Text("Loading configuration..."),
                 showAdd: false,
                 showClearFilter: false));
             return;
@@ -378,17 +379,17 @@ public sealed partial class RoutesPage : UserControl, IDraftPage
         {
             if (_sections.HasAdvancedDraft)
             {
-                _sections.StatusMessage = "Apply or discard the advanced JSON draft before editing forms.";
+                _sections.ReportError("Apply or discard the advanced JSON draft before editing forms.");
                 return;
             }
             if (await ModalDialog.ShowConfirmAsync(
                 ModalDialog.RequireOwner(),
                 I18n.Text("Remove the selected record?"),
-                I18n.Text("Removal changes this draft only. Core rejects saving if another record still references it."),
+                I18n.Text("This removes the record immediately. Core rejects deletion if another record still references it."),
                 I18n.Text("Remove"),
                 I18n.Text("Cancel")))
             {
-                _sections.RemoveRecordFrom("routes", row);
+                await _sections.RemoveRecordAndSaveAsync("routes", row);
             }
         };
 
@@ -480,14 +481,14 @@ public sealed partial class RoutesPage : UserControl, IDraftPage
         };
         btn.Classes.Add("ultra-chip");
         btn.Classes.Set("ultra-chip-active", active);
-        btn.Click += (_, _) =>
+        btn.Click += async (_, _) =>
         {
             if (_sections.HasAdvancedDraft)
             {
-                _sections.StatusMessage = "Apply or discard the advanced JSON draft before editing forms.";
+                _sections.ReportError("Apply or discard the advanced JSON draft before editing forms.");
                 return;
             }
-            _sections.ToggleBoolean("routes", row.Data, path);
+            await _sections.ToggleBooleanAndSaveAsync("routes", row.Data, path);
         };
         return btn;
     }

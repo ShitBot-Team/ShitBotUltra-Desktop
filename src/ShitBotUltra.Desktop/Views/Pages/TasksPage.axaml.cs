@@ -16,6 +16,7 @@ public sealed partial class TasksPage : UserControl, IDraftPage
     public TasksViewModel ViewModel { get; }
     private readonly SectionsViewModel _sections;
     private bool _subscribed;
+    private bool _handlingTaskAction;
     public bool HasUnsavedChanges => ViewModel.IsExecuting || ViewModel.HasUncertainResult;
 
     public TasksPage(TasksViewModel viewModel, SectionsViewModel sections)
@@ -34,6 +35,7 @@ public sealed partial class TasksPage : UserControl, IDraftPage
         if (!_subscribed)
         {
             ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _sections.ConfigurationSaved += OnSectionsConfigurationSaved;
             I18n.LanguageChanged += SyncLocalizedTexts;
             _subscribed = true;
         }
@@ -45,8 +47,15 @@ public sealed partial class TasksPage : UserControl, IDraftPage
     {
         if (!_subscribed) return;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _sections.ConfigurationSaved -= OnSectionsConfigurationSaved;
         I18n.LanguageChanged -= SyncLocalizedTexts;
         _subscribed = false;
+    }
+
+    private async void OnSectionsConfigurationSaved()
+    {
+        if (_handlingTaskAction || !_subscribed || ViewModel.IsBusy) return;
+        await ViewModel.RefreshAsync();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -66,7 +75,7 @@ public sealed partial class TasksPage : UserControl, IDraftPage
 
     private async Task OpenTaskModalAsync(bool createNew)
     {
-        if (!_sections.HasDocument || !_sections.IsCurrentSession) await _sections.LoadAsync();
+        await _sections.EnsureLoadedAsync();
         if (!_sections.HasDocument)
         {
             ViewModel.StatusMessage = _sections.StatusMessage;
@@ -94,15 +103,72 @@ public sealed partial class TasksPage : UserControl, IDraftPage
             }
         }
 
-        if (await RecordEditorDialog.ShowAsync(ModalDialog.RequireOwner(), _sections, "tasks", row))
+        _handlingTaskAction = true;
+        try
         {
-            await ViewModel.RefreshAsync();
-            ViewModel.StatusMessage = _sections.StatusMessage;
+            if (await RecordEditorDialog.ShowAsync(ModalDialog.RequireOwner(), _sections, "tasks", row))
+            {
+                await ViewModel.RefreshAsync();
+                ViewModel.StatusMessage = _sections.StatusMessage;
+            }
+        }
+        finally
+        {
+            _handlingTaskAction = false;
         }
     }
 
     private async void OnNewTask(object? sender, RoutedEventArgs e) => await OpenTaskModalAsync(createNew: true);
     private async void OnEditTask(object? sender, RoutedEventArgs e) => await OpenTaskModalAsync(createNew: false);
+
+    private async void OnRemoveTask(object? sender, RoutedEventArgs e)
+    {
+        if (!_sections.HasDocument || !_sections.IsCurrentSession) await _sections.EnsureLoadedAsync();
+        if (!_sections.HasDocument)
+        {
+            ViewModel.StatusMessage = _sections.StatusMessage;
+            return;
+        }
+        if (_sections.HasAdvancedDraft)
+        {
+            ViewModel.StatusMessage = "Apply or discard the advanced JSON draft before editing forms.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(ViewModel.SelectedId))
+        {
+            ViewModel.StatusMessage = "Select a task first.";
+            return;
+        }
+        var row = _sections.FindRecordRow("tasks", ViewModel.SelectedId);
+        if (row is null)
+        {
+            ViewModel.StatusMessage = "The selected task is not present in the current configuration draft.";
+            return;
+        }
+        if (!await ModalDialog.ShowConfirmAsync(
+            ModalDialog.RequireOwner(),
+            I18n.Text("Remove the selected record?"),
+            I18n.Text("This removes the record immediately. Core rejects deletion if another record still references it."),
+            I18n.Text("Remove"),
+            I18n.Text("Cancel")))
+        {
+            return;
+        }
+        _handlingTaskAction = true;
+        try
+        {
+            if (await _sections.RemoveRecordAndSaveWithResultAsync("tasks", row))
+            {
+                ViewModel.SelectedId = "";
+                await ViewModel.RefreshAsync();
+            }
+            ViewModel.StatusMessage = _sections.StatusMessage;
+        }
+        finally
+        {
+            _handlingTaskAction = false;
+        }
+    }
 
     private async void OnTaskDoubleTapped(object? sender, TappedEventArgs e)
     {

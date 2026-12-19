@@ -554,7 +554,7 @@
 
                     <StackPanel Spacing="10" IsVisible="{Binding NoNetworks}">
                         <TextBlock
-                            Text="{loc:Tr 'No game networks configured yet. Add a Minecraft server node and restart Core to get started.'}"
+                            Text="{loc:Tr 'No game networks configured yet. Add a Minecraft server node to get started.'}"
                             Classes="ultra-muted" />
                         <Button
                             Content="{loc:Tr 'Add game server'}"

@@ -82,11 +82,13 @@ public partial class GroupsViewModel : ManagementViewModel
         }
     }
 
-    public Task RefreshAsync() => RunAsync(async () =>
+    public Task RefreshAsync(string? preferredGroupId = null) => RunAsync(async () =>
     {
         var session = Api.ConnectionVersion;
         var res = await Api.GetGroupsAsync();
-        var previousId = Session == session ? SelectedGroup?.Id : null;
+        var previousId = !string.IsNullOrEmpty(preferredGroupId)
+            ? preferredGroupId
+            : (Session == session ? SelectedGroup?.Id : null);
         Groups.Clear();
         foreach (var item in res.Items) Groups.Add(item);
         Session = session;
