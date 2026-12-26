@@ -6,10 +6,11 @@
     x:Class="shitbotteam.ultra.desktop.MainWindow"
     x:DataType="vm:MainViewModel"
     Title="ShitBotUltra Desktop"
-    Width="1360"
-    Height="880"
+    Width="1080"
+    Height="680"
     MinWidth="940"
     MinHeight="640"
+    WindowStartupLocation="CenterScreen"
     TransparencyLevelHint="AcrylicBlur,Blur,None"
     Background="{DynamicResource UltraBackgroundBrush}">
 
