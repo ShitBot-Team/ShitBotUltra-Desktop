@@ -53,6 +53,8 @@ public sealed record DesktopSettings
 
     public bool SidebarCollapsed { get; set; }
 
+    public bool QuickStartDismissed { get; set; }
+
     public string? LastSeenAppVersion { get; set; }
 
     public DesktopSettings NormalizeAppearance() => this with

@@ -138,7 +138,50 @@ public sealed partial class MainWindow : Window
         await _settingsViewModel.LoadAsync();
         ApplyCurrentGlassAppearance();
         await _viewModel.InitializeAsync();
+        if (await CheckStartupQuickStartAsync())
+            return;
         await CheckStartupWhatsChangedAsync();
+    }
+
+    private async void OnQuickStartClicked(object? sender, RoutedEventArgs e)
+    {
+        var target = await QuickStartDialog.ShowAsync(
+            this,
+            _services.GetRequiredService<CoreApiClient>(),
+            _sectionsViewModel,
+            _settingsViewModel,
+            startInWizard: true);
+        if (!string.IsNullOrWhiteSpace(target))
+            await NavigateAsync(target);
+    }
+
+    private async Task<bool> CheckStartupQuickStartAsync()
+    {
+        try
+        {
+            if (_viewModel.NeedsPublicTokenChange) return false;
+            var settings = await _settingsStore.LoadAsync();
+            if (settings.QuickStartDismissed) return false;
+            await _sectionsViewModel.EnsureLoadedAsync();
+            if (!_sectionsViewModel.HasDocument) return false;
+            if (_sectionsViewModel.GetCollectionRows("nodes").Count > 0
+                || _sectionsViewModel.GetCollectionRows("connections").Count > 0)
+                return false;
+
+            var target = await QuickStartDialog.ShowAsync(
+                this,
+                _services.GetRequiredService<CoreApiClient>(),
+                _sectionsViewModel,
+                _settingsViewModel,
+                startInWizard: false);
+            if (!string.IsNullOrWhiteSpace(target))
+                await NavigateAsync(target);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void OnGroupHeaderClick(object? sender, RoutedEventArgs e)

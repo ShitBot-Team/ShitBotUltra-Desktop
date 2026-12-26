@@ -396,6 +396,12 @@
                             </Button>
 
                             <Button
+                                Click="OnQuickStartClicked"
+                                Classes="ultra-secondary"
+                                ToolTip.Tip="{loc:Tr 'Open Quick Start wizard'}"
+                                Content="{loc:Tr 'Quick Start'}" />
+
+                            <Button
                                 Command="{Binding OpenWebUiCommand}"
                                 IsEnabled="{Binding CanOpenWebUi}"
                                 Classes="ultra-secondary"

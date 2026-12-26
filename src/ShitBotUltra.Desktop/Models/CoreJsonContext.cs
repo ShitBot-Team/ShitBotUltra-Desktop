@@ -87,6 +87,8 @@ namespace shitbotteam.ultra.desktop.Models;
 [JsonSerializable(typeof(PasswordResetEmailsResponse))]
 [JsonSerializable(typeof(SetPlayerRecoveryEmailRequest))]
 [JsonSerializable(typeof(SetPlayerRecoveryEmailResult))]
+[JsonSerializable(typeof(QQOfficialBindTask))]
+[JsonSerializable(typeof(QQOfficialBindPollResult))]
 [JsonSerializable(typeof(JsonElement))]
 [JsonSerializable(typeof(JsonObject))]
 [JsonSerializable(typeof(string))]

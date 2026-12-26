@@ -234,6 +234,15 @@ internal static class RecordEditorDialog
         var rendering = false;
         var rawSecret = "";
         var generatedSecret = "";
+        var qqMode = !persisted && section == "connections" && string.Equals(draft["type"]?.ToString(), "qq.official", StringComparison.Ordinal) ? "scan" : "manual";
+        var qqBoundDone = false;
+        QQOfficialQuickBindPanel? qqBindPanel = null;
+
+        void DisposeQqBind()
+        {
+            qqBindPanel?.Dispose();
+            qqBindPanel = null;
+        }
 
         var formHost = new StackPanel { Spacing = 14 };
         var inlineError = new TextBlock
@@ -256,14 +265,77 @@ internal static class RecordEditorDialog
             try
             {
                 formHost.Children.Clear();
+                DisposeQqBind();
 
                 if (section == "connections")
                 {
                     formHost.Children.Add(BuildProtocolPicker(i18n, sections, draft, persisted, () =>
                     {
                         ClearError();
+                        qqBoundDone = false;
+                        qqMode = !persisted && string.Equals(draft["type"]?.ToString(), "qq.official", StringComparison.Ordinal) ? "scan" : "manual";
                         Rebuild();
                     }));
+
+                    if (!persisted && string.Equals(draft["type"]?.ToString(), "qq.official", StringComparison.Ordinal))
+                    {
+                        var modeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                        var scanBtn = new Button { Content = i18n.Text("One-click QR Setup") };
+                        scanBtn.Classes.Add(qqMode == "scan" ? "ultra-primary" : "ultra-secondary");
+                        scanBtn.Click += (_, _) => { qqMode = "scan"; ClearError(); Rebuild(); };
+                        var manualBtn = new Button { Content = i18n.Text("Manual Entry") };
+                        manualBtn.Classes.Add(qqMode == "manual" ? "ultra-primary" : "ultra-secondary");
+                        manualBtn.Click += (_, _) => { qqMode = "manual"; ClearError(); Rebuild(); };
+                        modeRow.Children.Add(scanBtn);
+                        modeRow.Children.Add(manualBtn);
+                        formHost.Children.Add(modeRow);
+
+                        if (qqBoundDone)
+                        {
+                            var boundNote = new Border
+                            {
+                                Child = new TextBlock
+                                {
+                                    Text = i18n.Text("QQ bot bound via QR scan. Click Save to apply."),
+                                    TextWrapping = TextWrapping.Wrap,
+                                    FontSize = 12
+                                }
+                            };
+                            boundNote.Classes.Add("ultra-subcard");
+                            formHost.Children.Add(boundNote);
+                            formHost.Children.Add(QQOfficialQuickBindPanel.BuildChecklist(i18n));
+                        }
+                        else if (qqMode == "scan")
+                        {
+                            qqBindPanel = new QQOfficialQuickBindPanel(
+                                App.GetService<CoreApiClient>(),
+                                owner,
+                                (appId, secretRef) =>
+                                {
+                                    draft["account_id"] = appId;
+                                    draft["token"] = secretRef;
+                                    draft["enabled"] = true;
+                                    rawSecret = "";
+                                    generatedSecret = "";
+                                    var curId = draft["id"]?.ToString() ?? "";
+                                    if (string.IsNullOrEmpty(curId) || curId.StartsWith("connection-", StringComparison.Ordinal))
+                                    {
+                                        if (appId.Length >= 6) draft["id"] = $"qq-{appId[^6..]}";
+                                    }
+                                    qqBoundDone = true;
+                                    qqMode = "manual";
+                                    ClearError();
+                                    Rebuild();
+                                },
+                                msg =>
+                                {
+                                    inlineError.Text = msg;
+                                    inlineError.IsVisible = true;
+                                },
+                                autoStart: true);
+                            formHost.Children.Add(qqBindPanel.View);
+                        }
+                    }
                 }
 
                 if (section == "routes")
@@ -344,7 +416,10 @@ internal static class RecordEditorDialog
             Content = root
         };
 
-        var result = await ModalDialog.ShowCustomAsync(
+        ModalResult result;
+        try
+        {
+            result = await ModalDialog.ShowCustomAsync(
             owner,
             i18n.Text(GetDialogTitle(section, isEdit)),
             scroll,
@@ -367,6 +442,11 @@ internal static class RecordEditorDialog
             },
             minWidth: 640,
             maxWidth: 800);
+        }
+        finally
+        {
+            DisposeQqBind();
+        }
 
         return result == ModalResult.Primary;
     }

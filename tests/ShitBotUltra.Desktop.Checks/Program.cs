@@ -1227,8 +1227,95 @@ static async Task CheckLiveTelemetryStreamAsync()
     Console.WriteLine("[PASS] CheckLiveTelemetryStreamAsync");
 }
 
+static async Task CheckQuickStartAndQQBindAsync()
+{
+    var legacyJson = """{"corePort":17880}""";
+    var legacy = JsonSerializer.Deserialize(legacyJson, CoreJsonContext.Default.DesktopSettings);
+    Assert(legacy is not null && !legacy.QuickStartDismissed, "Expected legacy DesktopSettings to default QuickStartDismissed=false");
+
+    var taskSample = new QQOfficialBindTask
+    {
+        Id = "0123456789abcdef0123456789abcdef",
+        QrCodeUrl = "https://q.qq.com/qqbot/openclaw/connect.html?task_id=abc&_wv=2",
+        IntervalSeconds = 2,
+        ExpiresAt = DateTimeOffset.Parse("2026-12-26T12:00:00Z")
+    };
+    var taskRoundTrip = JsonSerializer.Deserialize(
+        JsonSerializer.Serialize(taskSample, CoreJsonContext.Default.QQOfficialBindTask),
+        CoreJsonContext.Default.QQOfficialBindTask);
+    Assert(taskRoundTrip?.Id == taskSample.Id && taskRoundTrip.QrCodeUrl == taskSample.QrCodeUrl,
+        "Expected QQOfficialBindTask CoreJsonContext round-trip");
+
+    var pollSample = new QQOfficialBindPollResult
+    {
+        Status = "created",
+        AppId = "102030",
+        SecretReference = "file:qq-official-102030.secret"
+    };
+    var pollRoundTrip = JsonSerializer.Deserialize(
+        JsonSerializer.Serialize(pollSample, CoreJsonContext.Default.QQOfficialBindPollResult),
+        CoreJsonContext.Default.QQOfficialBindPollResult);
+    Assert(pollRoundTrip?.Status == "created" && pollRoundTrip.SecretReference == pollSample.SecretReference,
+        "Expected QQOfficialBindPollResult CoreJsonContext round-trip");
+
+    var fakePng = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 };
+    var seenMethods = new List<string>();
+    using var http = new HttpClient(new StubHttpMessageHandler(req =>
+    {
+        seenMethods.Add($"{req.Method} {req.RequestUri!.AbsolutePath}");
+        Assert(req.Headers.TryGetValues(CoreApiClient.ClientHeaderName, out var vals) && vals.Single() == CoreApiClient.ClientHeaderValue,
+            "Expected X-SBU-Client header on QQ bind request");
+        if (req.Method == HttpMethod.Post && req.RequestUri.AbsolutePath == "/api/v1/qq-official/bind-tasks")
+        {
+            return new HttpResponseMessage(System.Net.HttpStatusCode.Created)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(taskSample, CoreJsonContext.Default.QQOfficialBindTask), System.Text.Encoding.UTF8, "application/json")
+            };
+        }
+        if (req.Method == HttpMethod.Post && req.RequestUri.AbsolutePath == $"/api/v1/qq-official/bind-tasks/{taskSample.Id}/poll")
+        {
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(pollSample, CoreJsonContext.Default.QQOfficialBindPollResult), System.Text.Encoding.UTF8, "application/json")
+            };
+        }
+        if (req.Method == HttpMethod.Get && req.RequestUri.AbsolutePath == $"/api/v1/qq-official/bind-tasks/{taskSample.Id}/qr.png")
+        {
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(fakePng) { Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png") } }
+            };
+        }
+        if (req.Method == HttpMethod.Delete && req.RequestUri.AbsolutePath == $"/api/v1/qq-official/bind-tasks/{taskSample.Id}")
+        {
+            return new HttpResponseMessage(System.Net.HttpStatusCode.NoContent);
+        }
+        return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+    }));
+    var client = new CoreApiClient(http);
+    client.Configure(CoreEndpoint.FixedLocal(17880), null, allowLocalTokenReload: false);
+
+    var created = await client.CreateQQOfficialBindTaskAsync();
+    Assert(created.Id == taskSample.Id, "Expected created bind task id");
+    var qrBytes = await client.GetQQOfficialBindQrPngAsync(created.Id);
+    Assert(qrBytes.SequenceEqual(fakePng), "Expected PNG bytes from GetQQOfficialBindQrPngAsync");
+    var polled = await client.PollQQOfficialBindTaskAsync(created.Id);
+    Assert(polled.Status == "created" && polled.AppId == "102030", "Expected created poll result");
+    await client.DeleteQQOfficialBindTaskAsync(created.Id);
+    Assert(seenMethods.Count == 4, $"Expected 4 bind HTTP calls, got {seenMethods.Count}");
+
+    var i18n = LocalizationService.Current;
+    i18n.SetPreference("zh-CN");
+    Assert(i18n.Text("Quick Start") == "快速开始", "Expected Quick Start zh-CN translation");
+    Assert(i18n.Text("One-click QR Setup") == "扫码一键创建", "Expected One-click QR Setup zh-CN translation");
+    Assert(i18n.Text("Bridge Token (shown once)") == "桥接 Token（仅展示这一次）", "Expected Bridge Token zh-CN translation");
+
+    Console.WriteLine("[PASS] CheckQuickStartAndQQBindAsync");
+}
+
 await CheckLiveHttpSectionsAndInstantCrudAsync();
 await CheckLiveTelemetryStreamAsync();
+await CheckQuickStartAndQQBindAsync();
 Assert(DisplayFormatters.EventTitle("admin_token.changed") == "管理员口令已更新", "Expected admin_token.changed localization");
 Console.WriteLine("ALL_DESKTOP_CHECKS_PASSED");
 

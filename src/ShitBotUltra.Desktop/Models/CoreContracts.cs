@@ -926,6 +926,39 @@ public sealed record SetPlayerRecoveryEmailResult
     public bool Saved { get; init; }
 }
 
+public sealed record QQOfficialBindTask
+{
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = string.Empty;
+
+    [JsonPropertyName("qrcode_url")]
+    public string QrCodeUrl { get; init; } = string.Empty;
+
+    [JsonPropertyName("interval_seconds")]
+    public int IntervalSeconds { get; init; } = 2;
+
+    [JsonPropertyName("expires_at")]
+    public DateTimeOffset ExpiresAt { get; init; }
+}
+
+public sealed record QQOfficialBindPollResult
+{
+    [JsonPropertyName("status")]
+    public string Status { get; init; } = string.Empty;
+
+    [JsonPropertyName("app_id")]
+    public string? AppId { get; init; }
+
+    [JsonPropertyName("secret_reference")]
+    public string? SecretReference { get; init; }
+
+    [JsonPropertyName("code")]
+    public string? Code { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}
+
 // Reflection-free request DTOs for Trim/AOT serialization
 public sealed record EmptyObjectRequest;
 public sealed record ConfigurationValidationResult([property: JsonPropertyName("valid")] bool Valid);

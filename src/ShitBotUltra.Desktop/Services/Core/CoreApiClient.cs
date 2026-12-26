@@ -809,6 +809,29 @@ public sealed partial class CoreApiClient
     public Task<DatabaseTestResult> TestDatabaseConnectionAsync(DatabaseConfigPayload body, CancellationToken cancellationToken = default) =>
         SendJsonAsync<DatabaseTestResult>(HttpMethod.Post, "api/v1/database/test", body, null, cancellationToken);
 
+    public Task<QQOfficialBindTask> CreateQQOfficialBindTaskAsync(CancellationToken cancellationToken = default) =>
+        SendJsonAsync<QQOfficialBindTask>(HttpMethod.Post, "api/v1/qq-official/bind-tasks", new EmptyObjectRequest(), null, cancellationToken);
+
+    public Task<QQOfficialBindPollResult> PollQQOfficialBindTaskAsync(string id, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<QQOfficialBindPollResult>(HttpMethod.Post, $"api/v1/qq-official/bind-tasks/{ManagementSegment(id)}/poll", new EmptyObjectRequest(), null, cancellationToken);
+
+    public Task<byte[]> GetQQOfficialBindQrPngAsync(string id, CancellationToken cancellationToken = default) =>
+        GetBytesAsync($"api/v1/qq-official/bind-tasks/{ManagementSegment(id)}/qr.png", 256 * 1024, cancellationToken);
+
+    public async Task DeleteQQOfficialBindTaskAsync(string id, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendAsync(HttpMethod.Delete, $"api/v1/qq-official/bind-tasks/{ManagementSegment(id)}", null, null, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task<byte[]> GetBytesAsync(string path, long maxBytes, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendAsync(HttpMethod.Get, path, null, null, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        await LoadIntoBufferBoundedAsync(response.Content, maxBytes, cancellationToken);
+        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
     public async Task<NetworkAccessSnapshot> GetNetworkAccessAsync(CancellationToken cancellationToken = default)
     {
         using var response = await SendAsync(HttpMethod.Get, "api/v1/http/network-access", null, null, cancellationToken);

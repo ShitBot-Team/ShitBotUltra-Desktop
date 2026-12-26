@@ -381,6 +381,15 @@ public partial class SettingsViewModel : ObservableObject
         _savedSettings = updated;
     }
 
+    public async Task SetQuickStartDismissedAsync(bool dismissed, CancellationToken cancellationToken = default)
+    {
+        var latest = await _settingsStore.LoadAsync(cancellationToken);
+        if (latest.QuickStartDismissed == dismissed) return;
+        var updated = latest with { QuickStartDismissed = dismissed };
+        await _settingsStore.SaveAsync(updated, cancellationToken);
+        _savedSettings = updated;
+    }
+
     public async Task<bool> CheckHasCustomAdminTokenAsync(CancellationToken cancellationToken = default)
     {
         if (_mainViewModel.IsConnected && _mainViewModel.Status is { } status)
