@@ -52,16 +52,19 @@
                         <Border Padding="8,10" BorderBrush="{DynamicResource UltraBorderBrush}" BorderThickness="0,0,0,1">
                             <StackPanel Spacing="6">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                    <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraDangerBrush}" IsVisible="{Binding IsError}" VerticalAlignment="Center" />
-                                    <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraWarningBrush}" IsVisible="{Binding IsWarning}" VerticalAlignment="Center" />
-                                    <Ellipse Width="8" Height="8" Fill="{DynamicResource UltraAccentBrush}" IsVisible="{Binding IsInfo}" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Source}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                    <Border Grid.Column="2" Background="{DynamicResource UltraRaisedBrush}" Padding="8,2" CornerRadius="999" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding LevelDisplay}" Classes="ultra-muted" FontSize="11" />
+                                    <Border Background="{DynamicResource UltraDangerSoftBrush}" Padding="7,2" CornerRadius="5" IsVisible="{Binding IsError}" VerticalAlignment="Center">
+                                        <TextBlock Text="ERROR" Foreground="{DynamicResource UltraDangerBrush}" FontSize="10" FontWeight="Bold" />
                                     </Border>
+                                    <Border Background="{DynamicResource UltraWarningSoftBrush}" Padding="7,2" CornerRadius="5" IsVisible="{Binding IsWarning}" VerticalAlignment="Center">
+                                        <TextBlock Text="WARN" Foreground="{DynamicResource UltraWarningBrush}" FontSize="10" FontWeight="Bold" />
+                                    </Border>
+                                    <Border Background="{DynamicResource UltraAccentSoftBrush}" Padding="7,2" CornerRadius="5" IsVisible="{Binding IsInfo}" VerticalAlignment="Center">
+                                        <TextBlock Text="INFO" Foreground="{DynamicResource UltraAccentBrush}" FontSize="10" FontWeight="Bold" />
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="{Binding Source}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="{Binding TimeDisplay}" Classes="ultra-muted" FontSize="11" VerticalAlignment="Center" />
                                 </Grid>
-                                <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="18,0,0,0" />
-                                <TextBlock Text="{Binding TimeDisplay}" Classes="ultra-muted" FontSize="12" Margin="18,0,0,0" />
+                                <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="54,0,0,0" />
                             </StackPanel>
                         </Border>
                     </DataTemplate>

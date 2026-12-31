@@ -1179,8 +1179,12 @@ public sealed record CoreEventRow(
     string RawData,
     string TimeDisplay,
     bool IsWarning,
+    string Level,
     DateTimeOffset ReceivedAt)
 {
+    public bool IsError => string.Equals(Level, "ERROR", StringComparison.Ordinal);
+    public bool IsWarn => string.Equals(Level, "WARN", StringComparison.Ordinal);
+    public bool IsInfo => !IsError && !IsWarn;
     public bool IsNormal => !IsWarning;
     public bool HasSummary => !string.IsNullOrWhiteSpace(Summary);
     public bool HasRaw => !string.IsNullOrWhiteSpace(RawData);
@@ -1191,11 +1195,9 @@ public sealed record CoreEventRow(
         var id = value.Id ?? string.Concat(value.Type, ":", value.ReceivedAt.ToUnixTimeMilliseconds());
         var title = Services.DisplayFormatters.EventTitle(value.Type);
         var summary = Services.DisplayFormatters.FormatEventSummary(value.Type, value.Data);
-        var isWarning = value.Type.Contains("error", StringComparison.OrdinalIgnoreCase)
-            || value.Type.Contains("failed", StringComparison.OrdinalIgnoreCase)
-            || value.Type.Contains("disconnected", StringComparison.OrdinalIgnoreCase)
-            || value.Type.Contains("unconfirmed", StringComparison.OrdinalIgnoreCase);
-        return new CoreEventRow(id, value.Type, title, summary, raw, Services.DisplayFormatters.FormatTimestamp(value.ReceivedAt, includeSeconds: true), isWarning, value.ReceivedAt);
+        var level = Services.DisplayFormatters.EventLevel(value.Type, value.Data);
+        var isWarning = level is "WARN" or "ERROR";
+        return new CoreEventRow(id, value.Type, title, summary, raw, Services.DisplayFormatters.FormatTimestamp(value.ReceivedAt, includeSeconds: true), isWarning, level, value.ReceivedAt);
     }
 
     private static string FormatRaw(string data)

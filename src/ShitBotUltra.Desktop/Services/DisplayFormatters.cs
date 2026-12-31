@@ -208,13 +208,70 @@ internal static partial class DisplayFormatters
         "connections" => LocalizationService.Current.Text("Connections snapshot"),
         "template.imported" => LocalizationService.Current.Text("Template imported"),
         "template.published" => LocalizationService.Current.Text("Template published"),
+        "tasks.reloaded" => LocalizationService.Current.Text("Scheduled tasks reloaded"),
+        "tasks.changed" => LocalizationService.Current.Text("Scheduled tasks updated"),
+        "tasks.paused" => LocalizationService.Current.Text("Task scheduler paused"),
+        "plugin.state" => LocalizationService.Current.Text("Plugin state changed"),
+        "render.failed" => LocalizationService.Current.Text("Image render failed"),
+        "conversation.observed" => LocalizationService.Current.Text("New conversation observed"),
         "rendering.browser" or "browser.download.changed" => LocalizationService.Current.Text("Headless browser task updated"),
         "import.completed" => LocalizationService.Current.Text("Whitelist import committed"),
         "import.restored" => LocalizationService.Current.Text("Whitelist import restored"),
         "password.reset" => LocalizationService.Current.Text("Password reset executed"),
+        "password.changed" => LocalizationService.Current.Text("Player password changed"),
         "reset" => LocalizationService.Current.Text("Event stream resynchronized"),
         _ => string.IsNullOrWhiteSpace(type) ? LocalizationService.Current.Text("Core event") : type
     };
+
+    public static string EventLevel(string? type, string? rawJson)
+    {
+        var lower = (type ?? string.Empty).ToLowerInvariant();
+        if (lower is "adapter.error" or "delivery.failed" or "render.failed"
+            || lower.Contains("error", StringComparison.Ordinal)
+            || lower.Contains("failed", StringComparison.Ordinal))
+        {
+            return "ERROR";
+        }
+        if (!string.IsNullOrWhiteSpace(rawJson))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(rawJson);
+                var root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("data", out var nested) && nested.ValueKind == JsonValueKind.Object)
+                    root = nested;
+                if (root.ValueKind == JsonValueKind.Object)
+                {
+                    if (lower == "config.saved" && root.TryGetProperty("restart_required", out var rr) && rr.ValueKind == JsonValueKind.True)
+                        return "WARN";
+                    if (lower is "password.reset" or "password.changed" && string.Equals(ReadJsonString(root, "status"), "failed", StringComparison.OrdinalIgnoreCase))
+                        return "ERROR";
+                    if (lower is "rendering.browser" or "browser.download.changed" && root.TryGetProperty("task", out var taskObj) && taskObj.ValueKind == JsonValueKind.Object)
+                    {
+                        var phase = ReadJsonString(taskObj, "phase");
+                        if (string.Equals(phase, "failed", StringComparison.OrdinalIgnoreCase)) return "ERROR";
+                        if (string.Equals(phase, "canceled", StringComparison.OrdinalIgnoreCase)) return "WARN";
+                    }
+                    if (lower == "update.changed")
+                    {
+                        if (!string.IsNullOrWhiteSpace(ReadJsonString(root, "last_error"))
+                            || string.Equals(ReadJsonString(root, "phase"), "failed", StringComparison.OrdinalIgnoreCase))
+                            return "ERROR";
+                    }
+                }
+            }
+            catch (JsonException) { }
+        }
+        if (lower is "node.disconnected" or "kick.unconfirmed" or "tasks.paused"
+            || lower.Contains("disconnect", StringComparison.Ordinal)
+            || lower.Contains("unconfirmed", StringComparison.Ordinal)
+            || lower.Contains("paused", StringComparison.Ordinal)
+            || lower.Contains("warn", StringComparison.Ordinal))
+        {
+            return "WARN";
+        }
+        return "INFO";
+    }
 
     public static string PasswordDeliveryModeLabel(string? mode) => mode switch
     {

@@ -83,6 +83,9 @@ internal static partial class QuickStartDialog
         var savedBot = false;
         var savedBotType = "";
         var savedBotId = "";
+        var savedBotToken = "";
+        var savedBotTokenRef = "";
+        var hasNewBotToken = false;
         var savedGroup = false;
         var savedGroupId = "";
         var savedNode = false;
@@ -325,19 +328,25 @@ internal static partial class QuickStartDialog
             try
             {
                 var resolvedBotRef = botTokenRef.Trim();
+                var plainBotToken = "";
+                var createdNewBotToken = false;
                 if (platform != "skip" && string.IsNullOrEmpty(resolvedBotRef))
                 {
                     var key = $"{botId.Trim()}::{botGenerateSecret}::{botRawSecret.Trim()}";
                     if (cachedBotSecret?.Key == key)
                     {
                         resolvedBotRef = cachedBotSecret.Value.Ref;
+                        plainBotToken = cachedBotSecret.Value.Value;
+                        createdNewBotToken = botGenerateSecret && !string.IsNullOrEmpty(plainBotToken);
                     }
                     else
                     {
                         var temp = new JsonObject { ["id"] = botId.Trim() };
                         var val = await sections.ResolveInlineSecretAsync("connections", temp, botRawSecret.Trim(), botGenerateSecret);
                         resolvedBotRef = temp["token"]?.ToString() ?? "";
-                        cachedBotSecret = (key, resolvedBotRef, val ?? "");
+                        plainBotToken = val ?? "";
+                        createdNewBotToken = botGenerateSecret && !string.IsNullOrEmpty(plainBotToken);
+                        cachedBotSecret = (key, resolvedBotRef, plainBotToken);
                     }
                 }
 
@@ -464,6 +473,9 @@ internal static partial class QuickStartDialog
                 savedBot = platform != "skip";
                 savedBotType = savedBot ? platform : "";
                 savedBotId = botId.Trim();
+                savedBotToken = plainBotToken;
+                savedBotTokenRef = resolvedBotRef;
+                hasNewBotToken = createdNewBotToken;
                 savedGroup = groupCreated;
                 savedGroupId = targetNetId;
                 savedNode = createServer;
@@ -565,10 +577,17 @@ internal static partial class QuickStartDialog
                 }
                 else
                 {
+                    var saveLabel = busy
+                        ? "Saving..."
+                        : !createServer
+                            ? "Save bot configuration"
+                            : generateNodeToken
+                                ? "Save and generate token"
+                                : "Save configuration";
                     var saveBtn = new Button
                     {
-                        Content = i18n.Text(busy ? "Saving..." : "Save and generate token"),
-                        IsEnabled = !busy
+                        Content = i18n.Text(saveLabel),
+                        IsEnabled = !busy && (createServer || platform != "skip")
                     };
                     saveBtn.Classes.Add("ultra-primary");
                     saveBtn.Click += async (_, _) => await SaveAllAsync();
@@ -717,7 +736,7 @@ internal static partial class QuickStartDialog
                                     ShowError("");
                                 },
                                 ShowError,
-                                autoStart: true);
+                                autoStart: false);
                             contentHost.Children.Add(qqBindPanel.View);
                         }
                         else
@@ -793,6 +812,22 @@ internal static partial class QuickStartDialog
                 var createServerCheck = new CheckBox { Content = i18n.Text("Also create a game server node"), IsChecked = createServer };
                 createServerCheck.IsCheckedChanged += (_, _) => { createServer = createServerCheck.IsChecked == true; Rebuild(); };
                 contentHost.Children.Add(createServerCheck);
+
+                if (!createServer)
+                {
+                    var skipServerNotice = new TextBlock
+                    {
+                        Text = i18n.Text(platform == "skip"
+                            ? "Select a bot platform on step 1 or enable creating a game server node."
+                            : "Only the bot configuration will be saved. You can add server nodes later in Game servers."),
+                        TextWrapping = TextWrapping.Wrap,
+                        FontSize = 12
+                    };
+                    skipServerNotice.Classes.Add("ultra-muted");
+                    var noticeCard = new Border { Child = skipServerNotice };
+                    noticeCard.Classes.Add("ultra-subcard");
+                    contentHost.Children.Add(noticeCard);
+                }
 
                 if (createServer)
                 {
@@ -874,8 +909,8 @@ internal static partial class QuickStartDialog
                     nIdBox.TextChanged += (_, _) => nodeId = nIdBox.Text ?? "";
                     var sIdBox = new TextBox { Text = serverId, Watermark = "survival" };
                     sIdBox.TextChanged += (_, _) => serverId = sIdBox.Text ?? "";
-                    contentHost.Children.Add(ModalDialog.LabeledControl(i18n.Text("Node ID (node_id) *"), nIdBox));
-                    contentHost.Children.Add(ModalDialog.LabeledControl(i18n.Text("Server ID (server_id) *"), sIdBox));
+                    contentHost.Children.Add(ModalDialog.LabeledControl(i18n.Text("Node ID *"), nIdBox));
+                    contentHost.Children.Add(ModalDialog.LabeledControl(i18n.Text("Server ID *"), sIdBox));
 
                     var genTokenCheck = new CheckBox { Content = i18n.Text("Generate random Bridge token automatically"), IsChecked = generateNodeToken };
                     var nodeTokBox = new TextBox { Text = rawNodeToken, PasswordChar = '●', IsEnabled = !generateNodeToken, Watermark = i18n.Text("Custom Bridge token (32+ chars) or file:...") };
@@ -888,7 +923,7 @@ internal static partial class QuickStartDialog
                     contentHost.Children.Add(genTokenCheck);
                     contentHost.Children.Add(ModalDialog.LabeledControl(i18n.Text("Bridge Token"), nodeTokBox));
 
-                    var gateCheck = new CheckBox { Content = i18n.Text("Enable login gate (login_gate)"), IsChecked = loginGate };
+                    var gateCheck = new CheckBox { Content = i18n.Text("Enable login gate"), IsChecked = loginGate };
                     gateCheck.IsCheckedChanged += (_, _) => loginGate = gateCheck.IsChecked == true;
                     contentHost.Children.Add(gateCheck);
                 }
@@ -917,6 +952,16 @@ internal static partial class QuickStartDialog
             summaryCard.Classes.Add("ultra-subcard");
             contentHost.Children.Add(summaryCard);
 
+            if (savedBot && hasNewBotToken)
+            {
+                var botTokenStack = new StackPanel { Spacing = 8 };
+                botTokenStack.Children.Add(BuildCopyRow(i18n, dialog, "Bot Access Token reference", savedBotTokenRef));
+                botTokenStack.Children.Add(BuildCopyRow(i18n, dialog, "Bot Access Token (shown once)", savedBotToken));
+                var botTokenCard = new Border { Child = botTokenStack };
+                botTokenCard.Classes.Add("ultra-subcard");
+                contentHost.Children.Add(botTokenCard);
+            }
+
             if (savedNode)
             {
                 var endpointBase = api.ConfiguredEndpoint ?? new Uri($"http://127.0.0.1:{DesktopSettings.DefaultCorePort}/");
@@ -936,14 +981,14 @@ internal static partial class QuickStartDialog
                     detailStack.Children.Add(warn);
                 }
 
-                detailStack.Children.Add(BuildCopyRow(i18n, dialog, "Bridge WebSocket URL", bridgeUrl));
-                detailStack.Children.Add(BuildCopyRow(i18n, dialog, "node_id", savedNodeId));
-                detailStack.Children.Add(BuildCopyRow(i18n, dialog, "network_id", savedNetworkId));
-                detailStack.Children.Add(BuildCopyRow(i18n, dialog, "server_id / identity_mode", $"{savedServerId} / {savedIdentityMode}"));
-                detailStack.Children.Add(BuildCopyRow(i18n, dialog, "Headers", $"X-SBU-Client: sbu-bridge-v1 | X-SBU-Node-ID: {savedNodeId} | Authorization: Bearer <token>"));
+                detailStack.Children.Add(BuildCopyRow(i18n, dialog, "Game server WebSocket URL", bridgeUrl));
+                detailStack.Children.Add(BuildCopyRow(i18n, dialog, "Node identifier", savedNodeId));
+                detailStack.Children.Add(BuildCopyRow(i18n, dialog, "Assigned server group", savedNetworkId));
+                detailStack.Children.Add(BuildCopyRow(i18n, dialog, "Server identifier / Verification mode", $"{savedServerId} / {DisplayFormatters.IdentityModeLabel(savedIdentityMode)}"));
+                detailStack.Children.Add(BuildCopyRow(i18n, dialog, "Plugin auth headers", $"X-SBU-Client: sbu-bridge-v1 | X-SBU-Node-ID: {savedNodeId} | Authorization: Bearer <token>"));
                 detailStack.Children.Add(hasNewToken
-                    ? BuildCopyRow(i18n, dialog, "Bridge Token (shown once)", savedBridgeToken)
-                    : BuildCopyRow(i18n, dialog, "Bridge Token reference", savedBridgeTokenRef));
+                    ? BuildCopyRow(i18n, dialog, "Connection token (shown once)", savedBridgeToken)
+                    : BuildCopyRow(i18n, dialog, "Connection token reference", savedBridgeTokenRef));
 
                 var tokenCard = new Border { Child = detailStack };
                 tokenCard.Classes.Add("ultra-subcard");
@@ -979,7 +1024,7 @@ internal static partial class QuickStartDialog
 
         dialog.Closing += (_, e) =>
         {
-            if (busy || (stage == Stage.Done && hasNewToken && !allowDoneClose))
+            if (busy || (stage == Stage.Done && (hasNewToken || hasNewBotToken) && !allowDoneClose))
                 e.Cancel = true;
         };
         dialog.Closed += (_, _) => DisposeQrPanel();
