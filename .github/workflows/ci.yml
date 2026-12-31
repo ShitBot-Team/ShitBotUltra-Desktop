@@ -66,6 +66,13 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             Push-Location $hostPath
             try {
+              $unformatted = gofmt -l .
+              if ($unformatted) {
+                Write-Error "Unformatted Go files in tools/core-host:`n$unformatted"
+                exit 1
+              }
+              go vet .
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               go test -count=1 .
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             } finally { Pop-Location }

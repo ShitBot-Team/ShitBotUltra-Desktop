@@ -1313,9 +1313,78 @@ static async Task CheckQuickStartAndQQBindAsync()
     Console.WriteLine("[PASS] CheckQuickStartAndQQBindAsync");
 }
 
+static void CheckNodeCompatibilityAndEvents()
+{
+    const string json = """
+        {
+          "id": "survival",
+          "network_id": "main",
+          "server_id": "survival",
+          "connected": false,
+          "platform": "paper",
+          "protocol_version": 1,
+          "mc_api_version": "0.1.0",
+          "adapter_version": "0.1.0",
+          "minecraft_version": "1.21.4",
+          "features": ["compat.v1"],
+          "last_error_code": "INCOMPATIBLE_VERSION",
+          "last_error_message": "MC API version is too old",
+          "compatibility": {
+            "status": "incompatible",
+            "core_version": "1.0.0",
+            "core_protocol_version": 2,
+            "min_protocol_version": 2,
+            "max_protocol_version": 2,
+            "client_protocol_version": 1,
+            "client_mc_api_version": "0.1.0",
+            "min_mc_api_version": "0.2.0",
+            "latest_mc_api_version": "0.2.0",
+            "update_required": true,
+            "update_available": true,
+            "message": "Please update MC API to 0.2.0",
+            "update_url": "https://github.com/ShitBot-Team/ShitBotUltra-MC-API/releases"
+          }
+        }
+        """;
+
+    var node = JsonSerializer.Deserialize(json, CoreJsonContext.Default.NodeStatusInfo);
+    Assert(node is not null, "Expected NodeStatusInfo deserialization");
+    Assert(node!.Compatibility?.Status == "incompatible", "Expected incompatible status");
+    Assert(node.Compatibility!.UpdateRequired, "Expected update_required=true");
+    Assert(node.McApiVersion == "0.1.0", "Expected mc_api_version=0.1.0");
+    Assert(node.LastErrorCode == "INCOMPATIBLE_VERSION", "Expected last_error_code");
+
+    LocalizationService.Current.SetPreference("zh-CN");
+    Assert(DisplayFormatters.CompatibilityLabel("latest") == "最新", "Expected latest zh label");
+    Assert(DisplayFormatters.CompatibilityLabel("incompatible") == "不适配 · 需更新", "Expected incompatible zh label");
+    var row = ConnectionRow.FromNodeStatus(node);
+    Assert(row.HasCompatibility && row.ShowWarning && row.HasError, "Expected warning & error flags on incompatible node");
+    Assert(row.VersionSummary.Contains("MC API 0.1.0", StringComparison.Ordinal) && row.VersionSummary.Contains("MC 1.21.4", StringComparison.Ordinal),
+        $"Unexpected VersionSummary: {row.VersionSummary}");
+
+    using var doc = JsonDocument.Parse(json);
+    var rowFromJson = ConnectionRow.FromNode(doc.RootElement);
+    Assert(rowFromJson.CompatibilityStatus == "incompatible" && rowFromJson.ShowWarning, "Expected FromNode compat parity");
+
+    Assert(DisplayFormatters.EventTitle("node.incompatible") == "游戏节点版本不兼容", "Expected node.incompatible title");
+    Assert(DisplayFormatters.EventTitle("node.outdated") == "游戏节点版本可更新", "Expected node.outdated title");
+    Assert(DisplayFormatters.EventLevel("node.incompatible", "{}") == "ERROR", "Expected node.incompatible level ERROR");
+    Assert(DisplayFormatters.EventLevel("node.outdated", "{}") == "WARN", "Expected node.outdated level WARN");
+    var summary = DisplayFormatters.FormatEventSummary("node.incompatible", """{"node_id":"surv","mc_api_version":"0.1.0","protocol_version":1,"compatibility":{"message":"update now"}}""");
+    Assert(summary.Contains("surv", StringComparison.Ordinal) && summary.Contains("update now", StringComparison.Ordinal), $"Unexpected compat event summary: {summary}");
+
+    LocalizationService.Current.SetPreference("en-US");
+    Assert(DisplayFormatters.CompatibilityLabel("outdated") == "Update available", "Expected outdated en label");
+
+    Console.WriteLine("[PASS] CheckNodeCompatibilityAndEvents");
+}
+
 await CheckLiveHttpSectionsAndInstantCrudAsync();
 await CheckLiveTelemetryStreamAsync();
 await CheckQuickStartAndQQBindAsync();
+CheckNodeCompatibilityAndEvents();
+Assert(DisplayFormatters.EventTitle("admin_token.changed") == "Admin token updated" || DisplayFormatters.EventTitle("admin_token.changed") == "管理员口令已更新", "Expected admin_token.changed localization");
+LocalizationService.Current.SetPreference("zh-CN");
 Assert(DisplayFormatters.EventTitle("admin_token.changed") == "管理员口令已更新", "Expected admin_token.changed localization");
 Console.WriteLine("ALL_DESKTOP_CHECKS_PASSED");
 
