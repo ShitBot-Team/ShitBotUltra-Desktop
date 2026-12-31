@@ -85,21 +85,13 @@
                             TextAlignment="Center"
                             Margin="6,8" />
 
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <Button
-                                Content="{loc:Tr '+ New command'}"
-                                Classes="ultra-secondary"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"
-                                Click="OnNewCommandClick" />
-                            <Button
-                                x:Name="ListRemoveButton"
-                                Grid.Column="1"
-                                Content="{loc:Tr 'Remove'}"
-                                Classes="ultra-danger"
-                                IsEnabled="False"
-                                Click="OnRemoveSelectedClick" />
-                        </Grid>
+                        <Button
+                            x:Name="ListRemoveButton"
+                            Content="{loc:Tr 'Remove'}"
+                            Classes="ultra-danger"
+                            HorizontalAlignment="Right"
+                            IsEnabled="False"
+                            Click="OnRemoveSelectedClick" />
                     </StackPanel>
                 </Border>
 
@@ -245,10 +237,6 @@
                                             FontSize="11" />
                                     </StackPanel>
                                 </Border>
-                                <TextBlock
-                                    Text="{loc:Tr 'Leave empty to allow on any command-enabled route reaching this node.'}"
-                                    Classes="ultra-muted"
-                                    FontSize="11" />
                             </StackPanel>
 
                             <!-- Game Command Template + Variable Insert Chips -->

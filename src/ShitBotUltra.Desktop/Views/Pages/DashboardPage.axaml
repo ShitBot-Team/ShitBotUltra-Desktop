@@ -142,6 +142,22 @@
                 </StackPanel>
             </Border>
 
+            <Border Classes="ultra-card" Padding="18,14" IsVisible="{Binding NoNetworks}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="{loc:Tr 'Game networks'}" Classes="ultra-section-title" />
+                        <TextBlock
+                            Text="{loc:Tr 'No game networks configured yet. Add a Minecraft server node to get started.'}"
+                            Classes="ultra-muted"
+                            FontSize="12" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Content="{loc:Tr 'Add game server'}" Tag="nodes" Click="OnNavigateClicked" Classes="ultra-primary" />
+                        <Button Content="{loc:Tr 'Open adapters'}" Tag="adapters" Click="OnNavigateClicked" Classes="ultra-secondary" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <Expander Header="{loc:Tr 'Runtime details'}" HorizontalAlignment="Stretch"
                       HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="12">

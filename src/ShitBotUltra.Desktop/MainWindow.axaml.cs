@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -56,6 +57,8 @@ public sealed partial class MainWindow : Window
     private static readonly Geometry ExpandChevronGeometry = Geometry.Parse("M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z");
     private static readonly Geometry GroupExpandedGeometry = Geometry.Parse("M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z");
     private static readonly Geometry GroupCollapsedGeometry = Geometry.Parse("M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z");
+    private static readonly Geometry SunIconGeometry = Geometry.Parse("M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41");
+    private static readonly Geometry MoonIconGeometry = Geometry.Parse("M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z");
 
     public LocalizationService I18n => LocalizationService.Current;
     public MainViewModel ViewModel => _viewModel;
@@ -127,8 +130,22 @@ public sealed partial class MainWindow : Window
         ApplyCurrentGlassAppearance();
 
         Opened += OnOpened;
+        KeyDown += OnWindowKeyDown;
         Closing += OnWindowClosing;
         Closed += OnClosed;
+    }
+
+    private async void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)
+            && ContentHost.Content is IDraftPage { SharesConfigDraft: true }
+            && _sectionsViewModel.HasDocument
+            && _sectionsViewModel.IsDirty
+            && !_sectionsViewModel.IsBusy)
+        {
+            e.Handled = true;
+            await _sectionsViewModel.SaveAsync();
+        }
     }
 
     private async void OnOpened(object? sender, EventArgs e)
@@ -613,7 +630,8 @@ public sealed partial class MainWindow : Window
     private void UpdateThemeLabel()
     {
         var isDark = (Application.Current?.ActualThemeVariant ?? ThemeVariant.Light) == ThemeVariant.Dark;
-        ThemeToggleText.Text = I18n.Text(isDark ? "Light theme" : "Dark theme");
+        ThemeToggleIcon.Data = isDark ? SunIconGeometry : MoonIconGeometry;
+        ToolTip.SetTip(ThemeToggleButton, I18n.Text(isDark ? "Light theme" : "Dark theme"));
     }
 
     private static bool HasDraft(object? content) => content is IDraftPage { HasUnsavedChanges: true };
@@ -935,6 +953,7 @@ public sealed partial class MainWindow : Window
         _desktopUpdates.ConfirmExitRequested -= OnConfirmUpdateExitAsync;
         _desktopUpdates.ExitRequested -= OnUpdateExitRequested;
         if (_activityFlyout is not null) _activityFlyout.Opening -= OnActivityFlyoutOpening;
+        KeyDown -= OnWindowKeyDown;
         Closing -= OnWindowClosing;
 
         foreach (var page in _pages.Values)
