@@ -194,6 +194,8 @@ public sealed partial class LocalizationService
         ["Core started"] = "Core 已启动",
         ["Game server connected"] = "游戏服务器已连接",
         ["Game server disconnected"] = "游戏服务器已断开",
+        ["Game server incompatible"] = "游戏节点版本不兼容",
+        ["Game server update available"] = "游戏节点版本可更新",
         ["Bot connection error"] = "机器人连接错误",
         ["Configuration saved"] = "配置已保存",
         ["Bindings updated"] = "绑定记录已更新",

@@ -11,6 +11,7 @@ namespace shitbotteam.ultra.desktop.Models;
 [JsonSerializable(typeof(DashboardSnapshot))]
 [JsonSerializable(typeof(CoreHostMetrics))]
 [JsonSerializable(typeof(ServerPerformanceMetrics))]
+[JsonSerializable(typeof(NodeCompatibilityInfo))]
 [JsonSerializable(typeof(NodeStatusInfo))]
 [JsonSerializable(typeof(CoreConnectionsSnapshot))]
 [JsonSerializable(typeof(CoreTelemetryPayload))]

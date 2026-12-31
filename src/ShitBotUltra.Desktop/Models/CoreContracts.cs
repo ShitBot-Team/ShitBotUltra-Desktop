@@ -82,6 +82,60 @@ public sealed record ServerPerformanceMetrics
     public long SystemTotalMemoryBytes { get; init; }
 }
 
+public sealed record NodeCompatibilityInfo
+{
+    [JsonPropertyName("status")]
+    public string Status { get; init; } = string.Empty;
+
+    [JsonPropertyName("core_version")]
+    public string CoreVersion { get; init; } = string.Empty;
+
+    [JsonPropertyName("core_protocol_version")]
+    public int CoreProtocolVersion { get; init; }
+
+    [JsonPropertyName("min_protocol_version")]
+    public int MinProtocolVersion { get; init; }
+
+    [JsonPropertyName("max_protocol_version")]
+    public int MaxProtocolVersion { get; init; }
+
+    [JsonPropertyName("client_protocol_version")]
+    public int ClientProtocolVersion { get; init; }
+
+    [JsonPropertyName("client_mc_api_version")]
+    public string ClientMcApiVersion { get; init; } = string.Empty;
+
+    [JsonPropertyName("client_adapter_version")]
+    public string ClientAdapterVersion { get; init; } = string.Empty;
+
+    [JsonPropertyName("min_mc_api_version")]
+    public string MinMcApiVersion { get; init; } = string.Empty;
+
+    [JsonPropertyName("latest_mc_api_version")]
+    public string LatestMcApiVersion { get; init; } = string.Empty;
+
+    [JsonPropertyName("min_adapter_version")]
+    public string MinAdapterVersion { get; init; } = string.Empty;
+
+    [JsonPropertyName("latest_adapter_version")]
+    public string LatestAdapterVersion { get; init; } = string.Empty;
+
+    [JsonPropertyName("update_required")]
+    public bool UpdateRequired { get; init; }
+
+    [JsonPropertyName("update_available")]
+    public bool UpdateAvailable { get; init; }
+
+    [JsonPropertyName("message")]
+    public string Message { get; init; } = string.Empty;
+
+    [JsonPropertyName("update_url")]
+    public string UpdateUrl { get; init; } = string.Empty;
+
+    [JsonPropertyName("features")]
+    public string[] Features { get; init; } = [];
+}
+
 public sealed record NodeStatusInfo
 {
     [JsonPropertyName("id")]
@@ -101,6 +155,33 @@ public sealed record NodeStatusInfo
 
     [JsonPropertyName("platform")]
     public string Platform { get; init; } = string.Empty;
+
+    [JsonPropertyName("protocol_version")]
+    public int ProtocolVersion { get; init; }
+
+    [JsonPropertyName("mc_api_version")]
+    public string McApiVersion { get; init; } = string.Empty;
+
+    [JsonPropertyName("adapter_version")]
+    public string AdapterVersion { get; init; } = string.Empty;
+
+    [JsonPropertyName("minecraft_version")]
+    public string MinecraftVersion { get; init; } = string.Empty;
+
+    [JsonPropertyName("features")]
+    public string[] Features { get; init; } = [];
+
+    [JsonPropertyName("compatibility")]
+    public NodeCompatibilityInfo? Compatibility { get; init; }
+
+    [JsonPropertyName("last_error_code")]
+    public string LastErrorCode { get; init; } = string.Empty;
+
+    [JsonPropertyName("last_error_message")]
+    public string LastErrorMessage { get; init; } = string.Empty;
+
+    [JsonPropertyName("last_attempt_at")]
+    public string LastAttemptAt { get; init; } = string.Empty;
 
     [JsonPropertyName("capabilities")]
     public string[] Capabilities { get; init; } = [];
@@ -1027,12 +1108,16 @@ public sealed record ConnectionRow(
     string LastError = "",
     bool IsOnline = false,
     bool IsWarning = false,
-    string RawId = "")
+    string RawId = "",
+    string CompatibilityStatus = "",
+    string CompatibilityMessage = "",
+    string VersionSummary = "")
 {
     public bool ShowWarning => !IsOnline && IsWarning;
     public bool IsOffline => !IsOnline && !IsWarning;
     public bool HasError => !string.IsNullOrWhiteSpace(LastError);
     public bool HasCapabilities => !string.IsNullOrWhiteSpace(CapabilitiesText);
+    public bool HasCompatibility => !string.IsNullOrWhiteSpace(CompatibilityStatus);
 
     public static ConnectionRow FromNodeStatus(NodeStatusInfo node)
     {
@@ -1056,19 +1141,27 @@ public sealed record ConnectionRow(
         var sinceText = connected && !string.IsNullOrWhiteSpace(node.Since)
             ? Services.DisplayFormatters.FormatTimestamp(node.Since)
             : "";
+        var compatStatus = node.Compatibility?.Status ?? "";
+        var compatMessage = node.Compatibility?.Message ?? "";
+        var versionSummary = Services.DisplayFormatters.NodeVersionSummary(node);
+        var lastError = !connected ? (node.LastErrorMessage ?? "") : "";
+        var isWarning = !connected && (string.Equals(compatStatus, "incompatible", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(node.LastErrorCode));
 
         return new ConnectionRow(
             Services.LocalizationService.Current.Text("Game server"),
             displayName,
             state,
-            string.Join(" · ", new[] { subtitle, sinceText }.Where(s => !string.IsNullOrEmpty(s))),
+            string.Join(" · ", new[] { subtitle, versionSummary, sinceText }.Where(s => !string.IsNullOrEmpty(s))),
             subtitle,
             capText,
             sinceText,
-            "",
+            lastError,
             connected,
-            false,
-            id);
+            isWarning,
+            id,
+            compatStatus,
+            compatMessage,
+            versionSummary);
     }
 
     public static ConnectionRow FromNode(JsonElement node)
@@ -1095,19 +1188,37 @@ public sealed record ConnectionRow(
         var sinceText = connected && !string.IsNullOrWhiteSpace(since)
             ? Services.DisplayFormatters.FormatTimestamp(since)
             : "";
+        var mcApiVer = ReadString(node, "mc_api_version", "");
+        var adapterVer = ReadString(node, "adapter_version", "");
+        var mcVer = ReadString(node, "minecraft_version", "");
+        var protoVer = (int)ReadInt64(node, "protocol_version");
+        var compatStatus = "";
+        var compatMessage = "";
+        if (node.ValueKind == JsonValueKind.Object && node.TryGetProperty("compatibility", out var compatObj) && compatObj.ValueKind == JsonValueKind.Object)
+        {
+            compatStatus = ReadString(compatObj, "status", "");
+            compatMessage = ReadString(compatObj, "message", "");
+        }
+        var versionSummary = Services.DisplayFormatters.NodeVersionSummary(mcApiVer, adapterVer, mcVer, protoVer);
+        var lastErrorCode = ReadString(node, "last_error_code", "");
+        var lastErrorMsg = !connected ? ReadString(node, "last_error_message", "") : "";
+        var isWarning = !connected && (string.Equals(compatStatus, "incompatible", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(lastErrorCode));
 
         return new ConnectionRow(
             Services.LocalizationService.Current.Text("Game server"),
             displayName,
             state,
-            string.Join(" · ", new[] { subtitle, sinceText }.Where(s => !string.IsNullOrEmpty(s))),
+            string.Join(" · ", new[] { subtitle, versionSummary, sinceText }.Where(s => !string.IsNullOrEmpty(s))),
             subtitle,
             capText,
             sinceText,
-            "",
+            lastErrorMsg,
             connected,
-            false,
-            id);
+            isWarning,
+            id,
+            compatStatus,
+            compatMessage,
+            versionSummary);
     }
 
     public static ConnectionRow FromAdapter(JsonElement adapter)

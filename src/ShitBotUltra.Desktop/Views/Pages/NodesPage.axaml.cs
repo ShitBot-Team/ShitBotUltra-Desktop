@@ -273,13 +273,33 @@ public sealed partial class NodesPage : UserControl, IDraftPage
                 bold: true));
         }
 
+        if (live?.HasCompatibility == true)
+        {
+            var (compatBg, compatFg) = live.CompatibilityStatus.ToLowerInvariant() switch
+            {
+                "latest" => ("UltraSuccessSoftBrush", "UltraSuccessBrush"),
+                "compatible" or "ahead" => ("UltraAccentSoftBrush", "UltraAccentBrush"),
+                "outdated" => ("UltraWarningSoftBrush", "UltraWarningBrush"),
+                "incompatible" => ("UltraDangerSoftBrush", "UltraDangerBrush"),
+                _ => ("UltraRaisedBrush", "UltraMutedBrush")
+            };
+            titlePills.Children.Add(CreatePill(
+                DisplayFormatters.CompatibilityLabel(live.CompatibilityStatus),
+                compatBg,
+                compatFg,
+                bold: true));
+        }
+
         var netServer = string.IsNullOrWhiteSpace(networkId) && string.IsNullOrWhiteSpace(serverId)
             ? "—"
             : $"{(string.IsNullOrWhiteSpace(networkId) ? "—" : networkId)} / {(string.IsNullOrWhiteSpace(serverId) ? "—" : serverId)}";
         var modeLabel = DisplayFormatters.IdentityModeLabel(identityMode);
+        var subtitleText = string.IsNullOrWhiteSpace(live?.VersionSummary)
+            ? $"{netServer} · {modeLabel}"
+            : $"{netServer} · {modeLabel} · {live.VersionSummary}";
         var subtitleBlock = new TextBlock
         {
-            Text = $"{netServer} · {modeLabel}",
+            Text = subtitleText,
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap
         };
@@ -326,6 +346,33 @@ public sealed partial class NodesPage : UserControl, IDraftPage
 
         var body = new StackPanel { Spacing = 12 };
         body.Children.Add(headerGrid);
+
+        var diagnosticText = !string.IsNullOrWhiteSpace(live?.LastError)
+            ? live.LastError
+            : (string.Equals(live?.CompatibilityStatus, "outdated", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(live?.CompatibilityStatus, "incompatible", StringComparison.OrdinalIgnoreCase)
+                ? live?.CompatibilityMessage ?? ""
+                : "");
+        if (!string.IsNullOrWhiteSpace(diagnosticText))
+        {
+            var isErr = string.Equals(live?.CompatibilityStatus, "incompatible", StringComparison.OrdinalIgnoreCase)
+                        || !string.IsNullOrWhiteSpace(live?.LastError);
+            var diagBlock = new TextBlock
+            {
+                Text = diagnosticText,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap
+            };
+            diagBlock.Bind(TextBlock.ForegroundProperty, diagBlock.GetResourceObservable(isErr ? "UltraDangerBrush" : "UltraWarningBrush"));
+            var diagBox = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(12, 8),
+                Child = diagBlock
+            };
+            diagBox.Bind(Border.BackgroundProperty, diagBox.GetResourceObservable(isErr ? "UltraDangerSoftBrush" : "UltraWarningSoftBrush"));
+            body.Children.Add(diagBox);
+        }
 
         if (telemetry is not null)
         {

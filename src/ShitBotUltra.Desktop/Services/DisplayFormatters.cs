@@ -190,11 +190,41 @@ internal static partial class DisplayFormatters
         _ => string.IsNullOrWhiteSpace(status) ? LocalizationService.Current.Text("Unknown") : status
     };
 
+    public static string CompatibilityLabel(string? status) => status?.ToLowerInvariant() switch
+    {
+        "latest" => LocalizationService.Current.IsChinese ? "最新" : "Latest",
+        "compatible" => LocalizationService.Current.IsChinese ? "兼容" : "Compatible",
+        "outdated" => LocalizationService.Current.IsChinese ? "可更新" : "Update available",
+        "ahead" => LocalizationService.Current.IsChinese ? "较新（兼容）" : "Ahead (compatible)",
+        "incompatible" => LocalizationService.Current.IsChinese ? "不适配 · 需更新" : "Incompatible · Update required",
+        _ => LocalizationService.Current.IsChinese ? "未知" : "Unknown"
+    };
+
+    public static string NodeVersionSummary(NodeStatusInfo? node)
+        => node is null ? string.Empty : NodeVersionSummary(node.McApiVersion, node.AdapterVersion, node.MinecraftVersion, node.ProtocolVersion);
+
+    public static string NodeVersionSummary(string? mcApiVersion, string? adapterVersion, string? minecraftVersion, int protocolVersion)
+    {
+        var zh = LocalizationService.Current.IsChinese;
+        var parts = new List<string>(4);
+        if (!string.IsNullOrWhiteSpace(mcApiVersion))
+            parts.Add($"MC API {mcApiVersion}");
+        if (!string.IsNullOrWhiteSpace(adapterVersion) && !string.Equals(adapterVersion, "unknown", StringComparison.OrdinalIgnoreCase))
+            parts.Add(zh ? $"插件 {adapterVersion}" : $"Plugin {adapterVersion}");
+        if (!string.IsNullOrWhiteSpace(minecraftVersion) && !string.Equals(minecraftVersion, "unknown", StringComparison.OrdinalIgnoreCase))
+            parts.Add($"MC {minecraftVersion}");
+        if (protocolVersion > 0)
+            parts.Add($"v{protocolVersion}");
+        return string.Join(" · ", parts);
+    }
+
     public static string EventTitle(string? type) => type switch
     {
         "core.started" => LocalizationService.Current.Text("Core started"),
         "node.connected" => LocalizationService.Current.Text("Game server connected"),
         "node.disconnected" => LocalizationService.Current.Text("Game server disconnected"),
+        "node.incompatible" => LocalizationService.Current.Text("Game server incompatible"),
+        "node.outdated" => LocalizationService.Current.Text("Game server update available"),
         "adapter.error" => LocalizationService.Current.Text("Bot connection error"),
         "config.saved" => LocalizationService.Current.Text("Configuration saved"),
         "bindings.changed" => LocalizationService.Current.Text("Bindings updated"),
@@ -226,7 +256,7 @@ internal static partial class DisplayFormatters
     public static string EventLevel(string? type, string? rawJson)
     {
         var lower = (type ?? string.Empty).ToLowerInvariant();
-        if (lower is "adapter.error" or "delivery.failed" or "render.failed"
+        if (lower is "adapter.error" or "delivery.failed" or "render.failed" or "node.incompatible"
             || lower.Contains("error", StringComparison.Ordinal)
             || lower.Contains("failed", StringComparison.Ordinal))
         {
@@ -262,7 +292,7 @@ internal static partial class DisplayFormatters
             }
             catch (JsonException) { }
         }
-        if (lower is "node.disconnected" or "kick.unconfirmed" or "tasks.paused"
+        if (lower is "node.disconnected" or "node.outdated" or "kick.unconfirmed" or "tasks.paused"
             || lower.Contains("disconnect", StringComparison.Ordinal)
             || lower.Contains("unconfirmed", StringComparison.Ordinal)
             || lower.Contains("paused", StringComparison.Ordinal)
@@ -333,6 +363,20 @@ internal static partial class DisplayFormatters
                 case "core.started":
                     var version = ReadJsonString(root, "version");
                     return string.IsNullOrEmpty(version) ? "" : (zh ? $"版本：{FormatVersion(version)}" : $"Version: {FormatVersion(version)}");
+                case "node.incompatible":
+                case "node.outdated":
+                {
+                    var nodeId = ReadJsonString(root, "node_id");
+                    var mcApi = ReadJsonString(root, "mc_api_version");
+                    var proto = root.TryGetProperty("protocol_version", out var pv) && pv.ValueKind == JsonValueKind.Number && pv.TryGetInt32(out var pn) ? pn : 0;
+                    var compatMsg = root.TryGetProperty("compatibility", out var co) && co.ValueKind == JsonValueKind.Object ? ReadJsonString(co, "message") : "";
+                    var compatParts = new List<string>();
+                    if (!string.IsNullOrWhiteSpace(nodeId)) compatParts.Add(zh ? $"节点：{nodeId}" : $"Node: {nodeId}");
+                    if (!string.IsNullOrWhiteSpace(mcApi)) compatParts.Add($"MC API {mcApi}");
+                    if (proto > 0) compatParts.Add(zh ? $"协议 v{proto}" : $"Protocol v{proto}");
+                    if (!string.IsNullOrWhiteSpace(compatMsg)) compatParts.Add(compatMsg);
+                    return compatParts.Count > 0 ? string.Join(" · ", compatParts) : (zh ? "请检查节点版本兼容性" : "Check node version compatibility");
+                }
             }
 
             var parts = new List<string>();
